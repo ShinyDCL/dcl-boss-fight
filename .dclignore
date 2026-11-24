@@ -22,3 +22,5 @@ src
 .github
 agent
 skills-lock.json
+asset_pipeline
+*.py

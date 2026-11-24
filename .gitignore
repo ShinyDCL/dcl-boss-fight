@@ -27,3 +27,8 @@ agent/skills/
 
 # Local Claude Code settings
 .claude/settings.local.json
+
+# Asset pipeline: the generated model library (asset_pipeline/build.py)
+asset_pipeline/library.blend
+__pycache__/
+*.blend1
