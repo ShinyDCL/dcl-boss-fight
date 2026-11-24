@@ -1,0 +1,29 @@
+# Dependencies
+node_modules
+
+# Build output
+*.js
+bin/
+
+# Logs
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# OS files
+.DS_Store
+**/.DS_Store
+Thumbs.db
+
+# Env / secrets
+.env
+.env.*
+
+# Installed agent skills (restore with: npx skills add decentraland/sdk-skills --all)
+# skills-lock.json at the repo root stays versioned
+.agents/skills/
+.claude/skills/
+agent/skills/
+
+# Local Claude Code settings
+.claude/settings.local.json
