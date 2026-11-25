@@ -6,12 +6,12 @@
     "start": "sdk-commands start",
     "deploy": "sdk-commands deploy",
     "build": "sdk-commands build",
-    "upgrade-sdk": "npm install --save-dev @dcl/sdk@latest",
-    "upgrade-sdk:next": "npm install --save-dev @dcl/sdk@next"
+    "upgrade-sdk": "npm install --save-dev --save-exact @dcl/sdk@auth-server @dcl/js-runtime@auth-server",
+    "server-logs": "sdk-commands scene-insights tail"
   },
   "devDependencies": {
-    "@dcl/js-runtime": "7.33.0",
-    "@dcl/sdk": "latest"
+    "@dcl/js-runtime": "7.33.1-44149226847.commit-7d1c56d",
+    "@dcl/sdk": "7.33.1-44149226847.commit-7d1c56d"
   },
   "engines": {
     "node": ">=16.0.0",
