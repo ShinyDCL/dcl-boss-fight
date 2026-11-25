@@ -36,7 +36,7 @@ DEFS = {
     "PolkaBlack": ("polka_black", 0.0, 0.5, None),
     "Vinyl": ("vinyl", 0.0, 0.18, None),
     "Beam": ("beam", 0.6, 0.5, "BLEND"),
-    "SpotBeam": ("spot_beam", 0.6, 0.5, "BLEND"),   # the arena spotlights' beams (fainter than the altar's)
+    "SpotBeam": ("spot_beam", 0.6, 0.5, "BLEND"),   # the arena spotlights' beams (fainter than the launch pad's)
     "Keycaps": ("keycaps", 0.1, 0.62, None),
     "Mirror": ("swatch", 0.0, 0.08, None),        # the disco balls' mirror tiles: metallic (METALLIC), reflecting the sky      # the light legends glow faintly; the dark bodies next to nothing
 }

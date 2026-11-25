@@ -7,7 +7,7 @@ import { ARENA_CONTENT } from './arenaContent'
 /**
  * The arena, loaded on demand. Its entities are in the composite (names, transforms, hidden), but their models are
  * not: asset_pipeline/scene.py writes them to arenaContent.ts, so a visitor downloads the lobby alone. They are added
- * when the player steps onto the altar (loadArena) and removed once they are back in the lobby (unloadArena); the
+ * when the player steps onto the launch pad (loadArena) and removed once they are back in the lobby (unloadArena); the
  * teleport waits for them (arenaReady), so nobody lands on a floor that is not there yet.
  */
 

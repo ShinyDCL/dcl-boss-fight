@@ -5,7 +5,7 @@ import {
 import { Color3, Color4, Vector3 } from '@dcl/sdk/math'
 
 import { hueNow } from './keys'
-import { LOBBY } from './layout'
+import { LOBBY } from '../shared/layout'
 
 /**
  * The lobby's piano path answers the feet: the keys under anyone walking it sink, down to the path's one flat

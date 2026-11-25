@@ -5,7 +5,7 @@ import {
 import { Color3, Color4, Vector2, Vector3 } from '@dcl/sdk/math'
 
 import { arenaLoaded, onArenaLoad, onArenaUnload } from './arena'
-import { ARENA, KEYS, PADS, keyCell, keyCentre } from './layout'
+import { ARENA, KEYS, PADS, keyCell, keyCentre } from '../shared/layout'
 
 /**
  * The arena's keyboard answers the feet: the keys under and right round anyone on it light up, together, in a colour

@@ -9,9 +9,9 @@ static set for now: what stands in the arena all the time.
 - Arena_Floor: the keyboard's case round the keys (the rim, south by the bridge) and the tray under them
 - Arena_Backstage: the little lounge off the south rim (its own frame: local +z runs over its bridge onto the floor;
   the exit arch at z 4.25, EXIT in 3D letters on top, is the way back to the lobby)
-- Arena_Pad: a jump pad, a round key with an up icon on a glowing ring (src/arena.ts throws a player standing on it up); placed
+- Arena_Pad: a jump pad, a round key with an up icon on a glowing ring (src/client/arena.ts throws a player standing on it up); placed
   at arena_layout.PADS
-- Arena_KeyLit: one floor key a hair larger all round, its top the whole image: src/arena.ts lays copies over the keys
+- Arena_KeyLit: one floor key a hair larger all round, its top the whole image: src/client/arena.ts lays copies over the keys
   players stand on and gives each its letter and a glowing colour (keys_lit_glow.png, painted for the scene)
 - Arena_Decor: speaker towers and light trusses on clouds (no colliders)
 - Arena_Floaties_0..2: the floating puffy hearts, stars and notes in three groups (each bobs on its own)

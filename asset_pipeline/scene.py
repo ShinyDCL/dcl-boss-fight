@@ -7,11 +7,11 @@ hand or in the Creator Hub (the next run overwrites it).
 
 Layout (12 x 12 parcels, 192 m; scene.json), nothing on the ground (the places float in the sky):
 - the lobby, a round plaza (radius 38) at LOBBY: players spawn south of its centre (scene.json spawnPoints) and walk
-  north up the piano path to the panda's altar (z +20); stepping onto its top step takes them to the arena
+  north up the piano path to the panda's launch pad (z +20); stepping onto its top step takes them to the arena
 - the arena, a keyboard floor (76.8 x 57.6 m) at ARENA, 16 m right under the lobby (the two are never
   shown together), its backstage lounge off its south rim (its EXIT arch is the way back to the lobby)
-Entity names are prefixed lobby: / arena: so code can find a place's entities by name (src/places.ts). Keep the
-numbers below in step with models/lobby.py, models/lobby_props.py, models/arena.py and src/places.ts.
+Entity names are prefixed lobby: / arena: so code can find a place's entities by name (src/client/places.ts). Keep the
+numbers below in step with models/lobby.py, models/lobby_props.py, models/arena.py and src/client/places.ts.
 """
 import json
 import math
@@ -24,9 +24,10 @@ import lobby_layout as LL  # noqa: E402  (and some in the lobby)
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PATH = os.path.join(ROOT, "assets", "scene", "main.composite")
-CONTENT_TS = os.path.join(ROOT, "src", "arenaContent.ts")
-# the arena's models are not in the composite: they go to src/arenaContent.ts and src/arena.ts adds them while the
-# player is on the way there or in it, so a visitor first downloads the lobby alone
+CONTENT_TS = os.path.join(ROOT, "src", "client", "arenaContent.ts")
+PADS_TS = os.path.join(ROOT, "src", "shared", "pads.ts")
+# the arena's models are not in the composite: they go to src/client/arenaContent.ts and src/client/arena.ts adds
+# them while the player is on the way there or in it, so a visitor first downloads the lobby alone
 DEFERRED = ("core::GltfContainer",)
 M = "assets/scene/models/"
 
@@ -94,20 +95,20 @@ def light(color, intensity, rng):
 
 # --- the lobby --------------------------------------------------------------------------------------------------------
 hx, hy, hz = LOBBY
-for part in ("Plaza", "Altar", "Decor", "Pandas", "Music", "Party"):
+for part in ("Plaza", "LaunchPad", "Decor", "Pandas", "Music", "Party"):
     ent("lobby:" + part, LOBBY, **glb("Lobby_" + part))
 ent("lobby:Sky", LOBBY, **scenery("Lobby_Sky"))
-# the floaties: three groups, each bobbing on its own (src/motion.ts; models/lobby.py FLOAT_GROUPS)
+# the floaties: three groups, each bobbing on its own (src/client/motion.ts; models/lobby.py FLOAT_GROUPS)
 for g in range(3):
     ent("lobby:Floaties %d" % g, LOBBY, **scenery("Lobby_Floaties_%d" % g))
-# floating records: a tilted pivot, the record spinning on it (src/motion.ts)
+# floating records: a tilted pivot, the record spinning on it (src/client/motion.ts)
 for i, (x, y, z, tilt, yaw) in enumerate(VINYLS):
     pivot = ent("lobby:Vinyl Float %d" % i, (hx + x, hy + y, hz + z), rot=qmul(qy(yaw), qx(tilt)))
     ent("lobby:Vinyl Spin %d" % i, (0, 0, 0), parent=pivot, **scenery("Lobby_Vinyl"))
 for i, (x, z, yaw) in enumerate(VINYL_STANDS):
     ent("lobby:Vinyl Stand %d" % i, (hx + x, hy + VINYL_R + 0.35, hz + z), rot=qmul(qy(yaw), qx(90)),
         **glb("Lobby_Vinyl"))
-# the piano path's keys, one entity each (src/piano.ts sinks and lights the ones under the feet; the path's collider
+# the piano path's keys, one entity each (src/client/piano.ts sinks and lights the ones under the feet; the path's collider
 # is Lobby_Music's), south to north
 counts = {}
 for kind, x, y, z, _ in LL.piano_keys():
@@ -120,9 +121,9 @@ ent("lobby:Light", (hx, hy + 9, hz + 2), **light((1.0, 0.8, 0.95), 26000, 36))
 # --- the arena ---------------------------------------------------------------------------------------------------------
 # A keyboard dance floor floating 16 m right under the lobby, in the middle of the scene (room all round it
 # for its clouds) (models/arena.py). The lobby and the arena
-# are never shown together: the arena's entities start hidden, and src/places.ts shows the place the player is in
-# (stepping onto the altar's top step takes them to the arena; walking through the backstage's exit arch brings them
-# back). Keep ARENA, ARENA_HZ, BACKSTAGE_OFF and ARCH_Z in step with src/places.ts and models/arena.py.
+# are never shown together: the arena's entities start hidden, and src/client/places.ts shows the place the player is in
+# (stepping onto the launch pad's top step takes them to the arena; walking through the backstage's exit arch brings them
+# back). Keep ARENA, ARENA_HZ, BACKSTAGE_OFF and ARCH_Z in step with src/client/places.ts and models/arena.py.
 ARENA = (96.0, 8.0, 96.0)
 ARENA_HZ = 28.8        # half the floor's depth (arena.HZ)
 BACKSTAGE_OFF = 12.0   # the backstage's centre past the floor's south edge (arena.BACKSTAGE_OFF)
@@ -135,10 +136,10 @@ ent("arena:Floor", ARENA, **glb("Arena_Floor"), **HIDDEN)
 for k in range(12):
     bx, bz = AL.block_centre(k)
     ent("arena:Wedge %02d" % k, (ax + bx, ay, az + bz), **glb("Arena_Wedge"), **HIDDEN)
-# the jump pads (src/arena.ts throws a player standing on one up)
+# the jump pads (src/client/arena.ts throws a player standing on one up)
 for i, (px, pz) in enumerate(AL.PADS):
     ent("arena:Pad %d" % i, (ax + px, ay, az + pz), **glb("Arena_Pad"), **HIDDEN)
-# the floaties (three groups, each bobbing) and the disco balls (one model each, scaled, turning): src/motion.ts
+# the floaties (three groups, each bobbing) and the disco balls (one model each, scaled, turning): src/client/motion.ts
 for g in range(AL.FLOAT_GROUPS):
     ent("arena:Floaties %d" % g, ARENA, **scenery("Arena_Floaties_%d" % g), **HIDDEN)
 discos = [sp for sp in AL.floaty_spots() if sp[5] == AL.DISCO]
@@ -175,10 +176,12 @@ def main():
         f.write("\n")
     with open(CONTENT_TS, "w", encoding="utf-8", newline="\n") as f:
         f.write("// Generated by asset_pipeline/scene.py - do not edit. The arena's models by entity name and component\n")
-        f.write("// name, as the composite would hold them: src/arena.ts adds them on demand. And where the jump pads stand.\n")
+        f.write("// name, as the composite would hold them: src/client/arena.ts adds them on demand.\n")
         f.write("export const ARENA_CONTENT: Record<string, Record<string, Record<string, unknown>>> = ")
         f.write(json.dumps(content, indent=2) + "\n")
-        f.write("\n// the jump pads' centres (arena-local x, z): asset_pipeline/models/arena_layout.py pad_spots()\n")
+    with open(PADS_TS, "w", encoding="utf-8", newline="\n") as f:
+        f.write("// Generated by asset_pipeline/scene.py - do not edit.\n")
+        f.write("// The jump pads' centres (arena-local x, z): asset_pipeline/models/arena_layout.py pad_spots()\n")
         f.write("export const PAD_SPOTS: [number, number][] = " + json.dumps([list(p) for p in AL.PADS]) + "\n")
     print("wrote %d entities to %s; %d arena models on demand" % (len(ENTITIES), os.path.relpath(PATH, ROOT),
                                                                   len(content)))

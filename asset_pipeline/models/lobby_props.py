@@ -1,12 +1,12 @@
 """The lobby's black-and-white decorations (the panda's colours, with candy accents), in the lobby's frame (lobby.py:
-origin at the plaza's centre, floor top at y 0, the altar north at z ALTAR_Z, players spawn at z -16..-13).
+origin at the plaza's centre, floor top at y 0, the launch pad north at z LAUNCH_Z, players spawn at z -16..-13).
 
 - Lobby_Pandas: cute baby panda plushies in pairs (hugging lollipops, wearing headphones, one chewing bamboo)
-- Lobby_Music: the piano path's pink plate from the spawn to the altar (its collider: one flat slab at the keys'
+- Lobby_Music: the piano path's pink plate from the spawn to the launch pad (its collider: one flat slab at the keys'
   pressed height), black speaker stacks in pairs round the rim, headphones on stands, and the cradles of the two
   standing records
 - Lobby_PianoWhite, Lobby_PianoBlack: one piano key each, its bottom at the origin; the scene places one entity per key
-  of the path (lobby_layout.py piano_keys(); src/piano.ts sinks and lights the keys under the feet)
+  of the path (lobby_layout.py piano_keys(); src/client/piano.ts sinks and lights the keys under the feet)
 - Lobby_Party: bamboo groves (black-and-white striped stalks, pink leaves) and stacked gift boxes
 - Lobby_Vinyl: one giant record lying flat (radius 3.2); the scene stands it in the cradles and floats it tilted over
   the plaza (VINYLS / VINYL_STANDS, kept in step with ../scene.py)
@@ -16,7 +16,7 @@ import random
 
 import geo as G
 from shapes import BLACK, cone_bands, heart_badge, mirror_u, on_surface
-from lobby import ALTAR_Z, DAIS, polar
+from lobby import LAUNCH_Z, DAIS, polar
 import lobby_layout as LL
 
 VINYL_R = 3.2
@@ -26,14 +26,14 @@ VINYLS = [(-14, 13.0, 2, 25, 40), (14, 14.5, 2, 25, -40), (0, 15.0, -26, 22, 0),
 # standing records in their cradles: (x, z, yaw); the disc's centre is VINYL_R + 0.35 above the floor
 VINYL_STANDS = [(-17.5, 30.5, 150), (17.5, 30.5, -150)]
 
-PLUSH_S = 1.3      # the plushies standing round the plaza (the altar's big one has its own size)
+PLUSH_S = 1.3      # the plushies standing round the plaza (the launch pad's big one has its own size)
 HEADPHONES = [(-10, -20), (27, -3)]
 SPEAKERS = [polar(47, 33.5), polar(313, 33.5), polar(135.5, 33), polar(180, 34)]
 GROVES = [(22, 14, 7), (-22.5, 13, 7), (-23, -23.5, 6)]
 GIFTS = [(-10.5, 25.0), (10.5, 25.0), (-4.5, -21), (4.5, -21)]
-# the piano path: from the spawn to the foot of the altar's steps (keys about 1 m apart): lobby_layout.py
+# the piano path: from the spawn to the foot of the launch pad's steps (keys about 1 m apart): lobby_layout.py
 PIANO_Z = LL.PIANO_Z
-assert PIANO_Z[1] == ALTAR_Z - DAIS[0][0] - 0.3, "lobby_layout.PIANO_Z: keep in step with the altar"
+assert PIANO_Z[1] == LAUNCH_Z - DAIS[0][0] - 0.3, "lobby_layout.PIANO_Z: keep in step with the launch pad"
 
 
 def face(x, z, tx, tz):
@@ -248,7 +248,7 @@ def build_pandas(col):
     # greeters at the foot of the piano path, facing the spawn
     for sx, prop in ((-1, "lolli"), (1, "phones")):
         pairs.append((sx * 4.3, -12.5, face(sx * 4.3, -12.5, 0, -16), prop))
-    # either side of the altar's steps
+    # either side of the launch pad's steps
     for sx, prop in ((-1, "phones"), (1, "lolli")):
         pairs.append((sx * 8.5, 13.0, face(sx * 8.5, 13.0, 0, -6), prop))
     # in front of the north-east bamboo grove: one chewing a stalk
@@ -277,7 +277,7 @@ def piano_key(m, kind, depth):
 
 
 def piano(m, coll, keys=True):
-    """The walk from the spawn to the foot of the altar's steps: a pink plate and on it (keys: in this model, as the
+    """The walk from the spawn to the foot of the launch pad's steps: a pink plate and on it (keys: in this model, as the
     library shows them; in-world each key is its own entity) black and white keys across it, the black ones on the
     west. Its collider: one flat slab at the keys' pressed height (the keys under a runner sink to it), so running on
     it is running on flat ground."""
@@ -506,7 +506,7 @@ def build_party(col):
             G.move(c, (x, 0, z))
             coll.append(c)
         stamp(m, t)
-    # gift boxes: stacks either side behind the altar and behind the spawn
+    # gift boxes: stacks either side behind the launch pad and behind the spawn
     for x, z in GIFTS:
         gift_stack(m, x, z, rng, coll, [(2.2, 1.6), (1.6, 1.2), (1.0, 0.85)][:3 if z > 0 else 2])
     obj = m.build(col)

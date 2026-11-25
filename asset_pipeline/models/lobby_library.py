@@ -49,9 +49,9 @@ def _cloud(c):
 
 # (collection, [(name, builder(m), smooth)]): a collection per area of the lobby, in this order
 SECTIONS = [
-    ("Plaza & Altar", [
+    ("Plaza & Launch Pad", [
         ("Plaza", L.plaza_disc, True),
-        ("Altar", lambda m: _shift(m, lambda t: L.altar(t, [], pillars=False), (0, 0, -L.ALTAR_Z)), True),
+        ("LaunchPad", lambda m: _shift(m, lambda t: L.launch_pad(t, [], pillars=False), (0, 0, -L.LAUNCH_Z)), True),
         ("Speaker_Tower", L.speaker_tower, True),
     ]),
     ("Decals", [

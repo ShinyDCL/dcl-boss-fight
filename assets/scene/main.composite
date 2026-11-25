@@ -2053,7 +2053,7 @@
     },
     "513": {
      "json": {
-      "value": "lobby:Altar"
+      "value": "lobby:LaunchPad"
      }
     },
     "514": {
@@ -2555,7 +2555,7 @@
     },
     "513": {
      "json": {
-      "src": "assets/scene/models/Lobby_Altar.glb",
+      "src": "assets/scene/models/Lobby_LaunchPad.glb",
       "visibleMeshesCollisionMask": 0,
       "invisibleMeshesCollisionMask": 3
      }

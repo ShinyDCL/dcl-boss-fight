@@ -7,7 +7,7 @@ model's own geometry blocks rays, so the result holds wherever the model stands,
 
 - the ink outline (the inverted hull, material Ink) never blocks: from outside it is all back faces, culled. A hull
   face is itself hidden when, seen from the outside it is pushed towards, it lies buried in the model's solid parts.
-- see-through materials (alpha mask or blend: stickers, the altar's light) neither block nor go.
+- see-through materials (alpha mask or blend: stickers, the launch pad's light) neither block nor go.
 - grounded models stand on the plaza's floor (y = 0): a face lying on the floor, facing down, is hidden by it.
 
 Normals. Every closed piece of a solid part must enclose a positive volume (faces pointing out), every closed piece

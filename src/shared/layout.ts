@@ -1,6 +1,6 @@
 import { Vector3 } from '@dcl/sdk/math'
 
-import { PAD_SPOTS } from './arenaContent'
+import { PAD_SPOTS } from './pads'
 
 /**
  * Where the places stand in the scene, and the arena's floor. Keep in step with asset_pipeline/scene.py and
@@ -40,4 +40,21 @@ export function keyCell(lx: number, lz: number) {
 /** A key's centre (arena-local x, z). */
 export function keyCentre(c: number, r: number) {
   return { x: (c - KEYS.nx / 2 + 0.5) * KEYS.pitch, z: (r - KEYS.nz / 2 + 0.5) * KEYS.pitch }
+}
+
+/**
+ * the panda's launch pad in the lobby (asset_pipeline/models/lobby.py LAUNCH_Z, DAIS): its centre, its top step's height
+ * and radius (standing on it joins the party) and its bottom step's radius (a queued player waiting for the countdown
+ * may stand anywhere on its steps)
+ */
+export const LAUNCH_PAD = { x: LOBBY.x, z: LOBBY.z + 20, top: LOBBY.y + 0.75, topR: 5.6, daisR: 7.4 }
+
+/** Standing on the launch pad's top step (not on a lower one, not flying high over it). */
+export function onLaunchPadTop(p: Vector3) {
+  return p.y > LAUNCH_PAD.top - 0.3 && p.y < LAUNCH_PAD.top + 3 && Math.hypot(p.x - LAUNCH_PAD.x, p.z - LAUNCH_PAD.z) < LAUNCH_PAD.topR - 0.15
+}
+
+/** On the launch pad, any step (or just round it): a queued player still waiting there. */
+export function onLaunchPad(p: Vector3) {
+  return p.y > LOBBY.y - 0.5 && p.y < LAUNCH_PAD.top + 4 && Math.hypot(p.x - LAUNCH_PAD.x, p.z - LAUNCH_PAD.z) < LAUNCH_PAD.daisR + 1
 }

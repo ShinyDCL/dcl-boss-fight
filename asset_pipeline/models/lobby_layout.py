@@ -1,15 +1,15 @@
 """Where some things stand in the lobby, in plain Python (no Blender): read by the models (lobby_props.py) and by the
 scene (../scene.py), so the two always agree. In the lobby's frame: origin at the plaza's centre, its floor top at
-y 0. Keep the piano's numbers in step with src/piano.ts.
+y 0. Keep the piano's numbers in step with src/client/piano.ts.
 """
 
-# the piano path: from the spawn to the foot of the altar's steps (lobby.py ALTAR_Z 20 less the bottom step's radius
+# the piano path: from the spawn to the foot of the launch pad's steps (lobby.py LAUNCH_Z 20 less the bottom step's radius
 # 7.4 and 0.3), about 1 m a key, on a pink plate PLATE_TOP thick
 PIANO_Z = (-12.0, 20.0 - 7.4 - 0.3)
 PLATE_TOP = 0.05
-# the keys (each its own entity: it sinks and lights up under the feet, src/piano.ts): width, height; their resting
+# the keys (each its own entity: it sinks and lights up under the feet, src/client/piano.ts): width, height; their resting
 # bottoms (white on the plate, black lying across the white ones' west part); how far a white key sinks when stood
-# on, down to the path's one flat collider, its top at PRESSED_TOP (src/piano.ts sinks the black keys 0.16 m, their
+# on, down to the path's one flat collider, its top at PRESSED_TOP (src/client/piano.ts sinks the black keys 0.16 m, their
 # tops a few cm over it then)
 WHITE_W, WHITE_H = 5.3, 0.08
 BLACK_W, BLACK_H, BLACK_D, BLACK_X = 3.0, 0.14, 0.56, -1.15

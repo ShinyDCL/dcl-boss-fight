@@ -1,9 +1,9 @@
 """The lobby: a big round floating plaza (76 m across) of pink-and-white checkers with a puffy polka rim, on candy
 clouds, in the lobby's frame (origin at its centre, floor top at y 0; players spawn south of the centre, the panda's
-altar stands north at the end of the piano path).
+launch pad stands north at the end of the piano path).
 
 - Lobby_Plaza: the disc, its rim, its underside, the clouds it sits on and big floor stickers (collider: the disc's top)
-- Lobby_Altar: the panda's altar at z ALTAR_Z: a round dais of three low steps whose top step (radius ALTAR_TOP_R,
+- Lobby_LaunchPad: the panda's launch pad at z LAUNCH_Z: a round dais of three low steps whose top step (radius LAUNCH_TOP_R,
   ringed with a pink glow) is meant as the place players gather, and at its back two speaker-tower pillars under a
   candy arch, a lemon marquee ringed with bulbs (room for a sign), and a big panda plushie in headphones on a
   pedestal between them
@@ -16,7 +16,7 @@ altar stands north at the end of the piano path).
 - the black-and-white decorations (plushies, the piano path, speakers, records, bamboo, gifts):
   lobby_props.py
 
-The numbers the scene places things by (ALTAR_Z, DAIS_TOP, ...) are mirrored in ../scene.py.
+The numbers the scene places things by (LAUNCH_Z, DAIS_TOP, ...) are mirrored in ../scene.py.
 """
 import math
 import random
@@ -25,15 +25,15 @@ import geo as G
 from shapes import balloon_heart, balloon_star, cloud_puff, floaty, speaker_box, sticker_quad
 
 R = 38.0
-# the altar (keep in step with ../scene.py): three low steps an avatar walks up
-ALTAR_Z = 20.0
+# the launch pad (keep in step with ../scene.py): three low steps an avatar walks up
+LAUNCH_Z = 20.0
 DAIS = [(7.4, 0.25, "PolkaBlack"), (6.5, 0.5, "white"), (5.6, 0.75, "PolkaPink")]
 DAIS_TOP = 0.75
-ALTAR_TOP_R = 5.6
+LAUNCH_TOP_R = 5.6
 # the pillars, the arch and the panda stand at the back of the top step, leaving its front free to stand on
 BACK = 2.0
 # the models standing on the plaza's floor (build.py strips faces lying face down on it)
-GROUNDED = ("Lobby_Altar", "Lobby_Decor", "Lobby_Pandas", "Lobby_Music", "Lobby_Party")
+GROUNDED = ("Lobby_LaunchPad", "Lobby_Decor", "Lobby_Pandas", "Lobby_Music", "Lobby_Party")
 PILLAR_X = 3.3
 PILLAR_TOP = DAIS_TOP + 7.4
 
@@ -109,30 +109,30 @@ def build_plaza(col):
 
 
 def speaker_tower(t, y0=0.0):
-    """A candy speaker tower (one of the altar's two pillars): three polka cabinets standing at y0, cones facing
+    """A candy speaker tower (one of the launch pad's two pillars): three polka cabinets standing at y0, cones facing
     -z."""
     speaker_box(t, 2.6, 3.2, 2.2, 2, y0)
     speaker_box(t, 2.3, 2.4, 2.0, 1, y0 + 3.2)
     speaker_box(t, 2.0, 1.8, 1.8, 1, y0 + 5.6)
 
 
-def altar(m, coll, pillars=True):
-    """The altar's parts into m and its colliders into coll; pillars=False leaves out the two speaker towers."""
-    zb = ALTAR_Z + BACK
+def launch_pad(m, coll, pillars=True):
+    """The launch pad's parts into m and its colliders into coll; pillars=False leaves out the two speaker towers."""
+    zb = LAUNCH_Z + BACK
     # the dais: three low round steps
     for r, y, mat in DAIS:
         d = G.cylinder(r, 0.0, y, 32)
         G.uv_box(d, 1.6)
-        G.move(d, (0, 0, ALTAR_Z))
+        G.move(d, (0, 0, LAUNCH_Z))
         m.add(d, mat, 0.1)
         c = G.cylinder(r, 0.0, y, 24)
-        G.move(c, (0, 0, ALTAR_Z))
+        G.move(c, (0, 0, LAUNCH_Z))
         coll.append(c)
     # a ring of light rising from the top step, see-through and fading upwards: the spot to go to
-    light_ring(m, ALTAR_TOP_R - 0.35, DAIS_TOP + 0.02, 3.2, (0, ALTAR_Z))
+    light_ring(m, LAUNCH_TOP_R - 0.35, DAIS_TOP + 0.02, 3.2, (0, LAUNCH_Z))
     # a pink glow ring round the top step's edge
-    glow = G.torus(ALTAR_TOP_R - 0.12, 0.07, 36, 6)
-    G.move(glow, (0, DAIS_TOP + 0.01, ALTAR_Z))
+    glow = G.torus(LAUNCH_TOP_R - 0.12, 0.07, 36, 6)
+    G.move(glow, (0, DAIS_TOP + 0.01, LAUNCH_Z))
     m.add(glow, "glow_pink")
     # the pillars: speaker towers at the back, cones facing the path
     for sx in ((-1, 1) if pillars else ()):
@@ -187,12 +187,12 @@ def light_ring(m, r, y0, h, c, seg=36):
         m.add(bm, "Beam")
 
 
-def build_altar(col):
-    m = G.Model("Lobby_Altar")
+def build_launch_pad(col):
+    m = G.Model("Lobby_LaunchPad")
     coll = []
-    altar(m, coll)
+    launch_pad(m, coll)
     obj = m.build(col)
-    G.collider("Lobby_Altar", G.join(coll), obj, col)
+    G.collider("Lobby_LaunchPad", G.join(coll), obj, col)
     return obj
 
 
@@ -292,7 +292,7 @@ def info_board(m, x, z, mat):
 
 
 def polar(deg, r):
-    """A point on the disc: deg clockwise from north (the altar), r metres out."""
+    """A point on the disc: deg clockwise from north (the launch pad), r metres out."""
     a = math.radians(deg)
     return math.sin(a) * r, math.cos(a) * r
 
@@ -317,7 +317,7 @@ def build_decor(col):
     # stars on springs
     for (x, z), c in ((polar(130, 15), "lemon"), (polar(230, 15), "mint"), (polar(80, 24), "sky"), (polar(280, 24), "pink")):
         spring_star(m, x, z, c, rng.uniform(-25, 25), rng.uniform(-10, 10))
-    # candy canes: along the walk from the spawn to the altar, and round the edge
+    # candy canes: along the walk from the spawn to the launch pad, and round the edge
     # (the walk's canes all hook in over it)
     canes = [(sx * 6, z, 0 if sx < 0 else 180) for z in (-10, -1, 8) for sx in (-1, 1)]
     canes += [polar(a, 35.5) + (0,) for a in (90, 160, 200, 270)]
@@ -338,7 +338,7 @@ def build_decor(col):
     return obj
 
 
-FLOAT_GROUPS = 3     # the floaties' groups: one model each, bobbing on its own (src/motion.ts)
+FLOAT_GROUPS = 3     # the floaties' groups: one model each, bobbing on its own (src/client/motion.ts)
 # the heart balloons on strings: ((x, z), y of the heart's centre, colour)
 BALLOONS = [(polar(250, 33), 9, "pink"), (polar(110, 33), 10, "cyan"), (polar(352, 30), 12, "lav"),
             (polar(40, 24), 11, "pink"), (polar(318, 23), 10, "lemon"), (polar(170, 31), 9, "bubble"),
@@ -373,4 +373,4 @@ def build_sky(col):
 
 def build_all(col):
     import lobby_props
-    return [build_plaza(col), build_altar(col), build_decor(col)] + build_sky(col) + lobby_props.build_all(col)
+    return [build_plaza(col), build_launch_pad(col), build_decor(col)] + build_sky(col) + lobby_props.build_all(col)

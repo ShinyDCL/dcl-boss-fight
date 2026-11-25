@@ -266,7 +266,7 @@ def scene_textures():
 
 
 def beam(w=64, h=128):
-    """The altar's ring of light (u round it, v up): pink-white glowing light, brightest at the floor and fading out
+    """The launch pad's ring of light (u round it, v up): pink-white glowing light, brightest at the floor and fading out
     upwards, with soft brighter rays round it. Alpha carries the fade (blended)."""
     img = canvas(w, h, WHITE, 1.0)
     x, y = coords(w, h, 0, 1, 0, 1)                  # y: 0 at the top of the image (the ring's top), 1 at the bottom
@@ -281,7 +281,7 @@ def beam(w=64, h=128):
 def spot_beam(w=64, h=128):
     """The arena spotlights' beams (u round the cone: its left half pink, its right half cyan, one per lens colour; v
     out from the lamp): soft light, brightest at the lamp (the image's bottom) and fading out to nothing (its top).
-    Fainter than the altar's ring. Alpha carries the fade (blended)."""
+    Fainter than the launch pad's ring. Alpha carries the fade (blended)."""
     img = canvas(w, h, WHITE, 1.0)
     x, y = coords(w, h, 0, 1, 0, 1)                  # y: 0 at the top of the image (the beam's far end)
     pink, cyan = WHITE * 0.35 + PINK * 0.65, WHITE * 0.35 + CYAN * 0.65

@@ -1,6 +1,6 @@
 """Where things stand in the arena, in plain Python (no Blender): read by the models (arena.py) and by the scene
 (../scene.py), so the two always agree. All in the arena's frame: origin at the floor's centre, the keys' tops at
-y 0, angles in degrees clockwise from north (+z). Keep the floor's numbers in step with src/arena.ts.
+y 0, angles in degrees clockwise from north (+z). Keep the floor's numbers in step with src/client/arena.ts.
 """
 import math
 import random
@@ -16,7 +16,7 @@ STAND_Y = 2.5         # the towers and trusses (and their clouds) stand this muc
 # the jump pads: how many, how far they reach; where they stand: pad_spots() (PADS)
 PAD_COUNT = 6
 PAD_RADIUS = 1.6
-# where players arrive on the floor (src/places.ts ARENA_ARRIVAL): no pad right there
+# where players arrive on the floor (src/client/places.ts ARENA_ARRIVAL): no pad right there
 ARRIVAL = (0.0, -24.0)
 # the floating things: how many, in how many groups (each group one model, bobbing on its own)
 FLOATIES = 32
