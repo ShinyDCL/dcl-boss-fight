@@ -127,6 +127,11 @@ def main():
             total += tri
             print("MODEL %-22s %7d tris %6.0f KB" % (obj.name, tri, os.path.getsize(path) / 1024))
     print("MODELS %d triangles, %d textures" % (total, len(written)))
+    # textures no model uses, which the scene's code puts on models (the lit keys' glow)
+    import paint
+    for name, img in paint.scene_textures().items():
+        X.save_png(img, os.path.join(TEXTURES, name))
+        print("TEXTURE %s (for the scene's code)" % name)
     save_library(GROUPS)       # every group's pieces, even when only some models were rebuilt
     print("BUILD DONE in %.0f s" % (time.time() - t0))
 

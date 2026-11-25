@@ -24,6 +24,9 @@ SECTIONS = [
         ("Arena_Speaker_Tower", _tower, True),
         ("Arena_Light_Truss", lambda m: A.light_truss(m, 0, 0, 0), True),
         ("Arena_Disco_Ball", A.disco_ball, True),
+        ("Arena_Pad", A.pad, True),
+        # (in-world the scene shows one letter's cell on it, in a glowing colour: here the letter A's cell)
+        ("Arena_Key_Lit", lambda m: A.key_lit(m, A.legend_uv("A")), True),
     ]),
 ]
 

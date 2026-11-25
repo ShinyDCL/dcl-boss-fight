@@ -7,9 +7,11 @@ altar stands north at the end of the piano path).
   ringed with a pink glow) is meant as the place players gather, and at its back two speaker-tower pillars under a
   candy arch, a lemon marquee ringed with bulbs (room for a sign), and a big panda plushie in headphones on a
   pedestal between them
-- Lobby_Decor: lollipops, gumdrops, stars on springs, candy canes, heart balloons and two phone-shaped boards
-  (blank screens, room for text)
-- Lobby_Sky: inflatable hearts, stars, music notes and clouds floating all round (scenery)
+- Lobby_Decor: lollipops, gumdrops, stars on springs, candy canes and two phone-shaped boards (blank screens, room
+  for text)
+- Lobby_Sky: clouds all round (scenery)
+- Lobby_Floaties_0..2: inflatable hearts, stars and music notes floating all round, and the heart balloons on strings
+  over the plaza's edge, in three groups (each bobs on its own; scenery)
 - lobby_library.py: every distinct piece of the above once, for the library .blend
 - the black-and-white decorations (plushies, the piano path, speakers, records, bamboo, gifts):
   lobby_props.py
@@ -321,11 +323,6 @@ def build_decor(col):
     canes += [polar(a, 35.5) + (0,) for a in (90, 160, 200, 270)]
     for x, z, yaw in canes:
         candy_cane(m, x, z, yaw)
-    # heart balloons on strings
-    for (x, z), y, c in ((polar(250, 33), 9, "pink"), (polar(110, 33), 10, "cyan"), (polar(352, 30), 12, "lav"),
-                         (polar(40, 24), 11, "pink"), (polar(318, 23), 10, "lemon"), (polar(170, 31), 9, "bubble"),
-                         (polar(190, 31), 11, "mint")):
-        heart_balloon(m, x, y, z, c, rng.uniform(-30, 30), rng.uniform(-12, 12))
     # information boards
     for x in (-BOARDS_X, BOARDS_X):
         info_board(m, x, BOARDS_Z, "PolkaLav" if x < 0 else "PolkaCyan")
@@ -341,9 +338,18 @@ def build_decor(col):
     return obj
 
 
+FLOAT_GROUPS = 3     # the floaties' groups: one model each, bobbing on its own (src/motion.ts)
+# the heart balloons on strings: ((x, z), y of the heart's centre, colour)
+BALLOONS = [(polar(250, 33), 9, "pink"), (polar(110, 33), 10, "cyan"), (polar(352, 30), 12, "lav"),
+            (polar(40, 24), 11, "pink"), (polar(318, 23), 10, "lemon"), (polar(170, 31), 9, "bubble"),
+            (polar(190, 31), 11, "mint")]
+
+
 def build_sky(col):
+    """The clouds all round, and the floaties in FLOAT_GROUPS models (floaty i in group i % FLOAT_GROUPS)."""
     rng = random.Random(8)
     m = G.Model("Lobby_Sky")
+    groups = [G.Model("Lobby_Floaties_%d" % g) for g in range(FLOAT_GROUPS)]
     for i in range(30):
         a = rng.uniform(0, math.tau)
         r = rng.uniform(50, 82)
@@ -355,11 +361,16 @@ def build_sky(col):
         G.move(bm, (0, 0, 0), rot=(-90, 0, 0))
         G.move(bm, (0, 0, 0), rot=(rng.uniform(-20, 20), math.degrees(a) + 180 + rng.uniform(-30, 30), rng.uniform(-25, 25)))
         G.move(bm, (math.sin(a) * r, y, math.cos(a) * r))
-        m.add(bm, mat, s * 0.04)
+        groups[i % FLOAT_GROUPS].add(bm, mat, s * 0.04)
+    # the heart balloons on strings over the plaza's edge (balloon i in group i % FLOAT_GROUPS, its string bobbing
+    # with it)
+    hr = random.Random(23)
+    for i, ((x, z), y, c) in enumerate(BALLOONS):
+        heart_balloon(groups[i % FLOAT_GROUPS], x, y, z, c, hr.uniform(-30, 30), hr.uniform(-12, 12))
     add_clouds(m, SKY_CLOUDS)
-    return m.build(col)
+    return [m.build(col)] + [g.build(col) for g in groups]
 
 
 def build_all(col):
     import lobby_props
-    return [build_plaza(col), build_altar(col), build_decor(col), build_sky(col)] + lobby_props.build_all(col)
+    return [build_plaza(col), build_altar(col), build_decor(col)] + build_sky(col) + lobby_props.build_all(col)

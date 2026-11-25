@@ -25,8 +25,9 @@ Run from the project root.
 
    `--only` builds some groups (`GROUPS` in `build.py`); the library then holds only those.
 
-2. **Place them**: writes `assets/scene/main.composite`, the static scene (plain Python, no Blender). Rerun it when a
-   placement changes; never edit the composite by hand or in the Creator Hub (the next run overwrites it).
+2. **Place them**: writes `assets/scene/main.composite`, the static scene (plain Python, no Blender), and
+   `src/arenaContent.ts`, the arena's models, which the scene adds only when a player heads there (`src/arena.ts`).
+   Rerun it when a placement changes; never edit either by hand or in the Creator Hub (the next run overwrites them).
 
    ```
    python asset_pipeline/scene.py
@@ -37,15 +38,18 @@ Run from the project root.
 | Path | What it is |
 |---|---|
 | `build.py` | Builds every model group and exports each top-level object as `<object name>.glb`; saves `library.blend`. |
-| `scene.py` | Writes `main.composite`: the entities, their models and where they stand. |
+| `scene.py` | Writes `main.composite` (the entities, their models and where they stand) and `src/arenaContent.ts` (the arena's models, loaded on demand). |
 | `lib/geo.py` | Mesh building in Decentraland axes: primitives, outlines (hearts, stars), puffy inflated shapes, UVs, the ink outline, `Model` (parts joined into one object), colliders. |
 | `lib/cleanup.py` | Before export: strip faces nobody can see, check every closed piece's normals. |
 | `lib/tex.py` | The palette and the texture painting toolkit (numpy, signed distance fields). |
-| `lib/paint.py` | Every texture: the flat-colour swatch atlas, patterns, stickers, eyes, records. |
+| `lib/paint.py` | Every texture: the flat-colour swatch atlas, patterns, stickers, eyes, records, key legends; and the textures only the scene's code uses (`scene_textures()`: the lit keys' glow), written beside the others. |
 | `lib/mats.py` | The materials (`DEFS`) and how they are made in Blender. |
 | `lib/export.py` | GLB export: textures moved out into `textures/`, alpha modes, no Draco. |
 | `models/lobby.py`, `models/lobby_props.py` | The lobby: plaza, altar, decorations, sky inflatables; the black-and-white panda props. |
 | `models/lobby_library.py` | The lobby's library: each distinct piece once (`PIECES`), built with the same functions as the models. |
+| `models/arena.py`, `models/arena_library.py` | The arena: the keyboard floor (one block model placed 12 times), its case, jump pads, the lit key, the backstage lounge, the stands, floaties, disco balls and clouds; its library. |
+| `models/lobby_layout.py` | Where the piano path's keys stand (one entity each: `src/piano.ts` sinks and lights them), plain Python: read by the models and by `scene.py`. |
+| `models/arena_layout.py` | Where things stand in the arena (floor grid, stands, floaties, pads), plain Python: read by the models and by `scene.py`. |
 | `models/shapes.py` | Shape helpers shared by the models (clouds, speakers, inflatables, stickers). |
 
 **Axes:** every shape is built in Decentraland's axes (x east, y up, z north; a model's front faces -z) and turned

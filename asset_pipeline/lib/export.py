@@ -93,3 +93,13 @@ def externalize(path, tex_dir, written):
         f.write(struct.pack("<III", 0x46546C67, 2, 12 + len(body)) + body)
 
 
+def save_png(arr, path):
+    """Write a painted image (rows top to bottom, sRGB, RGBA floats) as a PNG through Blender."""
+    import numpy as np
+    h, w = arr.shape[:2]
+    img = bpy.data.images.new("_out", w, h, alpha=True)
+    img.pixels.foreach_set(np.flipud(np.asarray(arr, np.float32)).reshape(-1))
+    img.filepath_raw = path
+    img.file_format = "PNG"
+    img.save()
+    bpy.data.images.remove(img)

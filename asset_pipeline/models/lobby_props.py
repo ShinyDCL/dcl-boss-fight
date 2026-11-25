@@ -2,8 +2,11 @@
 origin at the plaza's centre, floor top at y 0, the altar north at z ALTAR_Z, players spawn at z -16..-13).
 
 - Lobby_Pandas: cute baby panda plushies in pairs (hugging lollipops, wearing headphones, one chewing bamboo)
-- Lobby_Music: the piano-key path from the spawn to the altar, black speaker stacks in pairs round the rim,
-  headphones on stands, and the cradles of the two standing records
+- Lobby_Music: the piano path's pink plate from the spawn to the altar (its collider: one flat slab at the keys'
+  pressed height), black speaker stacks in pairs round the rim, headphones on stands, and the cradles of the two
+  standing records
+- Lobby_PianoWhite, Lobby_PianoBlack: one piano key each, its bottom at the origin; the scene places one entity per key
+  of the path (lobby_layout.py piano_keys(); src/piano.ts sinks and lights the keys under the feet)
 - Lobby_Party: bamboo groves (black-and-white striped stalks, pink leaves) and stacked gift boxes
 - Lobby_Vinyl: one giant record lying flat (radius 3.2); the scene stands it in the cradles and floats it tilted over
   the plaza (VINYLS / VINYL_STANDS, kept in step with ../scene.py)
@@ -14,6 +17,7 @@ import random
 import geo as G
 from shapes import BLACK, cone_bands, heart_badge, mirror_u, on_surface
 from lobby import ALTAR_Z, DAIS, polar
+import lobby_layout as LL
 
 VINYL_R = 3.2
 # floating records: (x, y, z, tilt degrees, yaw degrees)
@@ -27,8 +31,9 @@ HEADPHONES = [(-10, -20), (27, -3)]
 SPEAKERS = [polar(47, 33.5), polar(313, 33.5), polar(135.5, 33), polar(180, 34)]
 GROVES = [(22, 14, 7), (-22.5, 13, 7), (-23, -23.5, 6)]
 GIFTS = [(-10.5, 25.0), (10.5, 25.0), (-4.5, -21), (4.5, -21)]
-# the piano path: from the spawn to the foot of the altar's steps (keys about 1 m apart)
-PIANO_Z = (-12.0, ALTAR_Z - DAIS[0][0] - 0.3)
+# the piano path: from the spawn to the foot of the altar's steps (keys about 1 m apart): lobby_layout.py
+PIANO_Z = LL.PIANO_Z
+assert PIANO_Z[1] == ALTAR_Z - DAIS[0][0] - 0.3, "lobby_layout.PIANO_Z: keep in step with the altar"
 
 
 def face(x, z, tx, tz):
@@ -263,26 +268,40 @@ def build_pandas(col):
 # ---------------------------------------------------------------------------------------------------------------------
 # music
 # ---------------------------------------------------------------------------------------------------------------------
-def piano(m, coll):
-    """Black and white keys across the walk from the spawn to the foot of the altar's steps, on a pink plate; the
-    black keys on the west."""
+def piano_key(m, kind, depth):
+    """One piano key, its bottom at the origin: white, or black (shorter, taller)."""
+    if kind == "white":
+        m.add(G.box(LL.WHITE_W, LL.WHITE_H, depth, (0, LL.WHITE_H / 2, 0)), "white", 0.025)
+    else:
+        m.add(G.box(LL.BLACK_W, LL.BLACK_H, depth, (0, LL.BLACK_H / 2, 0)), BLACK, 0.025)
+
+
+def piano(m, coll, keys=True):
+    """The walk from the spawn to the foot of the altar's steps: a pink plate and on it (keys: in this model, as the
+    library shows them; in-world each key is its own entity) black and white keys across it, the black ones on the
+    west. Its collider: one flat slab at the keys' pressed height (the keys under a runner sink to it), so running on
+    it is running on flat ground."""
     z0, z1 = PIANO_Z
-    n = round(z1 - z0)
-    pitch = (z1 - z0) / n
-    plate = G.box(5.9, 0.05, z1 - z0 + 0.5, (0, 0.025, (z0 + z1) / 2))
+    plate = G.box(5.9, LL.PLATE_TOP, z1 - z0 + 0.5, (0, LL.PLATE_TOP / 2, (z0 + z1) / 2))
     m.add(plate, "pink", 0.03)
-    for k in range(n):
-        zc = z0 + (k + 0.5) * pitch
-        key = G.box(5.3, 0.08, pitch - 0.08, (0, 0.09, zc))
-        m.add(key, "white", 0.025)
-    for k in range(n - 1):
-        if k % 7 not in (0, 1, 3, 4, 5):
-            continue
-        zb = z0 + (k + 1) * pitch
-        key = G.box(3.0, 0.14, 0.56, (-1.15, 0.2, zb))
-        m.add(key, BLACK, 0.025)
-        coll.append(G.box(3.0, 0.14, 0.56, (-1.15, 0.2, zb)))
-    coll.append(G.box(5.9, 0.13, z1 - z0 + 0.5, (0, 0.065, (z0 + z1) / 2)))
+    if keys:
+        for kind, x, y, z, d in LL.piano_keys():
+            t = G.Model("_key")
+            piano_key(t, kind, d)
+            for bm, mat in t.parts:
+                G.move(bm, (x, y, z))
+                m.parts.append((bm, mat))
+    coll.append(G.box(5.9, LL.PRESSED_TOP, z1 - z0 + 0.5, (0, LL.PRESSED_TOP / 2, (z0 + z1) / 2)))
+
+
+def build_piano_keys(col):
+    out = []
+    for name, kind, depth in (("Lobby_PianoWhite", "white", LL.white_depth()),
+                              ("Lobby_PianoBlack", "black", LL.BLACK_D)):
+        m = G.Model(name)
+        piano_key(m, kind, depth)
+        out.append(m.build(col))
+    return out
 
 
 def bw_cab(t, w, h, d, cones, y0):
@@ -378,7 +397,7 @@ def vinyl_cradle(m, x, z, yaw, coll):
 def build_music(col):
     m = G.Model("Lobby_Music")
     coll = []
-    piano(m, coll)
+    piano(m, coll, keys=False)
     for x, z in SPEAKERS:
         speaker_pair(m, x, z, coll)
     for x, z in HEADPHONES:
@@ -496,4 +515,4 @@ def build_party(col):
 
 
 def build_all(col):
-    return [build_pandas(col), build_music(col), build_party(col), build_vinyl(col)]
+    return [build_pandas(col), build_music(col), build_party(col), build_vinyl(col)] + build_piano_keys(col)

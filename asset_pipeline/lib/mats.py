@@ -10,6 +10,7 @@ import numpy as np
 import paint
 
 ALPHA = {}        # material name -> "MASK" / "BLEND" (written into the GLB by export.py)
+METALLIC = {"Mirror": 1.0}   # material name -> metallic (0 for the rest)
 
 DEFS = {
     # name: (texture, emission strength, roughness, alpha mode). Emission strength: how brightly a material
@@ -36,7 +37,8 @@ DEFS = {
     "Vinyl": ("vinyl", 0.0, 0.18, None),
     "Beam": ("beam", 0.6, 0.5, "BLEND"),
     "SpotBeam": ("spot_beam", 0.6, 0.5, "BLEND"),   # the arena spotlights' beams (fainter than the altar's)
-    "Keycaps": ("keycaps", 0.1, 0.62, None),      # the light legends glow faintly; the dark bodies next to nothing
+    "Keycaps": ("keycaps", 0.1, 0.62, None),
+    "Mirror": ("swatch", 0.0, 0.08, None),        # the disco balls' mirror tiles: metallic (METALLIC), reflecting the sky      # the light legends glow faintly; the dark bodies next to nothing
 }
 
 INK_RGB = tuple(paint.INK)
@@ -102,7 +104,7 @@ def get(name):
         nt.links.new(tex.outputs["Color"], bsdf.inputs["Emission Color"])
     bsdf.inputs["Emission Strength"].default_value = emit
     bsdf.inputs["Roughness"].default_value = rough
-    bsdf.inputs["Metallic"].default_value = 0.0
+    bsdf.inputs["Metallic"].default_value = METALLIC.get(name, 0.0)
     mat.use_backface_culling = True
     if alpha:
         nt.links.new(tex.outputs["Alpha"], bsdf.inputs["Alpha"])

@@ -193,7 +193,7 @@ def model_textures():
 # --- the arena's keycaps: dark slate caps with white legends, like a real keyboard ---------------------------------
 # The legends come from lib/legends.png (rendered by asset_pipeline/legends.py): LEGEND_GRID x LEGEND_GRID cells in
 # the order of KEY_LEGENDS.
-KEY_LEGENDS = list("ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789") + [""]
+KEY_LEGENDS = list("ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789") + ["UP", ""]
 LEGEND_GRID = 8
 KEY_BODY = hexc("2b313c")
 KEY_TEXT = hexc("ffffff")
@@ -241,6 +241,28 @@ def keycaps(size=1024):
         blend(cell, legend_at(i, c), KEY_TEXT)
         img[r * c:(r + 1) * c, k * c:(k + 1) * c] = cell
     return img
+
+
+def keys_lit_glow(size=1024):
+    """Where a lit key glows, cell for cell with the keycaps atlas (the scene multiplies it by the key's colour):
+    strongest over the top, a hair less towards its rim, the sides (the cell's corner) at 85 %, the
+    legend not at all - a translucent cap lit from inside, its letter untouched."""
+    c = size // LEGEND_GRID
+    x, y = coords(c, c, -1, 1, -1, 1)
+    d = (np.abs(x) ** 4 + np.abs(y) ** 4) ** 0.25          # a rounded-square distance from the middle
+    g = 0.97 + 0.03 * np.clip(1 - (d / 0.7) ** 2, 0, 1)    # the top spans d < ~0.6, its bevel to ~0.66
+    g = np.where(d > 0.9, 0.85, g)                         # the corner: the key's sides
+    img = canvas(size, size, np.array([0.85, 0.85, 0.85]))
+    for i in range(len(KEY_LEGENDS)):
+        r, k = i // LEGEND_GRID, i % LEGEND_GRID
+        v = g * (1 - np.clip(legend_at(i, c), 0, 1))
+        img[r * c:(r + 1) * c, k * c:(k + 1) * c, :3] = v[..., None]
+    return img
+
+
+def scene_textures():
+    """Textures no model uses, that the scene's code puts on models: {file name: painted image}."""
+    return {"keys_lit_glow.png": keys_lit_glow()}
 
 
 def beam(w=64, h=128):

@@ -1,3 +1,6 @@
+import { setupKeys } from './keys'
+import { setupMotion } from './motion'
+import { setupPiano } from './piano'
 import { setupPlaces } from './places'
 import { setupSky } from './sky'
 
@@ -5,4 +8,7 @@ import { setupSky } from './sky'
 export function main() {
   setupSky()
   setupPlaces()
+  setupMotion()
+  setupKeys()
+  setupPiano()
 }

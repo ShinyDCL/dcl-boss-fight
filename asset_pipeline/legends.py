@@ -1,4 +1,4 @@
-"""Render the keycap legends (letters, digits and a few labels) into a mask atlas, asset_pipeline/lib/legends.png,
+"""Render the keycap legends (letters, digits and icons) into a mask atlas, asset_pipeline/lib/legends.png,
 that the Blender build paints the arena's keys from (paint.keycaps). Run with the system Python (it needs Pillow and a
 Windows font; Blender's Python has neither):
 
@@ -11,7 +11,9 @@ import os
 
 from PIL import Image, ImageDraw, ImageFont
 
-KEY_LEGENDS = list("ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789") + [""]
+KEY_LEGENDS = list("ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789") + ["UP", ""]
+# legends drawn as icons instead of text
+ICONS = {"UP"}
 LEGEND_GRID = 8
 CELL = 128
 FONTS = [r"C:\Windows\Fonts\bahnschrift.ttf", r"C:\Windows\Fonts\arialbd.ttf"]
@@ -32,11 +34,31 @@ def font(size):
     return ImageFont.load_default()
 
 
+def up_icon():
+    """The jump pads' icon: two rounded chevrons pointing up (the cell's top: the key's top edge), drawn 4x large and
+    scaled down for smooth edges. Returns the cell's coverage as an "L" image."""
+    s = CELL * 4
+    im = Image.new("L", (s, s), 0)
+    d = ImageDraw.Draw(im)
+    w = int(s * 0.075)
+    for dy in (-0.1, 0.1):
+        cy = s * (0.5 + dy)
+        pts = [(s * 0.33, cy + s * 0.085), (s * 0.5, cy - s * 0.085), (s * 0.67, cy + s * 0.085)]
+        d.line(pts, fill=255, width=w, joint="curve")
+        for x, y in (pts[0], pts[2]):
+            d.ellipse((x - w / 2, y - w / 2, x + w / 2, y + w / 2), fill=255)
+    return im.resize((CELL, CELL), Image.LANCZOS)
+
+
 def main():
     img = Image.new("RGBA", (CELL * LEGEND_GRID, CELL * LEGEND_GRID), (255, 255, 255, 0))
     d = ImageDraw.Draw(img)
     for i, text in enumerate(KEY_LEGENDS):
         if not text:
+            continue
+        if text in ICONS:
+            white = Image.new("RGBA", (CELL, CELL), (255, 255, 255, 255))
+            img.paste(white, ((i % LEGEND_GRID) * CELL, (i // LEGEND_GRID) * CELL), up_icon())
             continue
         cx = (i % LEGEND_GRID) * CELL + CELL / 2
         cy = (i // LEGEND_GRID) * CELL + CELL / 2

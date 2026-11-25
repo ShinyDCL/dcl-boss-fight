@@ -9,9 +9,16 @@ static set for now: what stands in the arena all the time.
 - Arena_Floor: the keyboard's case round the keys (the rim, south by the bridge) and the tray under them
 - Arena_Backstage: the little lounge off the south rim (its own frame: local +z runs over its bridge onto the floor;
   the exit arch at z 4.25, EXIT in 3D letters on top, is the way back to the lobby)
-- Arena_Decor: speaker towers and light trusses on clouds, floating puffy hearts, stars, notes and disco balls (no
-  colliders)
+- Arena_Pad: a jump pad, a round key with an up icon on a glowing ring (src/arena.ts throws a player standing on it up); placed
+  at arena_layout.PADS
+- Arena_KeyLit: one floor key a hair larger all round, its top the whole image: src/arena.ts lays copies over the keys
+  players stand on and gives each its letter and a glowing colour (keys_lit_glow.png, painted for the scene)
+- Arena_Decor: speaker towers and light trusses on clouds (no colliders)
+- Arena_Floaties_0..2: the floating puffy hearts, stars and notes in three groups (each bobs on its own)
+- Arena_DiscoBall: one disco ball of radius 1, placed (and scaled) at every disco spot; each turns
 - Arena_Clouds: candy clouds well out all round the floor, from level with it upwards
+
+Where things stand (the floor's grid, the stands, the floaties, the pads) is in arena_layout.py, shared with the scene.
 
 The shared pieces are the lobby's (shapes.py): its clouds, speaker cabinets, inflatables and balloons.
 """
@@ -22,13 +29,11 @@ import bmesh
 
 import geo as G
 import paint
+from arena_layout import (BLOCK, BRIDGE, DISCO, FLOAT_GROUPS, HX, HZ, PAD_RADIUS, PITCH, STAND_Y, TOWERS, TRUSSES,
+                          disco_radius, floaty_spots, ring_pt)
 from shapes import balloon_star, cloud_puff, floaty, speaker_box
 
-PITCH = 1.6
-NX, NZ, BLOCK = 48, 36, 12
-HX, HZ = NX * PITCH / 2, NZ * PITCH / 2
 RIM = 1.8
-BRIDGE = 180          # the backstage's direction from the floor's centre (degrees clockwise from north: south)
 # a key: half its base, how far its sides lean in, its height; the plate under the keys
 KEY_HALF = PITCH / 2 - 0.07
 KEY_LEVELS = [(0.0, -0.62), (0.17, -0.07), (0.23, 0.0)]
@@ -42,14 +47,11 @@ BACKSTAGE_R = 6.0     # its round floor's radius
 ARCH_Z = 4.25         # the exit arch, in the backstage's frame
 TRUSS_K = 1.4         # the light trusses' size
 TRUSS_COLOUR = "case_hi"   # slate, like the keyboard's case
-TOWERS = (0, 50, 90, 130, 230, 270, 310)   # the speaker towers' directions (9.5 m past the floor's edge)
-TRUSSES = (35, 145, 215, 325)              # the light trusses' (6 m past it)
 BRIDGE_W = 4.2
 BRIDGE_FROM = BACKSTAGE_R - 0.3                 # its lounge end, just inside the lounge's floor
 BRIDGE_TO = BACKSTAGE_OFF - RIM                 # its floor end: the case's outer edge (the lounge's frame)
 BRIDGE_Y = -0.12      # its top: level with the case's rim (case_rim)
 LOUNGE_Y = BRIDGE_Y - 0.01   # the lounge's floor: a hair under the bridge's top (no step, no faces in one plane)
-STAND_Y = 2.5         # the speaker towers and light trusses (and their clouds) stand this much higher than the floor
 # the arena's centre in the scene (asset_pipeline/scene.py ARENA): the clouds keep inside the scene's 192 m square
 ARENA_AT = (96.0, 96.0)
 SCENE = 192.0
@@ -88,9 +90,9 @@ def legend_uv(text):
     return (i % n) / n, 1 - (i // n + 1) / n, 1 / n
 
 
-def keycap(hw, hd, cx, cz, legend, y0=0.0, rc=0.12, ne=0, nc=2, bottom=False, levels=KEY_LEVELS):
+def keycap(hw, hd, cx, cz, legend, y0=0.0, rc=0.12, ne=0, nc=2, bottom=False, levels=KEY_LEVELS, uv_cell=None):
     """A sculpted keycap at (cx, cz): sides leaning in to a rounded top edge and a flat top printed with `legend`
-    (its top towards +z)."""
+    (its top towards +z). uv_cell: (u0, v0, size) of the image its top shows, instead of the legend's atlas cell."""
     bm = G.new()
     uv = bm.loops.layers.uv.active
     rows, td = [], {}
@@ -126,7 +128,7 @@ def keycap(hw, hd, cx, cz, legend, y0=0.0, rc=0.12, ne=0, nc=2, bottom=False, le
     if fan[0].normal.y < 0:
         bmesh.ops.reverse_faces(bm, faces=bm.faces)
         bm.normal_update()
-    u0, v0, sz = legend_uv(legend)
+    u0, v0, sz = uv_cell or legend_uv(legend)
     span = max(hw, hd) / 0.86
     for f, top in faces:
         for l in f.loops:
@@ -146,12 +148,6 @@ def letter(c, r):
     few rows)."""
     row = QWERTY[r % len(QWERTY)]
     return row[(c + 2 * (r // len(QWERTY))) % len(row)]
-
-
-def block_centre(k):
-    """Block k's centre (x, z) in the arena's frame (asset_pipeline/scene.py places the blocks there)."""
-    bc, br = k % (NX // BLOCK), k // (NX // BLOCK)
-    return (bc * BLOCK + BLOCK / 2 - NX / 2) * PITCH, (br * BLOCK + BLOCK / 2 - NZ / 2) * PITCH
 
 
 def wedge(m):
@@ -192,14 +188,6 @@ def build_floor(col):
     obj = m.build(col)
     G.collider("Arena_Floor", G.join(case_rim()), obj, col)
     return obj
-
-
-def ring_pt(a, off):
-    """The point `off` metres outside the floor's edge in direction a (degrees clockwise from north)."""
-    r = math.radians(a)
-    s, c = math.sin(r), math.cos(r)
-    t = min(HX / abs(s) if abs(s) > 1e-6 else 1e9, HZ / abs(c) if abs(c) > 1e-6 else 1e9)
-    return s * (t + off), c * (t + off)
 
 
 CANDY_TILE = 0.95     # the candy stripes' tile (metres): the same on the lounge's ring and the arch's pillars
@@ -379,27 +367,6 @@ def _truss(m):
             m.add(bm, "SpotBeam")
 
 
-def in_view(x, y, z, s):
-    """Whether a floaty of size s at (x, y, z) stays clear of the stands: not in a speaker tower (about 7 m across
-    with its cloud, its star's top STAND_Y + 13 m up) or a truss, and not behind a tower seen from the floor (looked
-    at from the floor's middle, with a wide margin for players standing elsewhere)."""
-    top = STAND_Y + 13.5 + s * 0.5
-    d = math.hypot(x, z)
-    for a in TOWERS:
-        tx, tz = ring_pt(a, 9.5)
-        if y < top and math.hypot(x - tx, z - tz) < 4.5 + s * 0.7:
-            return False
-        dt = math.hypot(tx, tz)
-        turn = abs((math.degrees(math.atan2(x, z) - math.atan2(tx, tz)) + 180) % 360 - 180)
-        if y < top and d > dt - 2 and turn < 1.6 * math.degrees(math.atan((3.5 + s * 0.6) / dt)):
-            return False
-    for a in TRUSSES:
-        tx, tz = ring_pt(a, 6)
-        if math.hypot(x - tx, z - tz) < 2.0 + s * 0.7:
-            return False
-    return True
-
-
 def build_decor(col):
     rng = random.Random(31)
     m = G.Model("Arena_Decor")
@@ -416,43 +383,76 @@ def build_decor(col):
     for a in TRUSSES:
         bx, bz = ring_pt(a, 6)
         light_truss(m, bx, bz, a, rng=rng)
-    # floating puffy hearts, stars, music notes and disco balls (near the lobby's sizes: they are closer), none in
-    # or behind a speaker tower or a truss
-    spots = []
-    for _ in range(5000):
-        if len(spots) == 32:
-            break
-        a = rng.uniform(0, 360)
-        if abs(((a - BRIDGE) + 180) % 360 - 180) < 14:
-            continue
-        off, y, s = rng.uniform(6, 20), rng.uniform(2, 26), rng.uniform(2.5, 5.0)
-        fx, fz = ring_pt(a, off)
-        if not in_view(fx, y, fz, s) or any(math.dist((fx, y, fz), q[:3]) < (s + q[3]) * 0.75 for q in spots):
-            continue
-        spots.append((fx, y, fz, s, a))
-    for i, (fx, y, fz, s, a) in enumerate(spots):
-        kind = i % 4
-        if kind == 3:
-            disco_ball(m, s * 0.6, random.Random(rng.randrange(1 << 30)), (fx, y, fz))
+    return m.build(col)
+
+
+def build_floaties(col):
+    """The floating hearts, stars and notes (arena_layout.floaty_spots, all but the disco balls), in FLOAT_GROUPS
+    models by floaty i % FLOAT_GROUPS, each placed at the arena's centre."""
+    rng = random.Random(33)
+    groups = [G.Model("Arena_Floaties_%d" % g) for g in range(FLOAT_GROUPS)]
+    for i, (x, y, z, s, a, kind) in enumerate(floaty_spots()):
+        if kind == DISCO:
             continue
         bm = floaty(kind, s)
         mat = rng.choice((["pink", "bubble", "cyan", "lemon"], ["lemon", "mint", "sky", "white"],
                           ["lav", "cyan", "pink"])[kind])
         G.move(bm, (0, 0, 0), rot=(-90, 0, 0))
         G.move(bm, (0, 0, 0), rot=(rng.uniform(-20, 20), a + rng.uniform(-30, 30), rng.uniform(-25, 25)))
-        G.move(bm, (fx, y, fz))
-        m.add(bm, mat, s * 0.04)
+        G.move(bm, (x, y, z))
+        groups[i % FLOAT_GROUPS].add(bm, mat, s * 0.04)
+    return [g.build(col) for g in groups]
+
+
+def build_disco(col):
+    """One disco ball of radius 1 (the scene places it at each disco spot, scaled to disco_radius)."""
+    m = G.Model("Arena_DiscoBall")
+    disco_ball(m, 1.0)
+    return m.build(col)
+
+
+def build_pad(col):
+    """A jump pad: a round key printed with two chevrons pointing up (its top 0.18 m over the floor keys) on a glowing
+    ring."""
+    m = G.Model("Arena_Pad")
+    pad(m)
+    obj = m.build(col)
+    G.collider("Arena_Pad", G.cylinder(PAD_RADIUS, -0.1, 0.18, 12), obj, col)
+    return obj
+
+
+def pad(m):
+    """The jump pad's parts: the round key and its glowing ring."""
+    lv = [(0.0, -0.7), (0.12, -0.05), (0.2, 0.0), (0.4, 0.0)]
+    m.add(keycap(PAD_RADIUS, PAD_RADIUS, 0, 0, "UP", y0=0.18, rc=PAD_RADIUS, nc=6, levels=lv), "Keycaps")
+    ring = G.torus(PAD_RADIUS + 0.1, 0.08, 40, 6)
+    G.move(ring, (0, 0.05, 0))
+    m.add(ring, "glow_cyan")
+
+
+def key_lit(m, uv_cell=(0.0, 0.0, 1.0)):
+    """The lit key: a floor key 2 cm larger every way, its top the whole image (the scene gives it a letter's cell of
+    the keycaps atlas and a glowing colour). uv_cell: what its top shows instead (the library shows a letter, as
+    in-world)."""
+    lv = [(inset - 0.02, y + (0.018 if i else -0.02)) for i, (inset, y) in enumerate(KEY_LEVELS)]
+    m.add(keycap(KEY_HALF, KEY_HALF, 0, 0, "", levels=lv, uv_cell=uv_cell), "Keycaps")
+
+
+def build_key_lit(col):
+    m = G.Model("Arena_KeyLit")
+    key_lit(m)
     return m.build(col)
 
 
 def disco_ball(m, r=3.0, rng=None, at=(0.0, 0.0, 0.0)):
-    """A disco ball of radius r centred at `at`: flat mirror facets, each a random candy tile."""
+    """A disco ball of radius r centred at `at`: flat mirror facets like a real one's, most of them silver mirrors
+    (a few tinted lilac, sky, pink: the Mirror material, reflecting the sky), a few lit (glowing white, cyan, pink)."""
     rng = rng or random.Random(4)
     seg, rings = 16, 12
     n = len(G.sphere(r, r, r, seg, rings).faces)
     tiles = {}
     for i in range(n):
-        tiles.setdefault(rng.choice(["white", "lilac", "glow_white", "sky", "bubble", "glow_cyan", "glow_pink", "lilac"]),
+        tiles.setdefault(rng.choice(["white"] * 6 + ["lilac", "sky", "bubble", "glow_white", "glow_cyan", "glow_pink"]),
                          set()).add(i)
     for mat, keep in tiles.items():
         b = G.sphere(r, r, r, seg, rings)
@@ -461,7 +461,11 @@ def disco_ball(m, r=3.0, rng=None, at=(0.0, 0.0, 0.0)):
         for e in b.edges:
             e.smooth = False                 # mirror facets: flat (a real disco ball's tiles are)
         G.move(b, at)
-        m.add(b, mat)
+        if mat.startswith("glow_"):
+            m.add(b, mat)
+        else:
+            G.uv_point(b, *paint.swatch_uv(mat))
+            m.parts.append((b, "Mirror"))
     shell = G.sphere(r, r, r, seg, rings)
     G.move(shell, at)
     m.parts.append((G.outline_shell(shell, r * 0.04), "Ink"))
@@ -504,4 +508,5 @@ def build_clouds(col):
 
 
 def build_all(col):
-    return build_wedges(col) + [build_floor(col), build_backstage(col), build_decor(col), build_clouds(col)]
+    return (build_wedges(col) + [build_floor(col), build_pad(col), build_key_lit(col), build_backstage(col),
+                                 build_decor(col), build_disco(col), build_clouds(col)] + build_floaties(col))
