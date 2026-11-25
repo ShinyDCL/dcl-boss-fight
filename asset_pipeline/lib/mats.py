@@ -12,9 +12,10 @@ import paint
 ALPHA = {}        # material name -> "MASK" / "BLEND" (written into the GLB by export.py)
 
 DEFS = {
-    # name: (texture, emission strength, roughness, alpha mode)
+    # name: (texture, emission strength, roughness, alpha mode). Emission strength: how brightly a material
+    # glows by itself, its texture colour times this (glTF emissiveStrength); at most 0.6 (the in-world bloom)
     "Flat": ("swatch", 0.0, 0.55, None),
-    "Glow": ("swatch", 1.4, 0.4, None),
+    "Glow": ("swatch", 0.6, 0.4, None),
     "PolkaPink": ("polka_pink", 0.0, 0.5, None),
     "PolkaCyan": ("polka_cyan", 0.0, 0.5, None),
     "PolkaLav": ("polka_lav", 0.0, 0.5, None),
@@ -29,10 +30,13 @@ DEFS = {
     "Swirl": ("swirl", 0.0, 0.3, None),
     "CheckerBW": ("checker_bw", 0.0, 0.5, None),
     "CandyBW": ("stripes_bw", 0.0, 0.35, None),
-    "StripesBW": ("stripes_bw_v", 0.0, 0.45, None),
+    "HeartsBW": ("hearts_bw", 0.0, 0.45, None),
     "PolkaBW": ("polka_bw", 0.0, 0.5, None),
     "PolkaBlack": ("polka_black", 0.0, 0.5, None),
     "Vinyl": ("vinyl", 0.0, 0.18, None),
+    "Beam": ("beam", 0.6, 0.5, "BLEND"),
+    "SpotBeam": ("spot_beam", 0.6, 0.5, "BLEND"),   # the arena spotlights' beams (fainter than the altar's)
+    "Keycaps": ("keycaps", 0.1, 0.62, None),      # the light legends glow faintly; the dark bodies next to nothing
 }
 
 INK_RGB = tuple(paint.INK)

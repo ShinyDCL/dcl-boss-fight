@@ -3,12 +3,16 @@
 The scene's models (lobby.py, lobby_props.py) join many copies of the same pieces into one object each, to save draw
 calls; here each piece stands alone, once, whatever its colour, size or how often the lobby repeats it. Built with the
 same functions the models use, so the library always matches them. Not exported, no colliders.
+
+Sorted into collections by area (SECTIONS), each laid out on its own row. The clouds are random, no two alike: one of
+them stands for them all.
 """
 import random
 
 import geo as G
 import lobby as L
 import lobby_props as P
+from paint import STICKERS
 from shapes import cloud_puff, floaty, sticker_quad
 
 
@@ -19,10 +23,12 @@ def _shift(m, fn, offset):
     P.stamp(m, t, offset)
 
 
-def _sticker(m):
-    st = sticker_quad(1, 4.0, 4.0)
-    G.move(st, (0, 0.03, 0), rot=(90, 0, 0))
-    m.add(st, "Stickers")
+def _sticker(i):
+    def fn(m):
+        st = sticker_quad(i, 4.0, 4.0)
+        G.move(st, (0, 0.03, 0), rot=(90, 0, 0))
+        m.add(st, "Stickers")
+    return fn
 
 
 def _inflatable(kind, mat):
@@ -33,48 +39,74 @@ def _inflatable(kind, mat):
     return fn
 
 
-def _sofa(m):
-    t = G.Model("_lib")
-    P.sofa(t)
-    P.stamp(m, t, scale=P.SOFA_K)
-
-
 z0, z1 = P.PIANO_Z
 
-# (name, builder(m), smooth)
-PIECES = [
-    ("Plaza", L.plaza_disc, True),
-    ("Floor_Sticker", _sticker, True),
-    ("Cloud", lambda m: cloud_puff(m, 0, 0, 0, 8.0, random.Random(1), 5), True),
-    ("Altar", lambda m: _shift(m, lambda t: L.altar(t, [], pillars=False), (0, 0, -L.ALTAR_Z)), True),
-    ("Altar_Pillar", L.altar_pillar, True),
-    ("Lollipop", lambda m: L.lollipop(m, 0, 0, 5.0, 1.8, 0), True),
-    ("Gumdrop", lambda m: L.gumdrop(m, 0, 0, 1.6, "PolkaLemon"), True),
-    ("Spring_Star", lambda m: L.spring_star(m, 0, 0, "lemon", 0, 0), True),
-    ("Cane_Lamp", lambda m: L.cane_lamp(m, 0, 0), True),
-    ("Heart_Balloon", lambda m: L.heart_balloon(m, 0, 10, 0, "pink", 0, 0), True),
-    ("Phone_Board", lambda m: L.phone_board(m, 0, 0, "PolkaLav"), True),
-    ("Inflatable_Heart", _inflatable(0, "pink"), True),
-    ("Inflatable_Star", _inflatable(1, "lemon"), True),
-    ("Inflatable_Note", _inflatable(2, "lav"), True),
-    ("Plushie_Lollipop", lambda m: P.plushie(m, 0, 0, 0, "lolli"), True),
-    ("Plushie_Headphones", lambda m: P.plushie(m, 0, 0, 0, "phones"), True),
-    ("Plushie_Bamboo", lambda m: P.plushie(m, 0, 0, 0, "bamboo"), True),
-    ("Sofa", _sofa, True),
-    ("Piano_Path", lambda m: _shift(m, lambda t: P.piano(t, []), (0, 0, -(z0 + z1) / 2)), True),
-    ("Speaker_Stack", P.bw_stack, True),
-    ("Headphones", lambda m: P.headphones(m, 0, 0, []), True),
-    ("Vinyl", P.vinyl_disc, False),
-    ("Vinyl_Cradle", lambda m: P.vinyl_cradle(m, 0, 0, 0, []), True),
-    ("Gift", lambda m: P.gift(m, 1.6, 1.2, 1.5, 0.0, "CheckerBW", 0.0), True),
-    ("Bamboo_Stalk", lambda m: P.bamboo_stalk(m, 0, 0, 7.0, (0, 0), 0.24, random.Random(1)), True),
+
+def _cloud(c):
+    _x, _y, _z, size, seed, balls = c
+    return lambda m: cloud_puff(m, 0, 0, 0, size, random.Random(seed), balls)
+
+
+# (collection, [(name, builder(m), smooth)]): a collection per area of the lobby, in this order
+SECTIONS = [
+    ("Plaza & Altar", [
+        ("Plaza", L.plaza_disc, True),
+        ("Altar", lambda m: _shift(m, lambda t: L.altar(t, [], pillars=False), (0, 0, -L.ALTAR_Z)), True),
+        ("Speaker_Tower", L.speaker_tower, True),
+    ]),
+    ("Decals", [
+        # every sticker in the atlas, named by its shape (the lobby's floor stickers are these)
+        ("Sticker_%02d_%s" % (i, kind.capitalize()), _sticker(i), True) for i, (kind, _c) in enumerate(STICKERS)
+    ]),
+    ("Decor", [
+        ("Lollipop", lambda m: L.lollipop(m, 0, 0, 5.0, 1.8, 0), True),
+    ] + [
+        # every colour the gumdrops come in
+        ("Gumdrop_" + mat[5:], lambda m, mat=mat: L.gumdrop(m, 0, 0, 1.6, mat), True) for mat in L.GUMDROP_MATS
+    ] + [
+        ("Spring_Star", lambda m: L.spring_star(m, 0, 0, "lemon", 0, 0), True),
+        ("Candy_Cane", lambda m: L.candy_cane(m, 0, 0), True),
+        ("Heart_Balloon", lambda m: L.heart_balloon(m, 0, 10, 0, "pink", 0, 0), True),
+        ("Info_Board", lambda m: L.info_board(m, 0, 0, "PolkaLav"), True),
+    ]),
+    ("Pandas", [
+        ("Plushie_Lollipop", lambda m: P.plushie(m, 0, 0, 0, "lolli"), True),
+        ("Plushie_Headphones", lambda m: P.plushie(m, 0, 0, 0, "phones"), True),
+        ("Plushie_Bamboo", lambda m: P.plushie(m, 0, 0, 0, "bamboo"), True),
+    ]),
+    ("Music", [
+        ("Piano_Path", lambda m: _shift(m, lambda t: P.piano(t, []), (0, 0, -(z0 + z1) / 2)), True),
+        ("Speaker_Stack", P.bw_stack, True),
+        ("Headphones", lambda m: P.headphones(m, 0, 0, []), True),
+        ("Vinyl", P.vinyl_disc, False),
+        ("Vinyl_Cradle", lambda m: P.vinyl_cradle(m, 0, 0, 0, []), True),
+    ]),
+    ("Party", [
+        # every pattern the gift boxes come in
+        ("Gift_" + (mat[:-2] if mat.endswith("BW") else "Black"),
+         lambda m, mat=mat: P.gift(m, 1.6, 1.2, 1.5, 0.0, mat, 0.0), True) for mat in P.GIFT_MATS
+    ] + [
+        ("Bamboo_Stalk", lambda m: P.bamboo_stalk(m, 0, 0, 7.0, (0, 0), 0.24, random.Random(1)), True),
+    ]),
+    ("Sky", [
+        ("Inflatable_Heart", _inflatable(0, "pink"), True),
+        ("Inflatable_Star", _inflatable(1, "lemon"), True),
+        ("Inflatable_Note", _inflatable(2, "lav"), True),
+        ("Cloud", _cloud(L.SKY_CLOUDS[0]), True),            # one example: the first of the sky's clouds
+    ]),
 ]
 
 
 def build_all(col):
+    """Each section into its own collection under col; returns the pieces (build.py lays each collection out on a
+    row of its own)."""
+    import bpy
     objs = []
-    for name, fn, smooth in PIECES:
-        m = G.Model(name)
-        fn(m)
-        objs.append(m.build(col, smooth=smooth))
+    for section, pieces in SECTIONS:
+        sub = bpy.data.collections.new(section)
+        col.children.link(sub)
+        for name, fn, smooth in pieces:
+            m = G.Model(name)
+            fn(m)
+            objs.append(m.build(sub, smooth=smooth))
     return objs

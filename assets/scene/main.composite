@@ -318,6 +318,342 @@
       },
       "parent": 0
      }
+    },
+    "527": {
+     "json": {
+      "position": {
+       "x": 96.0,
+       "y": 8.0,
+       "z": 96.0
+      },
+      "rotation": {
+       "x": 0,
+       "y": 0,
+       "z": 0,
+       "w": 1
+      },
+      "scale": {
+       "x": 1,
+       "y": 1,
+       "z": 1
+      },
+      "parent": 0
+     }
+    },
+    "528": {
+     "json": {
+      "position": {
+       "x": 67.2,
+       "y": 8.0,
+       "z": 76.8
+      },
+      "rotation": {
+       "x": 0,
+       "y": 0,
+       "z": 0,
+       "w": 1
+      },
+      "scale": {
+       "x": 1,
+       "y": 1,
+       "z": 1
+      },
+      "parent": 0
+     }
+    },
+    "529": {
+     "json": {
+      "position": {
+       "x": 86.4,
+       "y": 8.0,
+       "z": 76.8
+      },
+      "rotation": {
+       "x": 0,
+       "y": 0,
+       "z": 0,
+       "w": 1
+      },
+      "scale": {
+       "x": 1,
+       "y": 1,
+       "z": 1
+      },
+      "parent": 0
+     }
+    },
+    "530": {
+     "json": {
+      "position": {
+       "x": 105.6,
+       "y": 8.0,
+       "z": 76.8
+      },
+      "rotation": {
+       "x": 0,
+       "y": 0,
+       "z": 0,
+       "w": 1
+      },
+      "scale": {
+       "x": 1,
+       "y": 1,
+       "z": 1
+      },
+      "parent": 0
+     }
+    },
+    "531": {
+     "json": {
+      "position": {
+       "x": 124.8,
+       "y": 8.0,
+       "z": 76.8
+      },
+      "rotation": {
+       "x": 0,
+       "y": 0,
+       "z": 0,
+       "w": 1
+      },
+      "scale": {
+       "x": 1,
+       "y": 1,
+       "z": 1
+      },
+      "parent": 0
+     }
+    },
+    "532": {
+     "json": {
+      "position": {
+       "x": 67.2,
+       "y": 8.0,
+       "z": 96.0
+      },
+      "rotation": {
+       "x": 0,
+       "y": 0,
+       "z": 0,
+       "w": 1
+      },
+      "scale": {
+       "x": 1,
+       "y": 1,
+       "z": 1
+      },
+      "parent": 0
+     }
+    },
+    "533": {
+     "json": {
+      "position": {
+       "x": 86.4,
+       "y": 8.0,
+       "z": 96.0
+      },
+      "rotation": {
+       "x": 0,
+       "y": 0,
+       "z": 0,
+       "w": 1
+      },
+      "scale": {
+       "x": 1,
+       "y": 1,
+       "z": 1
+      },
+      "parent": 0
+     }
+    },
+    "534": {
+     "json": {
+      "position": {
+       "x": 105.6,
+       "y": 8.0,
+       "z": 96.0
+      },
+      "rotation": {
+       "x": 0,
+       "y": 0,
+       "z": 0,
+       "w": 1
+      },
+      "scale": {
+       "x": 1,
+       "y": 1,
+       "z": 1
+      },
+      "parent": 0
+     }
+    },
+    "535": {
+     "json": {
+      "position": {
+       "x": 124.8,
+       "y": 8.0,
+       "z": 96.0
+      },
+      "rotation": {
+       "x": 0,
+       "y": 0,
+       "z": 0,
+       "w": 1
+      },
+      "scale": {
+       "x": 1,
+       "y": 1,
+       "z": 1
+      },
+      "parent": 0
+     }
+    },
+    "536": {
+     "json": {
+      "position": {
+       "x": 67.2,
+       "y": 8.0,
+       "z": 115.2
+      },
+      "rotation": {
+       "x": 0,
+       "y": 0,
+       "z": 0,
+       "w": 1
+      },
+      "scale": {
+       "x": 1,
+       "y": 1,
+       "z": 1
+      },
+      "parent": 0
+     }
+    },
+    "537": {
+     "json": {
+      "position": {
+       "x": 86.4,
+       "y": 8.0,
+       "z": 115.2
+      },
+      "rotation": {
+       "x": 0,
+       "y": 0,
+       "z": 0,
+       "w": 1
+      },
+      "scale": {
+       "x": 1,
+       "y": 1,
+       "z": 1
+      },
+      "parent": 0
+     }
+    },
+    "538": {
+     "json": {
+      "position": {
+       "x": 105.6,
+       "y": 8.0,
+       "z": 115.2
+      },
+      "rotation": {
+       "x": 0,
+       "y": 0,
+       "z": 0,
+       "w": 1
+      },
+      "scale": {
+       "x": 1,
+       "y": 1,
+       "z": 1
+      },
+      "parent": 0
+     }
+    },
+    "539": {
+     "json": {
+      "position": {
+       "x": 124.8,
+       "y": 8.0,
+       "z": 115.2
+      },
+      "rotation": {
+       "x": 0,
+       "y": 0,
+       "z": 0,
+       "w": 1
+      },
+      "scale": {
+       "x": 1,
+       "y": 1,
+       "z": 1
+      },
+      "parent": 0
+     }
+    },
+    "540": {
+     "json": {
+      "position": {
+       "x": 96.0,
+       "y": 8.0,
+       "z": 96.0
+      },
+      "rotation": {
+       "x": 0,
+       "y": 0,
+       "z": 0,
+       "w": 1
+      },
+      "scale": {
+       "x": 1,
+       "y": 1,
+       "z": 1
+      },
+      "parent": 0
+     }
+    },
+    "541": {
+     "json": {
+      "position": {
+       "x": 96.0,
+       "y": 8.0,
+       "z": 96.0
+      },
+      "rotation": {
+       "x": 0,
+       "y": 0,
+       "z": 0,
+       "w": 1
+      },
+      "scale": {
+       "x": 1,
+       "y": 1,
+       "z": 1
+      },
+      "parent": 0
+     }
+    },
+    "542": {
+     "json": {
+      "position": {
+       "x": 96.0,
+       "y": 8.0,
+       "z": 55.2
+      },
+      "rotation": {
+       "x": 0,
+       "y": 0,
+       "z": 0,
+       "w": 1
+      },
+      "scale": {
+       "x": 1,
+       "y": 1,
+       "z": 1
+      },
+      "parent": 0
+     }
     }
    }
   },
@@ -397,6 +733,86 @@
     "526": {
      "json": {
       "value": "lobby:Light"
+     }
+    },
+    "527": {
+     "json": {
+      "value": "arena:Floor"
+     }
+    },
+    "528": {
+     "json": {
+      "value": "arena:Wedge 00"
+     }
+    },
+    "529": {
+     "json": {
+      "value": "arena:Wedge 01"
+     }
+    },
+    "530": {
+     "json": {
+      "value": "arena:Wedge 02"
+     }
+    },
+    "531": {
+     "json": {
+      "value": "arena:Wedge 03"
+     }
+    },
+    "532": {
+     "json": {
+      "value": "arena:Wedge 04"
+     }
+    },
+    "533": {
+     "json": {
+      "value": "arena:Wedge 05"
+     }
+    },
+    "534": {
+     "json": {
+      "value": "arena:Wedge 06"
+     }
+    },
+    "535": {
+     "json": {
+      "value": "arena:Wedge 07"
+     }
+    },
+    "536": {
+     "json": {
+      "value": "arena:Wedge 08"
+     }
+    },
+    "537": {
+     "json": {
+      "value": "arena:Wedge 09"
+     }
+    },
+    "538": {
+     "json": {
+      "value": "arena:Wedge 10"
+     }
+    },
+    "539": {
+     "json": {
+      "value": "arena:Wedge 11"
+     }
+    },
+    "540": {
+     "json": {
+      "value": "arena:Decor"
+     }
+    },
+    "541": {
+     "json": {
+      "value": "arena:Clouds"
+     }
+    },
+    "542": {
+     "json": {
+      "value": "arena:Backstage"
      }
     }
    },
@@ -511,6 +927,118 @@
       "visibleMeshesCollisionMask": 0,
       "invisibleMeshesCollisionMask": 3
      }
+    },
+    "527": {
+     "json": {
+      "src": "assets/scene/models/Arena_Floor.glb",
+      "visibleMeshesCollisionMask": 0,
+      "invisibleMeshesCollisionMask": 3
+     }
+    },
+    "528": {
+     "json": {
+      "src": "assets/scene/models/Arena_Wedge.glb",
+      "visibleMeshesCollisionMask": 0,
+      "invisibleMeshesCollisionMask": 3
+     }
+    },
+    "529": {
+     "json": {
+      "src": "assets/scene/models/Arena_Wedge.glb",
+      "visibleMeshesCollisionMask": 0,
+      "invisibleMeshesCollisionMask": 3
+     }
+    },
+    "530": {
+     "json": {
+      "src": "assets/scene/models/Arena_Wedge.glb",
+      "visibleMeshesCollisionMask": 0,
+      "invisibleMeshesCollisionMask": 3
+     }
+    },
+    "531": {
+     "json": {
+      "src": "assets/scene/models/Arena_Wedge.glb",
+      "visibleMeshesCollisionMask": 0,
+      "invisibleMeshesCollisionMask": 3
+     }
+    },
+    "532": {
+     "json": {
+      "src": "assets/scene/models/Arena_Wedge.glb",
+      "visibleMeshesCollisionMask": 0,
+      "invisibleMeshesCollisionMask": 3
+     }
+    },
+    "533": {
+     "json": {
+      "src": "assets/scene/models/Arena_Wedge.glb",
+      "visibleMeshesCollisionMask": 0,
+      "invisibleMeshesCollisionMask": 3
+     }
+    },
+    "534": {
+     "json": {
+      "src": "assets/scene/models/Arena_Wedge.glb",
+      "visibleMeshesCollisionMask": 0,
+      "invisibleMeshesCollisionMask": 3
+     }
+    },
+    "535": {
+     "json": {
+      "src": "assets/scene/models/Arena_Wedge.glb",
+      "visibleMeshesCollisionMask": 0,
+      "invisibleMeshesCollisionMask": 3
+     }
+    },
+    "536": {
+     "json": {
+      "src": "assets/scene/models/Arena_Wedge.glb",
+      "visibleMeshesCollisionMask": 0,
+      "invisibleMeshesCollisionMask": 3
+     }
+    },
+    "537": {
+     "json": {
+      "src": "assets/scene/models/Arena_Wedge.glb",
+      "visibleMeshesCollisionMask": 0,
+      "invisibleMeshesCollisionMask": 3
+     }
+    },
+    "538": {
+     "json": {
+      "src": "assets/scene/models/Arena_Wedge.glb",
+      "visibleMeshesCollisionMask": 0,
+      "invisibleMeshesCollisionMask": 3
+     }
+    },
+    "539": {
+     "json": {
+      "src": "assets/scene/models/Arena_Wedge.glb",
+      "visibleMeshesCollisionMask": 0,
+      "invisibleMeshesCollisionMask": 3
+     }
+    },
+    "540": {
+     "json": {
+      "src": "assets/scene/models/Arena_Decor.glb",
+      "visibleMeshesCollisionMask": 0,
+      "invisibleMeshesCollisionMask": 0
+     }
+    },
+    "541": {
+     "json": {
+      "src": "assets/scene/models/Arena_Clouds.glb",
+      "visibleMeshesCollisionMask": 0,
+      "invisibleMeshesCollisionMask": 0
+     }
+    },
+    "542": {
+     "json": {
+      "src": "assets/scene/models/Arena_Backstage.glb",
+      "visibleMeshesCollisionMask": 0,
+      "invisibleMeshesCollisionMask": 3
+     }
     }
    }
   },
@@ -532,6 +1060,91 @@
        "$case": "point",
        "point": {}
       }
+     }
+    }
+   }
+  },
+  {
+   "name": "core::VisibilityComponent",
+   "data": {
+    "527": {
+     "json": {
+      "visible": false
+     }
+    },
+    "528": {
+     "json": {
+      "visible": false
+     }
+    },
+    "529": {
+     "json": {
+      "visible": false
+     }
+    },
+    "530": {
+     "json": {
+      "visible": false
+     }
+    },
+    "531": {
+     "json": {
+      "visible": false
+     }
+    },
+    "532": {
+     "json": {
+      "visible": false
+     }
+    },
+    "533": {
+     "json": {
+      "visible": false
+     }
+    },
+    "534": {
+     "json": {
+      "visible": false
+     }
+    },
+    "535": {
+     "json": {
+      "visible": false
+     }
+    },
+    "536": {
+     "json": {
+      "visible": false
+     }
+    },
+    "537": {
+     "json": {
+      "visible": false
+     }
+    },
+    "538": {
+     "json": {
+      "visible": false
+     }
+    },
+    "539": {
+     "json": {
+      "visible": false
+     }
+    },
+    "540": {
+     "json": {
+      "visible": false
+     }
+    },
+    "541": {
+     "json": {
+      "visible": false
+     }
+    },
+    "542": {
+     "json": {
+      "visible": false
      }
     }
    }

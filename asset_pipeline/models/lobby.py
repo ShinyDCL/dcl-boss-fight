@@ -5,12 +5,13 @@ altar stands north at the end of the piano path).
 - Lobby_Plaza: the disc, its rim, its underside, the clouds it sits on and big floor stickers (collider: the disc's top)
 - Lobby_Altar: the panda's altar at z ALTAR_Z: a round dais of three low steps whose top step (radius ALTAR_TOP_R,
   ringed with a pink glow) is meant as the place players gather, and at its back two speaker-tower pillars under a
-  candy arch, a lemon marquee ringed with bulbs (room for a sign), and a big heart on a pedestal between them
-- Lobby_Decor: lollipops, gumdrops, stars on springs, candy-cane lamps, heart balloons and two phone-shaped boards
+  candy arch, a lemon marquee ringed with bulbs (room for a sign), and a big panda plushie in headphones on a
+  pedestal between them
+- Lobby_Decor: lollipops, gumdrops, stars on springs, candy canes, heart balloons and two phone-shaped boards
   (blank screens, room for text)
 - Lobby_Sky: inflatable hearts, stars, music notes and clouds floating all round (scenery)
 - lobby_library.py: every distinct piece of the above once, for the library .blend
-- the black-and-white decorations (plushies, panda sofas, the piano path, speakers, records, bamboo, gifts):
+- the black-and-white decorations (plushies, the piano path, speakers, records, bamboo, gifts):
   lobby_props.py
 
 The numbers the scene places things by (ALTAR_Z, DAIS_TOP, ...) are mirrored in ../scene.py.
@@ -19,7 +20,7 @@ import math
 import random
 
 import geo as G
-from shapes import cloud_puff, floaty, speaker_box, sticker_quad
+from shapes import balloon_heart, balloon_star, cloud_puff, floaty, speaker_box, sticker_quad
 
 R = 38.0
 # the altar (keep in step with ../scene.py): three low steps an avatar walks up
@@ -27,53 +28,87 @@ ALTAR_Z = 20.0
 DAIS = [(7.4, 0.25, "PolkaBlack"), (6.5, 0.5, "white"), (5.6, 0.75, "PolkaPink")]
 DAIS_TOP = 0.75
 ALTAR_TOP_R = 5.6
-# the pillars, the arch and the heart stand at the back of the top step, leaving its front free to stand on
+# the pillars, the arch and the panda stand at the back of the top step, leaving its front free to stand on
 BACK = 2.0
+# the models standing on the plaza's floor (build.py strips faces lying face down on it)
+GROUNDED = ("Lobby_Altar", "Lobby_Decor", "Lobby_Pandas", "Lobby_Music", "Lobby_Party")
 PILLAR_X = 3.3
 PILLAR_TOP = DAIS_TOP + 7.4
 
 
 def plaza_disc(m):
     """The plaza itself: the checker disc, its puffy polka rim and its underside."""
-    outline = G.circle_outline(R, 128)
+    outline = G.circle_outline(R, 112)
     top = G.prism(outline, -0.7, 0.0)
     G.uv_planar(top, "y", 4.0)
     m.add(top, "CheckerFloor")
     pts = [(x, 0.2, z) for x, z in outline]
-    pts.append(pts[0])
-    rim = G.tube(pts, 0.85, 10, caps=False)
-    G.uv_cyl(rim, 40, 2)
+    rim = G.tube(pts, 0.85, 8, closed=True)
+    # 45 tiles round the 239 m ring and one round the 5.3 m tube: dots about 1.3 m apart both ways, so they stay round
+    G.uv_ring(rim, R, 0.2, 45, 1)
     m.add(rim, "PolkaPink", 0.12)
     under = G.prism(G.circle_outline(R - 1.5, 64), -4.0, -0.6, bevel=1.4, bevel_steps=3)
     m.add(under, "lav", 0.15)
 
 
+def _clouds(seed, n, r0, r1, size0, size1, y, balls, edge=None):
+    """n random clouds round the centre, r0..r1 out: (x, y, z, size, seed of its shape, balls) each. y(size, rng):
+    the cloud's height. Each has its own seed, so the library can build each one alone, just as it is here."""
+    rng = random.Random(seed)
+    out = []
+    for _ in range(n):
+        a = rng.uniform(0, math.tau)
+        r = rng.uniform(r0, r1)
+        size = rng.uniform(size0, size1)
+        if edge:
+            # keep the whole cloud inside the scene: it spreads about 2.2 x size either way along its length (turned
+            # to face the plaza, that can lie any way)
+            hx = hz = 2.2 * size
+            r = min(r, (edge - hx) / max(abs(math.sin(a)), 1e-6), (edge - hz) / max(abs(math.cos(a)), 1e-6))
+        out.append((math.sin(a) * r, y(size, rng), math.cos(a) * r, size, rng.randrange(1 << 30), balls))
+    return out
+
+
+# under the plaza: a puff's top reaches ~1.05 x size above its centre, so keep it inside the underside (below y -1)
+PLAZA_CLOUDS = _clouds(12, 24, 0, 32, 6, 9, lambda size, rng: -1.0 - 1.05 * size - rng.uniform(0, 2), 4)
+# all round the plaza, out beyond it and below its floor
+SKY_CLOUDS = _clouds(9, 26, 66, 120, 5, 9, lambda size, rng: rng.uniform(3, 24), 5, edge=95.0)
+
+
+def add_clouds(m, clouds, seg=10, rings=6):
+    """Each cloud turned side-on to the plaza: its length runs round the plaza, its broad side faces the centre."""
+    for x, y, z, size, seed, balls in clouds:
+        t = G.Model("_cloud")
+        cloud_puff(t, 0, 0, 0, size, random.Random(seed), balls, seg, rings)
+        yaw = math.degrees(math.atan2(x, z))         # (the cloud's length, x, then runs across the line to the centre)
+        for bm, mat in t.parts:
+            G.move(bm, (x, y, z), rot=(0, yaw, 0))
+            m.parts.append((bm, mat))
+
+
 def build_plaza(col):
     m = G.Model("Lobby_Plaza")
     plaza_disc(m)
-    rng = random.Random(12)
-    for i in range(24):
-        a = rng.uniform(0, math.tau)
-        r = rng.uniform(0, 32)
-        size = rng.uniform(6, 9)
-        # a puff's top reaches ~1.05 x size above its centre: keep it inside the underside (below y -1)
-        cloud_puff(m, math.sin(a) * r, -1.0 - 1.05 * size - rng.uniform(0, 2), math.cos(a) * r, size, rng, 4)
+    add_clouds(m, PLAZA_CLOUDS, 8, 5)        # under the floor, seen from afar: coarser balls
     # big stickers on the floor
     spots = ((-16, -12, 4.4, 20), (17, -10, 4.0, -15), (-24, 6, 3.8, 40), (25, 8, 4.2, -30), (-10, 26, 3.6, 10),
              (11, 27, 3.4, -20), (0, -30, 3.6, 0), (-28, -14, 3.4, 60), (29, -12, 3.6, -50), (-20, 22, 3.2, 25),
              (21, 21, 3.4, -35), (0, -24, 4.4, 0))
     for i, (x, z, s, rot) in enumerate(spots):
-        st = sticker_quad((1, 0, 4, 2, 7, 12, 13, 6, 9, 14, 15, 3)[i], s, s)
+        st = sticker_quad((1, 0, 4, 2, 6, 7, 8, 3, 5, 9, 10, 1)[i], s, s)
         G.move(st, (0, 0, 0), rot=(90, 0, 0))
         G.move(st, (x, 0.03, z), rot=(0, rot, 0))
         m.add(st, "Stickers")
     obj = m.build(col, smooth=True)
-    G.collider("Lobby_Plaza", G.prism(G.circle_outline(R, 48), -1.0, 0.0), obj, col)
+    # the floor, and the puffy rim round it (a tube 0.85 thick round y 0.2)
+    G.collider("Lobby_Plaza", G.join([G.prism(G.circle_outline(R, 48), -1.0, 0.0),
+                                      G.arc_wall(R - 0.85, R + 0.85, -0.65, 1.05, n=48)]), obj, col)
     return obj
 
 
-def altar_pillar(t, y0=0.0):
-    """One pillar of the altar: a speaker tower of three cabinets standing at y0, cones facing -z."""
+def speaker_tower(t, y0=0.0):
+    """A candy speaker tower (one of the altar's two pillars): three polka cabinets standing at y0, cones facing
+    -z."""
     speaker_box(t, 2.6, 3.2, 2.2, 2, y0)
     speaker_box(t, 2.3, 2.4, 2.0, 1, y0 + 3.2)
     speaker_box(t, 2.0, 1.8, 1.8, 1, y0 + 5.6)
@@ -84,49 +119,70 @@ def altar(m, coll, pillars=True):
     zb = ALTAR_Z + BACK
     # the dais: three low round steps
     for r, y, mat in DAIS:
-        d = G.cylinder(r, 0.0, y, 64)
+        d = G.cylinder(r, 0.0, y, 32)
         G.uv_box(d, 1.6)
         G.move(d, (0, 0, ALTAR_Z))
         m.add(d, mat, 0.1)
         c = G.cylinder(r, 0.0, y, 24)
         G.move(c, (0, 0, ALTAR_Z))
         coll.append(c)
+    # a ring of light rising from the top step, see-through and fading upwards: the spot to go to
+    light_ring(m, ALTAR_TOP_R - 0.35, DAIS_TOP + 0.02, 3.2, (0, ALTAR_Z))
     # a pink glow ring round the top step's edge
-    glow = G.torus(ALTAR_TOP_R - 0.12, 0.07, 72, 6)
+    glow = G.torus(ALTAR_TOP_R - 0.12, 0.07, 36, 6)
     G.move(glow, (0, DAIS_TOP + 0.01, ALTAR_Z))
     m.add(glow, "glow_pink")
     # the pillars: speaker towers at the back, cones facing the path
     for sx in ((-1, 1) if pillars else ()):
         t = G.Model("_t")
-        altar_pillar(t, DAIS_TOP)
+        speaker_tower(t, DAIS_TOP)
         for bm, mat in t.parts:
             G.move(bm, (sx * PILLAR_X, 0, zb))
             m.parts.append((bm, mat))
         t.parts = []
         coll.append(G.box(2.6, 7.4, 2.2, (sx * PILLAR_X, DAIS_TOP + 3.7, zb)))
-    arch = G.torus(PILLAR_X, 0.5, 40, 10, math.pi)
-    G.move(arch, (0, 0, 0), rot=(-90, 0, 0))
-    G.uv_cyl(arch, 10, 1)
-    G.move(arch, (0, PILLAR_TOP, zb))
-    m.add(arch, "Candy", 0.12)
-    marquee = G.superellipsoid(3.4, 0.8, 0.35, 6, 32, 10)
-    G.move(marquee, (0, PILLAR_TOP + 1.0, zb - 0.45))
+    # the arch: a tube, so its stripes follow it round like a candy cane's
+    arc = [(math.cos(a) * PILLAR_X, PILLAR_TOP + math.sin(a) * PILLAR_X, zb) for a in (i / 16 * math.pi for i in range(17))]
+    m.add(G.tube(arc, 0.5, 12, uv=1), "Candy", 0.12)
+    marquee = G.rounded_box(6.8, 1.6, 0.7, 0.25, 1, PILLAR_TOP + 0.2)
+    G.move(marquee, (0, 0, zb - 0.45))
     m.add(marquee, "lemon", 0.12)
     for k in range(20):
         u = (k % 10) / 9
         bulb = G.sphere(0.15, 0.15, 0.1, 8, 5)
         G.move(bulb, (-3.15 + 6.3 * u, PILLAR_TOP + (1.72 if k < 10 else 0.28), zb - 0.8))
         m.add(bulb, ("glow_pink", "glow_white")[k % 2])
-    # the heart on its pedestal, between the pillars
-    ped = G.lathe([(0.9, 0.0), (0.85, 0.15), (0.45, 0.3), (0.38, 1.4), (0.7, 1.55), (0.75, 1.75), (0.0, 1.8)], 24)
+    # a big panda plushie in headphones on a pedestal, between the pillars, facing the path
+    from lobby_props import plushie       # (here: lobby_props imports this module)
+    ped = G.lathe([(1.5, 0.0), (1.45, 0.15), (0.95, 0.3), (0.85, 1.0), (1.25, 1.15), (1.3, 1.35), (0.0, 1.4)], 24)
     G.move(ped, (0, DAIS_TOP, zb))
     m.add(ped, "white", 0.05)
-    coll.append(G.cylinder(0.8, DAIS_TOP, DAIS_TOP + 1.8, 10))
+    plushie(m, 0, zb, 0, "phones", y0=DAIS_TOP + 1.4, s=2.6)
+    coll.append(G.cylinder(1.4, DAIS_TOP, DAIS_TOP + 1.4, 12))
     G.move(coll[-1], (0, 0, zb))
-    heart = G.puffy(G.heart_outline(3.0, 2.7), 0.45)
-    G.move(heart, (0, 0, 0), rot=(-90, 0, 0))
-    G.move(heart, (0, DAIS_TOP + 1.8 + 1.55, zb))
-    m.add(heart, "pink", 0.12)
+    coll.append(G.box(2.8, 4.2, 2.8, (0, DAIS_TOP + 1.4 + 2.1, zb - 0.3)))
+
+
+def light_ring(m, r, y0, h, c, seg=36):
+    """An open wall of light, radius r, h tall from y0, round c = (x, z): the Beam texture (u round it, three rays a
+    turn; v up, fading out). Two layers, one facing out and one in, so it shows from inside as well."""
+    for inward in (False, True):
+        bm = G.lathe([(r, y0), (r, y0 + h)], seg, cap_bottom=False, cap_top=False)
+        bm.normal_update()
+        for f in bm.faces:
+            out = f.calc_center_median().x * f.normal.x + f.calc_center_median().z * f.normal.z > 0
+            if out == inward:
+                f.normal_flip()
+        bm.normal_update()
+        G.uv_cyl(bm, 8, 1.0)
+        uv = bm.loops.layers.uv.active
+        for f in bm.faces:
+            for l in f.loops:
+                # (kept off the texture's very top and bottom: it repeats, and its top row filtered with the
+                # bottom one drew a thin bright line along the ring's top)
+                l[uv].uv = (l[uv].uv[0], 0.03 + 0.94 * (l.vert.co.y - y0) / h)
+        G.move(bm, (c[0], 0, c[1]))
+        m.add(bm, "Beam")
 
 
 def build_altar(col):
@@ -139,73 +195,98 @@ def build_altar(col):
 
 
 def lollipop(m, x, z, h, r, yaw):
-    stick = G.cylinder(0.18, 0.0, h, 10)
-    G.uv_cyl(stick, 2, 1)
+    stick = G.lathe([(0.18, 0.0), (0.18, h)], 8, cap_bottom=False)      # (its foot on the floor: no cap)
+    G.uv_cyl(stick, 1, 1.13)     # one square tile round the 1.13 m stick: broad stripes wrapping at 45 degrees
     G.move(stick, (x, 0, z))
     m.add(stick, "Candy", 0.05)
-    disc = G.cylinder(r, -0.25, 0.25, 32)
+    disc = G.cylinder(r, -0.25, 0.25, 22)
     G.move(disc, (0, 0, 0), rot=(90, 0, 0))
-    G.uv_fit(disc, "z")
+    G.uv_fit(disc, "z", (-r, r, -r, r, -1, 1))       # its true radius (fitted to its bounds, the swirl stretched)
     G.move(disc, (x, h + r * 0.9, z), rot=(0, yaw, 0))
     m.add(disc, "Swirl", 0.1)
-    bow = G.puffy(G.heart_outline(0.9, 0.8), 0.1)
-    G.move(bow, (0, 0, 0), rot=(-90, 0, 180))
-    G.move(bow, (x, h - 0.1, z - 0.2), rot=(0, yaw, 0))
-    m.add(bow, "cyan", 0.04)
+
+
+GUMDROP_MATS = ["PolkaLemon", "PolkaCyan", "PolkaBubble", "PolkaLav"]
 
 
 def gumdrop(m, x, z, s, mat):
-    g = G.lathe([(1.0 * s, 0.0), (1.0 * s, 0.25 * s), (0.85 * s, 0.9 * s), (0.5 * s, 1.35 * s), (0.0, 1.5 * s)], 24)
-    G.uv_cyl(g, 3, 1.2 * s)
+    """A round gumdrop s wide (radius) and 1.1 s tall: a dome that rises steeply from the floor and rounds over."""
+    prof = [(s * math.cos(t) ** 0.8, 1.1 * s * math.sin(t) ** 0.8) for t in (i / 5 * math.pi / 2 for i in range(6))]
+    prof[-1] = (0.0, 1.1 * s)
+    g = G.lathe(prof, 16)
+    G.uv_dome(g, prof, 1.4 * s)
     G.move(g, (x, 0, z))
     m.add(g, mat, 0.08)
 
 
+STAR_Y = 8.2
+
+
 def spring_star(m, x, z, c, yaw, roll):
-    """A puffy star in colour c on a white coil spring, 8.2 m up."""
-    coil = [(math.sin(t * 0.5) * 0.35 + x, t * 0.12, math.cos(t * 0.5) * 0.35 + z) for t in range(0, 60)]
-    m.add(G.tube(coil, 0.07, 6, caps=False), "white")
-    star = G.puffy(G.star_outline(1.3, 0.6), 0.28)
+    """A puffy star in colour c on a white coil spring, its centre STAR_Y up. The spring rises in 0.35 m turns, then
+    narrows onto the star's centre line and ends 0.35 m below its centre, inside the star (its lowest notch is 0.6 m
+    below the centre)."""
+    top = STAR_Y - 0.35
+    coil = []
+    for k in range(round(top / 0.24) + 1):
+        y = k * 0.24                                 # a turn every 2.2 m, 9 points a turn, a 4-sided wire
+        r = 0.35 * min(1.0, (top - y) / 0.9)
+        a = y / 2.2 * math.tau
+        coil.append((math.sin(a) * r + x, y, math.cos(a) * r + z))
+    m.add(G.soft_all(G.tube(coil, 0.07, 4)), "white")          # shaded smooth: it reads round
+    star = balloon_star(1.3, 0.6, 0.28)
     G.move(star, (0, 0, 0), rot=(-90, 0, 0))
-    G.move(star, (x, 8.2, z), rot=(0, yaw, roll))
+    G.move(star, (x, STAR_Y, z), rot=(0, yaw, roll))
     m.add(star, c, 0.1)
 
 
-def cane_lamp(m, x, z):
-    """A candy-cane lamp post hooking towards +x, a glowing lemon bulb hanging from it."""
-    cane = [(x, 0, z), (x, 4.5, z)] + [(x + 0.8 - math.cos(a) * 0.8, 4.5 + math.sin(a) * 0.8, z) for a in [i / 8 * math.pi for i in range(1, 9)]]
-    tube = G.tube(cane, 0.22, 10)
-    G.uv_cyl(tube, 2, 0.8)
-    m.add(tube, "Candy", 0.06)
-    bulb = G.sphere(0.45, 0.45, 0.45, 12, 8)
-    G.move(bulb, (x + 1.6, 4.0, z))
-    m.add(bulb, "glow_lemon", 0.05)
+def candy_cane(m, x, z, yaw=0.0):
+    """A giant candy cane, 5.3 m tall, striped along its length, its hook curling towards +x turned yaw about y (180:
+    towards -x)."""
+    post = [(0.0, y, 0.0) for y in (0.0, 4.5)]
+    hook = [(0.8 - math.cos(a) * 0.8, 4.5 + math.sin(a) * 0.8, 0.0) for a in [i / 9 * math.pi for i in range(1, 10)]]
+    cane = G.tube(post + hook, 0.22, 10, uv=1)
+    G.move(cane, (x, 0, z), rot=(0, yaw, 0))
+    m.add(cane, "Candy", 0.06)
 
 
 def heart_balloon(m, x, y, z, c, yaw, roll):
-    """A puffy heart balloon in colour c, y up, on a string to the floor."""
-    h = G.puffy(G.heart_outline(2.6, 2.4), 0.55)
-    G.move(h, (0, 0, 0), rot=(-90, yaw, roll))
+    """A heart balloon in colour c, its centre y up, on a string from the floor that curves gently up into it (ending
+    0.35 m above its tip, inside it)."""
+    turn = (-90, yaw, roll)
+    h = balloon_heart(2.6, 2.4, 0.55)
+    G.move(h, (0, 0, 0), rot=turn)
     G.move(h, (x, y, z))
     m.add(h, c, 0.12)
-    m.add(G.tube([(x, y - 1.3, z), (x + 0.5, y * 0.5, z), (x, 0, z)], 0.05, 5), "white")
+    ex, ey, ez = G.point((0, 0, -1.2 + 0.35), (x, y, z), turn)
+    n = 3                                            # nearly straight: three segments, a 6-sided string
+    string = [(x + (ex - x) * u + 0.5 * math.sin(math.pi * u), ey * u, z + (ez - z) * u) for u in (k / n for k in range(n + 1))]
+    m.add(G.soft_all(G.tube(string, 0.05, 6)), "white")
 
 
-def phone_board(m, x, z, mat):
-    """A phone-shaped board on two legs, its blank screen facing -z."""
-    phone = G.superellipsoid(2.6, 3.6, 0.35, 6, 24, 10)
-    G.move(phone, (x, 4.2, z))
-    m.add(phone, mat, 0.12)
-    screen = G.superellipsoid(2.25, 3.05, 0.1, 8, 20, 6)
-    G.move(screen, (x, 4.3, z - 0.33))
+def info_board(m, x, z, mat):
+    """An information board (for a leaderboard or notices): a polka panel with a blank dark screen facing -z, held up
+    between two candy-striped posts topped with gumballs, a puffy heart on top."""
+    for sx in (-1, 1):
+        post = G.lathe([(0.2, 0.0), (0.2, 6.9)], 8, cap_bottom=False)
+        G.uv_cyl(post, 1, 1.26)
+        G.move(post, (x + sx * 2.45, 0, z + 0.05))
+        m.add(post, "Candy", 0.05)
+        ball = G.sphere(0.34, 0.34, 0.34, 10, 6)
+        G.move(ball, (x + sx * 2.45, 7.1, z + 0.05))
+        m.add(ball, "lemon", 0.05)
+    panel = G.rounded_box(4.6, 4.0, 0.4, 0.3, 2, 2.6)
+    G.uv_box(panel, 2.0)
+    G.move(panel, (x, 0, z))
+    m.add(panel, mat, 0.12)
+    screen = G.rounded_box(4.0, 0.12, 3.4, 0.05, 1)
+    G.move(screen, (0, 0, 0), rot=(-90, 0, 0))              # stood up, its face towards -z
+    G.move(screen, (x, 4.6, z - 0.2))
     m.add(screen, "ink")
-    cam = G.sphere(0.18, 0.18, 0.06, 8, 5)
-    G.move(cam, (x, 7.45, z - 0.36))
-    m.add(cam, "glow_cyan")
-    for sx in (-1.1, 1.1):
-        leg = G.cylinder(0.2, 0.0, 1.0, 8)
-        G.move(leg, (x + sx, 0, z))
-        m.add(leg, "white")
+    heart = balloon_heart(1.1, 1.0, 0.24, 3, 28)
+    G.move(heart, (0, 0, 0), rot=(-90, 0, 0))
+    G.move(heart, (x, 7.05, z))
+    m.add(heart, "pink", 0.06)
 
 
 def polar(deg, r):
@@ -226,7 +307,7 @@ def build_decor(col):
     m = G.Model("Lobby_Decor")
     for x, z, h, r in LOLLIPOPS:
         lollipop(m, x, z, h, r, rng.uniform(-30, 30))
-    mats = ["PolkaLemon", "PolkaCyan", "PolkaBubble", "PolkaLav"]
+    mats = GUMDROP_MATS
     drops = [polar(a, 34) + (1.0 + 0.25 * (i % 3),) for i, a in enumerate((20, 56, 92, 126, 162, 198, 234, 268, 304, 340))]
     drops += [polar(a, 22) + (0.8,) for a in (25, 95, 130, 230, 265, 335)]
     for i, (x, z, s) in enumerate(drops):
@@ -234,22 +315,27 @@ def build_decor(col):
     # stars on springs
     for (x, z), c in ((polar(130, 15), "lemon"), (polar(230, 15), "mint"), (polar(80, 24), "sky"), (polar(280, 24), "pink")):
         spring_star(m, x, z, c, rng.uniform(-25, 25), rng.uniform(-10, 10))
-    # candy-cane lamp posts: along the walk from the spawn to the altar, and round the edge
-    lamps = [(sx * 6, z) for z in (-10, -1, 8) for sx in (-1, 1)] + [polar(a, 35.5) for a in (90, 160, 200, 270)]
-    for x, z in lamps:
-        cane_lamp(m, x, z)
+    # candy canes: along the walk from the spawn to the altar, and round the edge
+    # (the walk's canes all hook in over it)
+    canes = [(sx * 6, z, 0 if sx < 0 else 180) for z in (-10, -1, 8) for sx in (-1, 1)]
+    canes += [polar(a, 35.5) + (0,) for a in (90, 160, 200, 270)]
+    for x, z, yaw in canes:
+        candy_cane(m, x, z, yaw)
     # heart balloons on strings
     for (x, z), y, c in ((polar(250, 33), 9, "pink"), (polar(110, 33), 10, "cyan"), (polar(352, 30), 12, "lav"),
                          (polar(40, 24), 11, "pink"), (polar(318, 23), 10, "lemon"), (polar(170, 31), 9, "bubble"),
                          (polar(190, 31), 11, "mint")):
         heart_balloon(m, x, y, z, c, rng.uniform(-30, 30), rng.uniform(-12, 12))
-    # phone-shaped boards
+    # information boards
     for x in (-BOARDS_X, BOARDS_X):
-        phone_board(m, x, BOARDS_Z, "PolkaLav" if x < 0 else "PolkaCyan")
+        info_board(m, x, BOARDS_Z, "PolkaLav" if x < 0 else "PolkaCyan")
     obj = m.build(col)
     coll = [G.box(5.2, 7.8, 0.7, (x, 3.9, BOARDS_Z)) for x in (-BOARDS_X, BOARDS_X)]
     for x, z, h, r in LOLLIPOPS:
         coll.append(G.cylinder(0.3, 0.0, h, 6))
+        G.move(coll[-1], (x, 0, z))
+    for x, z, s in drops:              # each gumdrop: a squat 8-sided cylinder inside its dome
+        coll.append(G.cylinder(s * 1.6 * 0.9, 0.0, s * 1.6 * 0.95, 8))
         G.move(coll[-1], (x, 0, z))
     G.collider("Lobby_Decor", G.join(coll), obj, col)
     return obj
@@ -260,8 +346,8 @@ def build_sky(col):
     m = G.Model("Lobby_Sky")
     for i in range(30):
         a = rng.uniform(0, math.tau)
-        r = rng.uniform(56, 90)
-        y = rng.uniform(-18, 34)
+        r = rng.uniform(50, 82)
+        y = rng.uniform(8, 40)
         s = rng.uniform(3, 7)
         kind = i % 3
         bm = floaty(kind, s)
@@ -270,10 +356,7 @@ def build_sky(col):
         G.move(bm, (0, 0, 0), rot=(rng.uniform(-20, 20), math.degrees(a) + 180 + rng.uniform(-30, 30), rng.uniform(-25, 25)))
         G.move(bm, (math.sin(a) * r, y, math.cos(a) * r))
         m.add(bm, mat, s * 0.04)
-    for i in range(26):
-        a = rng.uniform(0, math.tau)
-        r = rng.uniform(50, 88)
-        cloud_puff(m, math.sin(a) * r, rng.uniform(-30, -6), math.cos(a) * r, rng.uniform(6, 12), rng, 5)
+    add_clouds(m, SKY_CLOUDS)
     return m.build(col)
 
 

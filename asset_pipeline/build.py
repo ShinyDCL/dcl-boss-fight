@@ -19,6 +19,7 @@ ROOT = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(ROOT, "lib"))
 sys.path.insert(0, os.path.join(ROOT, "models"))
 
+import cleanup as C    # noqa: E402
 import export as X     # noqa: E402
 
 SCENE = os.path.dirname(ROOT)
@@ -28,7 +29,7 @@ LIBRARY = os.path.join(ROOT, "library.blend")
 
 # the model groups: each is a module in models/ with build_all(collection) -> [objects], and its library
 # <group>_library.py with build_all(collection) -> [each distinct piece once, about the origin]
-GROUPS = ("lobby",)
+GROUPS = ("lobby", "arena")
 
 
 def args():
@@ -52,14 +53,25 @@ def triangles(obj):
     return n
 
 
-def lay_out(objs, gap=3.0):
-    """Stand the pieces side by side along x (Blender axes)."""
-    x = 0.0
+def lay_out(objs, gap=3.0, row_gap=12.0):
+    """Stand the pieces side by side along x (Blender axes), each collection's on a row of its own, the rows one
+    behind another (+y) in the order the collections come."""
+    rows = {}
     for obj in objs:
-        pts = [obj.matrix_world @ Vector(c) for c in obj.bound_box]
-        lo, hi = min(p.x for p in pts), max(p.x for p in pts)
-        obj.location.x += x - lo
-        x += hi - lo + gap
+        rows.setdefault(obj.users_collection[0].name, []).append(obj)
+    y = 0.0
+    for row in rows.values():
+        x = 0.0
+        depth = 0.0
+        for obj in row:
+            pts = [obj.matrix_world @ Vector(c) for c in obj.bound_box]
+            lo, hi = min(p.x for p in pts), max(p.x for p in pts)
+            ylo, yhi = min(p.y for p in pts), max(p.y for p in pts)
+            obj.location.x += x - lo
+            obj.location.y += y - ylo
+            x += hi - lo + gap
+            depth = max(depth, yhi - ylo)
+        y += depth + row_gap
 
 
 def save_library(names):
@@ -82,6 +94,7 @@ def save_library(names):
 
 
 def main():
+    import importlib
     a = args()
     t0 = time.time()
     bpy.context.scene.view_settings.view_transform = "Standard"
@@ -97,9 +110,16 @@ def main():
         if a["only"] and name not in a["only"]:
             continue
         built.append(name)
+        grounded = set(getattr(importlib.import_module(name), "GROUNDED", ()))
         for obj in fn(col):
             if obj.parent is not None:
                 continue
+            checked, wrong, opened = C.check_normals(obj)
+            before, after = C.strip_hidden(obj, grounded=obj.name in grounded)
+            print("CLEAN %-22s %7d -> %7d tris (hidden faces gone); normals: %d closed pieces, %d wrong, %d open"
+                  % (obj.name, before, after, checked, len(wrong), opened))
+            for mat, faces in wrong:
+                print("  WRONG NORMALS %s: a %s piece of %d faces points inwards" % (obj.name, mat, faces))
             path = os.path.join(MODELS, obj.name + ".glb")
             X.export_glb(obj, path)
             X.externalize(path, TEXTURES, written)
@@ -107,7 +127,7 @@ def main():
             total += tri
             print("MODEL %-22s %7d tris %6.0f KB" % (obj.name, tri, os.path.getsize(path) / 1024))
     print("MODELS %d triangles, %d textures" % (total, len(written)))
-    save_library(built)
+    save_library(GROUPS)       # every group's pieces, even when only some models were rebuilt
     print("BUILD DONE in %.0f s" % (time.time() - t0))
 
 

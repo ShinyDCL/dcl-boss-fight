@@ -1,13 +1,10 @@
 """The lobby's black-and-white decorations (the panda's colours, with candy accents), in the lobby's frame (lobby.py:
 origin at the plaza's centre, floor top at y 0, the altar north at z ALTAR_Z, players spawn at z -16..-13).
 
-- Lobby_Pandas: baby panda plushies in pairs (hugging lollipops, wearing headphones, one chewing bamboo) with a
-  scowl, and the panda sofas of the two cafe corners by the boards (avatar-sized: the seat is 0.5 m up), three
-  round each gift-box table, two small plushies sitting on the west one
+- Lobby_Pandas: cute baby panda plushies in pairs (hugging lollipops, wearing headphones, one chewing bamboo)
 - Lobby_Music: the piano-key path from the spawn to the altar, black speaker stacks in pairs round the rim,
   headphones on stands, and the cradles of the two standing records
-- Lobby_Party: bamboo groves (black-and-white striped stalks, pink leaves) and stacked gift boxes (the cafes' tables
-  too)
+- Lobby_Party: bamboo groves (black-and-white striped stalks, pink leaves) and stacked gift boxes
 - Lobby_Vinyl: one giant record lying flat (radius 3.2); the scene stands it in the cradles and floats it tilted over
   the plaza (VINYLS / VINYL_STANDS, kept in step with ../scene.py)
 """
@@ -15,7 +12,7 @@ import math
 import random
 
 import geo as G
-from shapes import BLACK, mirror_u, on_surface
+from shapes import BLACK, cone_bands, heart_badge, mirror_u, on_surface
 from lobby import ALTAR_Z, DAIS, polar
 
 VINYL_R = 3.2
@@ -25,15 +22,13 @@ VINYLS = [(-14, 13.0, 2, 25, 40), (14, 14.5, 2, 25, -40), (0, 15.0, -26, 22, 0),
 # standing records in their cradles: (x, z, yaw); the disc's centre is VINYL_R + 0.35 above the floor
 VINYL_STANDS = [(-17.5, 30.5, 150), (17.5, 30.5, -150)]
 
-CAFES = [(-17.5, -8.5), (17.5, -8.5)]
+PLUSH_S = 1.3      # the plushies standing round the plaza (the altar's big one has its own size)
 HEADPHONES = [(-10, -20), (27, -3)]
 SPEAKERS = [polar(47, 33.5), polar(313, 33.5), polar(135.5, 33), polar(180, 34)]
 GROVES = [(22, 14, 7), (-22.5, 13, 7), (-23, -23.5, 6)]
 GIFTS = [(-10.5, 25.0), (10.5, 25.0), (-4.5, -21), (4.5, -21)]
 # the piano path: from the spawn to the foot of the altar's steps (keys about 1 m apart)
 PIANO_Z = (-12.0, ALTAR_Z - DAIS[0][0] - 0.3)
-# the cafe sofas: avatar-sized (a 0.5 m seat), three round each table, their open side towards the path
-SOFA_K = 0.55
 
 
 def face(x, z, tx, tz):
@@ -63,27 +58,22 @@ HEAD_K = 0.147
 
 
 def plush_head(t, phones):
-    """The panda's face at full size (scaled down by the caller): scowling eye patches, heart eyes, horns, nose, ':3'
-    mouth and fang."""
-    head = G.superellipsoid(HR[0], HR[1], HR[2], 2.3, 20, 12)
+    """The panda's face at full size (scaled down by the caller), cute: droopy eye patches (their inner ends high, as
+    on a real panda), big sparkly eyes, a heart nose and a ':3' mouth."""
+    head = G.superellipsoid(HR[0], HR[1], HR[2], 2.3, 16, 10)
     t.add(head, "white", 0.2)
     for sx in (-1, 1):
-        ear = G.sphere(1.3, 1.3, 0.75, 12, 6)
-        inner = G.sphere(0.72, 0.72, 0.2, 10, 5)
+        ear = G.sphere(1.3, 1.3, 0.75, 10, 5)
+        inner = G.sphere(0.72, 0.72, 0.2, 8, 4)
         G.move(inner, (0, -0.05, -0.68))
         for bm in (ear, inner):
             G.move(bm, (sx * 2.7, 2.5, -0.35), rot=(0, sx * 12, -sx * 22))
         t.add(ear, BLACK, 0.2)
         t.add(inner, "bubble")
-        pts = [(sx * (1.15 + 0.55 * u + 0.25 * u * u), 2.7 + 1.55 * u, -0.9 - 0.25 * u + 0.55 * u * u) for u in (i / 6 for i in range(7))]
-        horn = G.tube(pts, [0.42 * (1 - i / 6) + 0.05 for i in range(7)], 8)
-        t.add(horn, "berry", 0.14)
-        patch = G.sphere(1.38, 1.05, 0.6, 12, 6)
-        G.move(patch, (0, 0, 0), rot=(0, 0, sx * 22))
-        on_surface(patch, (0, 0, 0), HR, sx * 27, 4, -0.34)
-        t.add(patch, BLACK, 0.12)
+        # the eye patch: a flat decal hugging the head (no ink), tilted droopy
+        t.add(decal(sx * 29, 1, 1.55, 1.15, -sx * 22, 14, 2), BLACK)
         r = 0.92
-        eye = G.lathe([(r, 0.0), (r * 0.8, 0.1), (r * 0.4, 0.17), (0.0, 0.19)], 20)
+        eye = G.lathe([(r, 0.0), (r * 0.8, 0.1), (r * 0.4, 0.17), (0.0, 0.19)], 14)
         G.move(eye, (0, 0, 0), rot=(-90, 0, 0))
         G.uv_fit(eye, "z", (-r, r, -r, r, -1, 1))
         if sx < 0:
@@ -91,30 +81,20 @@ def plush_head(t, phones):
         G.move(eye, (0, 0, 0), scale=(1.0, 1.12, 1.0))
         on_surface(eye, (0, 0, 0), HR, sx * 27, 4, 0.2)
         t.add(eye, "Eye", 0.12)
-        bl = G.sphere(0.62, 0.32, 0.1, 10, 5)
-        on_surface(bl, (0, 0, 0), HR, sx * 52, -24, 0.08)
-        t.add(bl, "bubble")
-        arc = G.torus(0.3, 0.075, 10, 4, math.pi, math.pi)
-        G.move(arc, (0, 0, 0), rot=(-90, 0, 0))
-        G.move(arc, (sx * 0.3, -1.42 + (0.05 if sx > 0 else 0.0), -3.6))
-        t.add(arc, "ink")
-    muz = G.sphere(1.5, 0.95, 0.8, 12, 6)
+        t.add(decal(sx * 52, -24, 0.62, 0.32), "bubble")
+    muz = G.sphere(1.5, 0.95, 0.8, 10, 5)
     G.move(muz, (0, -1.35, -2.85))
     t.add(muz, "white", 0.12)
-    nose = G.puffy(G.heart_outline(0.75, 0.62), 0.16, res=0.12)
+    # the ':3' mouth: two flat ink arcs lying on the muzzle
+    for sx in (-1, 1):
+        t.add(smile_arc((sx * 0.3, -1.42), 0.3, 0.13, (0, -1.35, -2.85), (1.5, 0.95, 0.8)), "ink")
+    nose = heart_badge(0.75, 0.62, 0.2)
     G.move(nose, (0, 0, 0), rot=(-90, 0, 0))
     G.move(nose, (0, -0.95, -3.62))
-    t.add(nose, BLACK, 0.06)
-    fang = G.prism([(-0.2, 0.0), (0.2, 0.0), (0.0, -0.5)], -0.08, 0.08)
-    G.move(fang, (0, 0, 0), rot=(-90, 0, 0))
-    G.move(fang, (0.45, -1.62, -3.6))
-    t.add(fang, "white", 0.06)
+    t.add(nose, BLACK)
     if phones:
-        band = G.torus(3.95, 0.36, 24, 6, math.pi)
-        G.move(band, (0, 0, 0), rot=(-90, 0, 0))
-        G.uv_cyl(band, 6, 1)
-        G.move(band, (0, 0, 0.95))
-        t.add(band, "CandyBW", 0.2)
+        arc = [(math.cos(a) * 3.95, math.sin(a) * 3.95, 0.95) for a in (i / 20 * math.pi for i in range(21))]
+        t.add(G.tube(arc, 0.36, 8, uv=1), "CandyBW", 0.2)      # a tube: its stripes follow it round
         for sx in (-1, 1):
             cup = G.lathe([(1.35, -0.5), (1.5, -0.25), (1.5, 0.3), (1.25, 0.5), (0.0, 0.58)], 16)
             G.move(cup, (0, 0, 0), rot=(0, 0, -sx * 90))
@@ -125,6 +105,52 @@ def plush_head(t, phones):
             G.move(ring, (0, 0, 0), rot=(0, 0, 90))
             G.move(ring, (sx * 3.45, -0.1, 0.7))
             t.add(ring, "pink")
+
+
+def decal(yaw, pitch, rx, ry, roll=0.0, n=10, rings=1, lift=0.04):
+    """A flat oval patch (blush, eye patch) for the plush head, rx by ry, turned roll degrees in its plane, laid on
+    the head at yaw / pitch: a fan of n triangles inside rings - 1 bands of quads, each point pushed onto the head's
+    surface (the superellipsoid) and lift above it, so it hugs the face. One-sided, no ink outline."""
+    bm = G.new()
+    c = bm.verts.new((0, 0, 0))
+    rows = [[bm.verts.new((math.cos(k / n * math.tau) * rx * q, math.sin(k / n * math.tau) * ry * q, 0))
+             for k in range(n)] for q in ((i + 1) / rings for i in range(rings))]
+    for k in range(n):
+        bm.faces.new((c, rows[0][(k + 1) % n], rows[0][k]))
+        for a, b in zip(rows, rows[1:]):
+            bm.faces.new((a[k], a[(k + 1) % n], b[(k + 1) % n], b[k]))
+    G.move(bm, (0, 0, 0), rot=(0, 0, roll))
+    on_surface(bm, (0, 0, 0), HR, yaw, pitch, 0.0)
+    for v in bm.verts:
+        d = v.co.normalized()
+        k = sum(abs(d[i] / HR[i]) ** 2.3 for i in range(3)) ** (-1 / 2.3)
+        v.co = d * (k + lift)
+    G.fix(bm)
+    return bm
+
+
+def smile_arc(c, r, width, centre, radii, n=8, lift=0.03):
+    """Half a ring (the lower half, a U) of radius r and width wide about c = (x, y), a flat strip facing -z, laid
+    onto the front of an ellipsoid (centre, radii) lift in front of it."""
+    bm = G.new()
+    rows = []
+    for rad in (r - width / 2, r + width / 2):
+        row = []
+        for k in range(n + 1):
+            a = math.pi + k / n * math.pi
+            x, y = c[0] + math.cos(a) * rad, c[1] + math.sin(a) * rad
+            u = ((x - centre[0]) / radii[0]) ** 2 + ((y - centre[1]) / radii[1]) ** 2
+            row.append(bm.verts.new((x, y, centre[2] - radii[2] * math.sqrt(max(0.0, 1 - u)) - lift)))
+        rows.append(row)
+    a, b = rows
+    for k in range(n):
+        bm.faces.new((a[k], b[k], b[k + 1], a[k + 1]))
+    bm.normal_update()
+    for f in bm.faces:                                    # face -z (towards the viewer)
+        if f.normal.z > 0:
+            f.normal_flip()
+    bm.normal_update()
+    return bm
 
 
 def leaf(length, width):
@@ -140,12 +166,16 @@ def bamboo_bits(t, a, b, radius, leaves, rng, ink=0.03):
     ax, ay, az = a
     bx, by, bz = b
     d = math.dist(a, b)
-    stalk = G.cylinder(radius, 0.0, d, 10)
+    # the striped side (no caps: the stripes' wrap smeared across a cap), its top a plain pink disc
+    stalk = G.lathe([(radius, 0.0), (radius, d)], 10, cap_bottom=False, cap_top=False)
     G.uv_cyl(stalk, 2, 0.9)
-    parts = [(stalk, "CandyBW", ink)]
+    top = G.lathe([(radius, d), (0.0, d)], 10)
+    parts = [(stalk, "CandyBW", ink), (top, "pink", 0.0)]
     k = 1
     while k * 1.3 < d - 0.1:
-        node = G.torus(radius + 0.01, radius * 0.22, 10, 4)
+        # a flat pink band round the stalk (a ring: an open sleeve a touch wider than the stalk)
+        node = G.lathe([(radius + 0.012, -radius * 0.18), (radius + 0.012, radius * 0.18)], 10, cap_bottom=False,
+                       cap_top=False)
         G.move(node, (0, k * 1.3, 0))
         parts.append((node, "pink", 0.0))
         k += 1
@@ -157,19 +187,23 @@ def bamboo_bits(t, a, b, radius, leaves, rng, ink=0.03):
         G.move(bm, (0, 0, 0), rot=(pitch, yaw, 0))
         G.move(bm, a)
         t.add(bm, mat, w)
+    # the tuft: rooted a little below the stalk's top (rooted at the top, the leaves poked through its end), spread
+    # evenly round it with a little jitter
+    root = tuple(b[i] - (b[i] - a[i]) / d * radius * 0.9 for i in range(3))
+    start = rng.uniform(0, 360)
     for i in range(leaves):
         lf = leaf(rng.uniform(0.9, 1.3) * radius * 6.0, radius * 1.4)
-        G.move(lf, b, rot=(0, rng.uniform(0, 360) + i * (360 / leaves), -rng.uniform(15, 40)))
-        t.add(lf, ("pink", "bubble")[i % 2], 0.02)
+        G.move(lf, root, rot=(0, start + i * (360 / leaves) + rng.uniform(-15, 15), -rng.uniform(15, 40)))
+        t.add(lf, ("pink", "bubble")[i % 2])        # thin and small: no ink outline
 
 
 def plushie(m, x, z, yaw, prop, y0=0.0, s=1.0):
     """A chubby baby panda sitting (about 1.8 m tall to its ears), facing yaw. prop: lolli / phones / bamboo."""
     t = G.Model("_plush")
-    body = G.sphere(0.5, 0.52, 0.44, 18, 10)
+    body = G.sphere(0.5, 0.52, 0.44, 14, 8)
     G.move(body, (0, 0.5, 0))
     t.add(body, "white", 0.03)
-    belly = G.sphere(0.3, 0.3, 0.1, 14, 6)
+    belly = G.sphere(0.3, 0.3, 0.1, 12, 5)
     G.move(belly, (0, 0.42, -0.4))
     t.add(belly, "blush")
     for sx in (-1, 1):
@@ -181,7 +215,7 @@ def plushie(m, x, z, yaw, prop, y0=0.0, s=1.0):
         leg = G.sphere(0.2, 0.19, 0.3, 10, 6)
         G.move(leg, (sx * 0.27, 0.19, -0.3))
         t.add(leg, BLACK, 0.03)
-        pad = G.puffy(G.heart_outline(0.2, 0.18), 0.02, res=0.04)
+        pad = heart_badge(0.2, 0.18, 0.03)
         G.move(pad, (0, 0, 0), rot=(-90, 0, 0))
         G.move(pad, (sx * 0.27, 0.2, -0.6))
         t.add(pad, "bubble")
@@ -202,64 +236,6 @@ def plushie(m, x, z, yaw, prop, y0=0.0, s=1.0):
     stamp(m, t, (x, y0, z), yaw, s)
 
 
-def sofa(t):
-    """A panda sofa about the origin, its seat facing -z (3.9 m wide with its arms, back 1.9 m tall, unscaled)."""
-    base = G.superellipsoid(1.7, 0.24, 0.66, 4, 24, 8)
-    G.move(base, (0, 0.34, 0))
-    t.add(base, BLACK, 0.04)
-    for sx in (-1, 1):
-        for sz in (-1, 1):
-            foot = G.sphere(0.13, 0.1, 0.13, 10, 6)
-            G.move(foot, (sx * 1.45, 0.1, sz * 0.45))
-            t.add(foot, "pink")
-        # a seat cushion with a heart button
-        cush = G.superellipsoid(0.8, 0.17, 0.56, 3, 20, 8)
-        G.move(cush, (sx * 0.82, 0.74, -0.06))
-        t.add(cush, "white", 0.03)
-        btn = G.puffy(G.heart_outline(0.2, 0.18), 0.03, res=0.04)
-        G.move(btn, (0, 0, 0), rot=(0, 180, 0))
-        G.move(btn, (sx * 0.82, 0.92, -0.06))
-        t.add(btn, "pink")
-        # a rolled arm ending in a paw: a pink heart pad and three toe beans
-        arm = G.superellipsoid(0.29, 0.34, 0.66, 3, 16, 8)
-        G.move(arm, (sx * 1.68, 0.78, 0.0))
-        t.add(arm, BLACK, 0.04)
-        pad = G.puffy(G.heart_outline(0.3, 0.27), 0.04, res=0.05)
-        G.move(pad, (0, 0, 0), rot=(-90, 0, 0))
-        G.move(pad, (sx * 1.68, 0.74, -0.67))
-        t.add(pad, "bubble")
-        for k in (-1, 0, 1):
-            bean = G.sphere(0.07, 0.07, 0.03, 8, 4)
-            G.move(bean, (sx * 1.68 + k * 0.12, 0.98 - abs(k) * 0.04, -0.66))
-            t.add(bean, "bubble")
-        # round ears on the back's top corners
-        ear = G.sphere(0.34, 0.34, 0.16, 14, 7)
-        G.move(ear, (sx * 1.1, 1.82, 0.47))
-        t.add(ear, BLACK, 0.04)
-        inner = G.sphere(0.18, 0.18, 0.05, 10, 5)
-        G.move(inner, (sx * 1.1, 1.8, 0.32))
-        t.add(inner, "bubble")
-        # the face: scowling eye patches with pink heart eyes, blush
-        patch = G.sphere(0.32, 0.22, 0.06, 14, 6)
-        G.move(patch, (0, 0, 0), rot=(0, 0, -sx * 25))
-        G.move(patch, (sx * 0.45, 1.32, 0.23))
-        t.add(patch, BLACK)
-        eye = G.puffy(G.heart_outline(0.2, 0.18), 0.03, res=0.04)
-        G.move(eye, (0, 0, 0), rot=(-90, 0, 0))
-        G.move(eye, (sx * 0.47, 1.31, 0.17))
-        t.add(eye, "pink")
-        blush = G.sphere(0.16, 0.08, 0.03, 10, 4)
-        G.move(blush, (sx * 0.78, 1.08, 0.22))
-        t.add(blush, "bubble")
-    back = G.superellipsoid(1.58, 0.62, 0.22, 3, 24, 10)
-    G.move(back, (0, 1.2, 0.47))
-    t.add(back, "white", 0.04)
-    nose = G.puffy(G.heart_outline(0.24, 0.2), 0.04, res=0.05)
-    G.move(nose, (0, 0, 0), rot=(-90, 0, 0))
-    G.move(nose, (0, 1.12, 0.2))
-    t.add(nose, BLACK)
-
-
 def build_pandas(col):
     m = G.Model("Lobby_Pandas")
     coll = []
@@ -277,26 +253,8 @@ def build_pandas(col):
         px, pz = loc(gx, gz, yaw, lx, -3.6)
         pairs.append((px, pz, face(px, pz, 0, -10), prop))
     for px, pz, yaw, prop in pairs:
-        plushie(m, px, pz, yaw, prop)
-        coll.append(G.box(1.1, 1.6, 1.1, (px, 0.8, pz)))
-    # the cafe corners: three sofas round a gift-box table, open towards the path; two small plushies sit on the
-    # west cafe's back sofa
-    for ci, (cx, cz) in enumerate(CAFES):
-        out = 1 if cx > 0 else -1
-        for k, (lx, lz) in enumerate(((out * 1.55, 0.0), (0.0, 1.55), (0.0, -1.55))):
-            x, z = cx + lx, cz + lz
-            yaw = face(x, z, cx, cz)
-            t = G.Model("_sofa")
-            sofa(t)
-            stamp(m, t, (x, 0, z), yaw, SOFA_K)
-            for bm in (G.box(3.9 * SOFA_K, 1.0 * SOFA_K, 1.4 * SOFA_K, (0, 0.5 * SOFA_K, 0)),
-                       G.box(3.4 * SOFA_K, 1.9 * SOFA_K, 0.5 * SOFA_K, (0, 0.95 * SOFA_K, 0.47 * SOFA_K))):
-                G.move(bm, (x, 0, z), rot=(0, yaw, 0))
-                coll.append(bm)
-            if ci == 0 and k == 0:
-                for side, prop in ((-1, "lolli"), (1, "phones")):
-                    px, pz = loc(x, z, yaw, side * 0.82 * SOFA_K, -0.1 * SOFA_K)
-                    plushie(m, px, pz, yaw, prop, y0=0.86 * SOFA_K, s=0.5)
+        plushie(m, px, pz, yaw, prop, s=PLUSH_S)
+        coll.append(G.box(1.1 * PLUSH_S, 1.6 * PLUSH_S, 1.1 * PLUSH_S, (px, 0.8 * PLUSH_S, pz)))
     obj = m.build(col)
     G.collider("Lobby_Pandas", G.join(coll), obj, col)
     return obj
@@ -328,21 +286,19 @@ def piano(m, coll):
 
 
 def bw_cab(t, w, h, d, cones, y0):
-    """A black speaker cabinet with white cones and pink dust caps."""
-    box = G.superellipsoid(w / 2, h / 2, d / 2, 6, 16, 8)
-    G.move(box, (0, y0 + h / 2, 0))
+    """A black speaker cabinet (a box with rounded edges) with white cones and pink dust caps."""
+    box = G.rounded_box(w, h, d, 0.35, 1, y0)
     t.add(box, BLACK, 0.08)
     rr = min(w, h / cones) * 0.36
     for c in range(cones):
-        cy = y0 + h * (c + 0.5) / cones
-        cone = G.lathe([(rr, 0.0), (rr * 0.6, 0.12), (rr * 0.25, 0.05), (0.0, 0.12)], 20)
-        G.move(cone, (0, 0, 0), rot=(-90, 0, 0))
-        G.move(cone, (0, cy, -d / 2 - 0.08))
-        t.add(cone, "white")
-        rim = G.torus(rr, rr * 0.11, 20, 5)
+        cy = y0 + h / 2 + h * (c + 0.5 - cones / 2) / cones * 0.86     # (two cones: a little closer)
+        for cone, mat in cone_bands(rr, ("white", "bubble", "white")):
+            G.move(cone, (0, cy, -d / 2 - 0.08))
+            t.add(cone, mat)
+        rim = G.torus(rr, rr * 0.11, 16, 5)
         G.move(rim, (0, cy, -d / 2 - 0.1), rot=(90, 0, 0))
-        t.add(rim, "white")
-        cap = G.sphere(rr * 0.22, rr * 0.22, rr * 0.1, 10, 5)
+        t.add(rim, "pink")
+        cap = G.sphere(rr * 0.22, rr * 0.22, rr * 0.1, 8, 4)
         G.move(cap, (0, cy, -d / 2 - 0.2))
         t.add(cap, "pink")
 
@@ -370,32 +326,33 @@ def headphones(m, x, z, coll):
     and pink hearts."""
     yaw = face(x, z, 0, -8)
     t = G.Model("_hp")
-    base = G.cylinder(0.85, 0.0, 0.18, 24)
+    base = G.cylinder(0.85, 0.0, 0.18, 16)
     t.add(base, BLACK, 0.05)
-    pole = G.cylinder(0.11, 0.18, 3.95, 10)
+    pole = G.cylinder(0.11, 0.18, 3.95, 8)
     t.add(pole, "white", 0.04)
-    rest = G.sphere(0.2, 0.12, 0.2, 10, 6)
+    rest = G.sphere(0.2, 0.12, 0.2, 8, 4)
     G.move(rest, (0, 3.95, 0))
     t.add(rest, "pink")
-    band = G.torus(1.25, 0.2, 24, 8, math.pi)
-    G.move(band, (0, 0, 0), rot=(-90, 0, 0))
-    G.uv_cyl(band, 6, 1)
-    G.move(band, (0, 2.95, 0))
-    t.add(band, "CandyBW", 0.06)
+    # the band: a tube (its stripes follow it round, like a candy cane's) resting on the pole, its ends buried in
+    # the middle of the cups, so it can't be seen through the cushions' holes
+    yb = 2.83
+    arc = [(math.cos(a) * 1.38, yb + math.sin(a) * 1.38, 0) for a in (i / 12 * math.pi for i in range(13))]
+    t.add(G.tube(arc, 0.2, 8, uv=1), "CandyBW", 0.06)
     for sx in (-1, 1):
-        cup = G.lathe([(0.63, -0.24), (0.7, -0.12), (0.7, 0.14), (0.59, 0.24), (0.0, 0.27)], 20)
+        prof = [(0.63, -0.24), (0.7, -0.12), (0.7, 0.14), (0.59, 0.24), (0.0, 0.27)]
+        cup = G.lathe(prof, 16)
+        G.uv_dome(cup, prof, 0.8)                     # the dots run on unbroken from the face round the side
         G.move(cup, (0, 0, 0), rot=(0, 0, -sx * 90))
-        G.uv_box(cup, 0.8)
         G.move(cup, (sx * 1.38, 2.75, 0))
         t.add(cup, "PolkaBlack", 0.06)
-        cush = G.torus(0.52, 0.14, 16, 5)
+        cush = G.soft_all(G.torus(0.52, 0.14, 16, 6))   # (6 sides round: 60 degree bends, split sharp unless soft)
         G.move(cush, (0, 0, 0), rot=(0, 0, 90))
         G.move(cush, (sx * 1.1, 2.75, 0))
         t.add(cush, "white")
-        heart = G.puffy(G.heart_outline(0.5, 0.45), 0.06, res=0.08)
+        heart = heart_badge(0.5, 0.45, 0.08)
         G.move(heart, (0, 0, 0), rot=(-90, 0, 0))
         G.move(heart, (sx * 1.68, 2.75, 0), rot=(0, -sx * 90, 0))
-        t.add(heart, "pink", 0.02)
+        t.add(heart, "pink")
     stamp(m, t, (x, 0, z), yaw)
     c = G.cylinder(0.85, 0.0, 4.2, 8)
     G.move(c, (x, 0, z))
@@ -404,12 +361,13 @@ def headphones(m, x, z, coll):
 
 def vinyl_cradle(m, x, z, yaw, coll):
     t = G.Model("_cr")
-    base = G.superellipsoid(2.2, 0.3, 0.75, 4, 16, 6)
-    G.move(base, (0, 0.3, 0))
+    # (a record stands in it, between the two lips) boxes with rounded edges, like the speakers
+    base = G.rounded_box(4.4, 0.6, 1.5, 0.2, 1, 0.0)
+    G.uv_box(base, 1.6)
     t.add(base, "PolkaPink", 0.06)
     for sx in (-1, 1):
-        lip = G.superellipsoid(0.35, 0.45, 0.45, 3, 10, 6)
-        G.move(lip, (sx * 1.6, 0.75, 0))
+        lip = G.rounded_box(0.7, 0.9, 0.9, 0.2, 1, 0.3)
+        G.move(lip, (sx * 1.6, 0, 0))
         t.add(lip, "pink", 0.05)
     stamp(m, t, (x, 0, z), yaw)
     c = G.box(6.4, 7.0, 1.0, (0, 3.5, 0))
@@ -433,7 +391,7 @@ def build_music(col):
 
 
 def vinyl_disc(m):
-    disc = G.cylinder(VINYL_R, -0.06, 0.06, 64)
+    disc = G.cylinder(VINYL_R, -0.06, 0.06, 32)
     G.uv_fit(disc, "y")
     m.add(disc, "Vinyl", 0.05)
 
@@ -449,24 +407,36 @@ def build_vinyl(col):
 # ---------------------------------------------------------------------------------------------------------------------
 # party
 # ---------------------------------------------------------------------------------------------------------------------
+GIFT_MATS = ["CheckerBW", "HeartsBW", "PolkaBW", BLACK]
+
+
 def gift(t, w, h, d, y0, mat, yaw, bow=True):
-    """A gift box with a pink ribbon cross and (optionally) a bow, turned yaw about the stack's axis."""
+    """A gift box with a pink ribbon cross and (optionally) a bow of four flat hearts round a knot, turned yaw about
+    the stack's axis."""
     parts = []
     b = G.box(w, h, d, (0, y0 + h / 2, 0))
-    G.uv_box(b, 1.6 if mat != "StripesBW" else 1.2)
+    G.uv_box(b, 1.6)
     parts.append((b, mat, 0.05))
     rw = min(w, d) * 0.16
     parts.append((G.box(w + 0.03, h + 0.03, rw, (0, y0 + h / 2, 0)), "pink", 0.0))
     parts.append((G.box(rw, h + 0.03, d + 0.03, (0, y0 + h / 2, 0)), "pink", 0.0))
     if bow:
         k = min(w, d) / 1.5
-        for sx in (-1, 1):
-            loop = G.torus(0.24 * k, 0.07 * k, 14, 5)
-            G.move(loop, (0, 0, 0), rot=(90, 0, 0))
-            G.move(loop, (sx * 0.2 * k, y0 + h + 0.17 * k, 0), rot=(0, 0, -sx * 35))
-            parts.append((loop, "pink", 0.03))
-        knot = G.sphere(0.11 * k, 0.1 * k, 0.11 * k, 10, 6)
-        G.move(knot, (0, y0 + h + 0.06 * k, 0))
+        top = y0 + h
+        # a big pair leaning out along x and a smaller pair across it, more upright; each heart's tip a little out
+        # from the centre, so the pairs don't cut into each other
+        for size, turn, lean, out in ((0.8, 0, 42, 0.07), (0.6, 90, 28, 0.06)):
+            for sx in (-1, 1):
+                hb = heart_badge(size * k, size * 0.92 * k, 0.07 * k)
+                G.move(hb, (0, 0, 0), rot=(-90, 0, 0))                  # standing, its tip down
+                G.move(hb, (0, size * 0.4 * k, 0))                     # its tip on the origin
+                G.move(hb, (sx * out * k, 0, 0), rot=(0, 0, -sx * lean))
+                G.move(hb, (0, top + 0.03 * k, 0), rot=(0, turn, 0))
+                parts.append((hb, "pink", 0.02))
+        # the knot: a low dome sitting on the lid (half a ball: its lower half was inside the box)
+        knot = G.lathe([(0.14 * k, 0.0), (0.12 * k, 0.07 * k), (0.07 * k, 0.12 * k), (0.0, 0.14 * k)], 8,
+                       cap_bottom=False)
+        G.move(knot, (0, top, 0))
         parts.append((knot, "pink", 0.03))
     for bm, mt, ink in parts:
         G.move(bm, (0, 0, 0), rot=(0, yaw, 0))
@@ -476,7 +446,7 @@ def gift(t, w, h, d, y0, mat, yaw, bow=True):
 def gift_stack(m, x, z, rng, coll, sizes):
     t = G.Model("_gift")
     y = 0.0
-    mats = ["CheckerBW", "StripesBW", "PolkaBW", BLACK]
+    mats = list(GIFT_MATS)
     rng.shuffle(mats)
     for i, (w, h) in enumerate(sizes):
         gift(t, w, h, w * rng.uniform(0.85, 1.0), y, mats[i % 4], rng.uniform(-30, 30), bow=(i == len(sizes) - 1))
@@ -489,7 +459,7 @@ def gift_stack(m, x, z, rng, coll, sizes):
 def bamboo_stalk(t, x, z, h, lean, rad, rng):
     """One striped bamboo stalk h tall from (x, z), leaning by lean at its top, a tuft of leaves at the top and three
     more leaves on the way up."""
-    bamboo_bits(t, (x, 0, z), (x + lean[0], h, z + lean[1]), rad, 6, rng, 0.04)
+    bamboo_bits(t, (x, 0, z), (x + lean[0], h, z + lean[1]), rad, 4, rng, 0.04)
     for j in range(3):
         u = rng.uniform(0.55, 0.8)
         p = (x + lean[0] * u, h * u, z + lean[1] * u)
@@ -507,7 +477,7 @@ def build_party(col):
         t = G.Model("_grove")
         for i in range(n):
             a = rng.uniform(0, math.tau)
-            r = 0.0 if i == 0 else rng.uniform(0.8, 2.0)
+            r = 0.0 if i == 0 else rng.uniform(1.2, 2.8)
             x, z = gx + math.sin(a) * r, gz + math.cos(a) * r
             h = rng.uniform(5.0, 9.0)
             lean = (math.sin(a) * r * 0.25 + rng.uniform(-0.3, 0.3), math.cos(a) * r * 0.25 + rng.uniform(-0.3, 0.3))
@@ -517,11 +487,9 @@ def build_party(col):
             G.move(c, (x, 0, z))
             coll.append(c)
         stamp(m, t)
-    # gift boxes: stacks either side behind the altar and behind the spawn, single boxes as the cafes' tables
+    # gift boxes: stacks either side behind the altar and behind the spawn
     for x, z in GIFTS:
         gift_stack(m, x, z, rng, coll, [(2.2, 1.6), (1.6, 1.2), (1.0, 0.85)][:3 if z > 0 else 2])
-    for x, z in CAFES:
-        gift_stack(m, x, z, rng, coll, [(1.15, 0.75)])
     obj = m.build(col)
     G.collider("Lobby_Party", G.join(coll), obj, col)
     return obj

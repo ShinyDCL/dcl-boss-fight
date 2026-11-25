@@ -39,6 +39,7 @@ Run from the project root.
 | `build.py` | Builds every model group and exports each top-level object as `<object name>.glb`; saves `library.blend`. |
 | `scene.py` | Writes `main.composite`: the entities, their models and where they stand. |
 | `lib/geo.py` | Mesh building in Decentraland axes: primitives, outlines (hearts, stars), puffy inflated shapes, UVs, the ink outline, `Model` (parts joined into one object), colliders. |
+| `lib/cleanup.py` | Before export: strip faces nobody can see, check every closed piece's normals. |
 | `lib/tex.py` | The palette and the texture painting toolkit (numpy, signed distance fields). |
 | `lib/paint.py` | Every texture: the flat-colour swatch atlas, patterns, stickers, eyes, records. |
 | `lib/mats.py` | The materials (`DEFS`) and how they are made in Blender. |
@@ -75,6 +76,17 @@ These were each learned from a deploy; the pipeline keeps them.
   set of an existing face is merged away when the mesh is validated, and silently vanishes (check that the triangle
   count doubled). The export writes `doubleSided: false` and the materials use backface culling, so Blender shows
   what the Explorer draws; the ink outline depends on it.
+- **Curves shade smooth, corners sharp.** Every part is smooth-shaded; an edge is split sharp only where its faces
+  meet at more than `geo.SHARP_ANGLE` (80 degrees: a box's edges, a cylinder's rim) or a generator marks it
+  (`prism(sharp=)`). A curved part (sphere, torus, tube, ring, cushion) bends at most 72 degrees between faces even at
+  5 sides round, so cutting its sides to save triangles never makes it faceted. A wire of 4 sides or fewer:
+  `geo.soft_all()`. Never split edges to make them sharp: mark them (`edge.smooth = False`).
+- **Every model is cleaned before export** (`lib/cleanup.py`, run by `build.py`): each part's vertices are merged by
+  distance (`geo.MERGE_DIST`), every closed piece's normals are checked (the build prints `WRONG NORMALS` for any
+  piece facing inwards; the ink hull faces inwards on purpose), and faces nobody can ever see are stripped (buried in
+  other parts, or lying face down on the floor in the models listed in `lobby.GROUNDED`). The ink hull never hides
+  anything (from outside it is all culled back faces); see-through materials neither hide nor go. The library is
+  not stripped: it shows every piece whole.
 - **No two visible faces in one plane.** Coplanar faces flicker (z-fighting), worse at a distance: keep stacked layers
   (decals, stickers, trim, panels) **at least 1 cm** apart, and let pieces meet instead of overlapping with faces in
   one plane. Same-coloured faces of one material can share a plane harmlessly (nothing changes when they swap).
@@ -99,7 +111,7 @@ These were each learned from a deploy; the pipeline keeps them.
 - **Export settings:** binary `.glb`, +Y up (a Z-up export loads tipped over), modifiers applied, no cameras or
   lights (`lib/export.py`).
 - **Emission** comes through the material's emissive texture and strength; the in-world bloom makes strong values
-  look much brighter than in Blender, so glowing parts stay around 1 - 1.5.
+  look much brighter than in Blender, so no material glows stronger than 0.6.
 
 ## Performance: what costs what
 

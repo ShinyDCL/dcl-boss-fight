@@ -7,9 +7,11 @@ hand or in the Creator Hub (the next run overwrites it).
 
 Layout (12 x 12 parcels, 192 m; scene.json), nothing on the ground (the places float in the sky):
 - the lobby, a round plaza (radius 38) at LOBBY: players spawn south of its centre (scene.json spawnPoints) and walk
-  north up the piano path to the panda's altar (z +20)
-Entity names are prefixed lobby: so code can find a place's entities by name. Keep the numbers below in step with
-models/lobby.py and models/lobby_props.py.
+  north up the piano path to the panda's altar (z +20); stepping onto its top step takes them to the arena
+- the arena, a keyboard floor (76.8 x 57.6 m) at ARENA, 16 m right under the lobby (the two are never
+  shown together), its backstage lounge off its south rim (its EXIT arch is the way back to the lobby)
+Entity names are prefixed lobby: / arena: so code can find a place's entities by name (src/places.ts). Keep the
+numbers below in step with models/lobby.py, models/lobby_props.py, models/arena.py and src/places.ts.
 """
 import json
 import math
@@ -92,6 +94,33 @@ for i, (x, z, yaw) in enumerate(VINYL_STANDS):
     ent("lobby:Vinyl Stand %d" % i, (hx + x, hy + VINYL_R + 0.35, hz + z), rot=qmul(qy(yaw), qx(90)),
         **glb("Lobby_Vinyl"))
 ent("lobby:Light", (hx, hy + 9, hz + 2), **light((1.0, 0.8, 0.95), 26000, 36))
+
+
+# --- the arena ---------------------------------------------------------------------------------------------------------
+# A keyboard dance floor floating 16 m right under the lobby, in the middle of the scene (room all round it
+# for its clouds) (models/arena.py). The lobby and the arena
+# are never shown together: the arena's entities start hidden, and src/places.ts shows the place the player is in
+# (stepping onto the altar's top step takes them to the arena; walking through the backstage's exit arch brings them
+# back). Keep ARENA, ARENA_HZ, BACKSTAGE_OFF and ARCH_Z in step with src/places.ts and models/arena.py.
+ARENA = (96.0, 8.0, 96.0)
+ARENA_HZ = 28.8        # half the floor's depth (arena.HZ)
+BACKSTAGE_OFF = 12.0   # the backstage's centre past the floor's south edge (arena.BACKSTAGE_OFF)
+ARCH_Z = 4.25          # its exit arch, in its frame (arena.ARCH_Z)
+HIDDEN = {"core::VisibilityComponent": {"visible": False}}
+
+ax, ay, az = ARENA
+ent("arena:Floor", ARENA, **glb("Arena_Floor"), **HIDDEN)
+# the floor's twelve blocks: one model (19.2 m square: 12 keys of 1.6 m), 4 across and 3 deep round the centre
+# (arena.block_centre)
+BLOCK = 19.2
+for k in range(12):
+    bx, bz = (k % 4 - 1.5) * BLOCK, (k // 4 - 1.0) * BLOCK
+    ent("arena:Wedge %02d" % k, (ax + bx, ay, az + bz), **glb("Arena_Wedge"), **HIDDEN)
+ent("arena:Decor", ARENA, **scenery("Arena_Decor"), **HIDDEN)
+ent("arena:Clouds", ARENA, **scenery("Arena_Clouds"), **HIDDEN)
+# the backstage, south of the floor (its frame turned so its +z runs north, over its bridge onto the floor)
+bz = az - ARENA_HZ - BACKSTAGE_OFF
+ent("arena:Backstage", (ax, ay, bz), **glb("Arena_Backstage"), **HIDDEN)
 
 
 def main():

@@ -3,9 +3,9 @@ import math
 
 import numpy as np
 
-from tex import (BLUSH, BUBBLE, COBALT, CREAM, CYAN, INK, INK2, LAV, LEMON, LILAC, LIME, MINT, PEACH, PINK, PURPLE, SKY,
+from tex import (BLUSH, BUBBLE, CREAM, CYAN, INK, INK2, LAV, LEMON, LILAC, MINT, PEACH, PINK, SKY,
                  WHITE, blend, canvas, checker, coords, cover, gradient_v, hexc, polka, sd_box, sd_circle, sd_heart,
-                 sd_poly, sd_sparkle, sd_star, stripes)
+                 sd_poly, sd_sparkle, sd_star, stripes, hearts)
 
 PBLACK = hexc("231a36")      # the panda's black: a deep plum, so it reads as black next to the navy ink
 BERRY = hexc("c2187a")
@@ -13,13 +13,12 @@ BERRY = hexc("c2187a")
 
 # --- flat swatches (one 256 px atlas, 16 px cells) --------------------------------------------------------------------
 SWATCHES = {
-    "pink": PINK, "bubble": BUBBLE, "blush": BLUSH, "cyan": CYAN, "sky": SKY, "cobalt": COBALT, "lav": LAV,
-    "lilac": LILAC, "purple": PURPLE, "lemon": LEMON, "lime": LIME, "mint": MINT, "peach": PEACH, "white": WHITE,
-    "cream": CREAM, "ink": INK, "ink2": INK2, "grey": hexc("8d84b8"), "navy": hexc("2c2a6e"), "rose": hexc("ff5d7a"),
-    "orange": hexc("ff9a3d"), "teal": hexc("27c9c0"), "berry": BERRY, "pblack": PBLACK,
+    "pink": PINK, "bubble": BUBBLE, "blush": BLUSH, "cyan": CYAN, "sky": SKY, "lav": LAV, "lilac": LILAC,
+    "lemon": LEMON, "mint": MINT, "peach": PEACH, "white": WHITE, "ink": INK, "ink2": INK2, "pblack": PBLACK,
+    # the arena keyboard's case (not glowing)
+    "case": hexc("1e2128"), "case_hi": hexc("363b45"),
     # glowing (the Glow material)
-    "glow_pink": PINK, "glow_cyan": CYAN, "glow_lemon": LEMON, "glow_lav": LAV, "glow_white": WHITE, "glow_mint": MINT,
-    "glow_peach": PEACH, "glow_bubble": BUBBLE, "glow_lime": LIME, "glow_sky": SKY,
+    "glow_pink": PINK, "glow_cyan": CYAN, "glow_lemon": LEMON, "glow_white": WHITE,
 }
 SW_SIZE, SW_CELL = 256, 16
 
@@ -50,31 +49,22 @@ def grille(size=256, bg=LAV, hole=INK2, n=12):
 
 
 def panda_eye(size=512):
-    """The panda's eye, as the viewer sees it on its right-hand eye (the +x eye; the left one mirrors it):
-    a glossy hot-pink iris shading to peach, a heart-shaped pupil, big white sparkle catchlights (the cute), under a
-    heavy lid that slants down towards the nose (the evil). Outside the iris and under the lid: the eye patch's black."""
+    """The panda's eye, as the viewer sees it on its right-hand eye (the +x eye; the left one mirrors it): a plush
+    toy's button eye, cute rather than wild: almost all big dark glossy pupil, a soft pink glow rising from its
+    bottom edge, one big round white catchlight high up and a small one low on the other side."""
     img = canvas(size, size, PBLACK, 1.0)
     x, y = coords(size, size, -1, 1, -1, 1)
     r = np.hypot(x, y)
     blend(img, cover(r - 0.97, 0.01), INK)
-    t = np.clip((y + 0.8) / 1.6, 0, 1)
-    iris = BERRY[None, None, :] * (1 - t[..., None]) + PINK[None, None, :] * np.clip(t * 1.6, 0, 1)[..., None]
-    iris = iris * (1 - np.clip(t - 0.6, 0, 1)[..., None]) + PEACH[None, None, :] * np.clip(t - 0.6, 0, 1)[..., None]
+    # the pupil: dark plum, a pink glow along its bottom (a crescent, brightest at the rim)
+    t = np.clip((y - 0.05) / 0.85, 0, 1) * np.clip(r / 0.9, 0, 1) ** 1.5
+    pupil = PBLACK[None, None, :] * (1 - t[..., None]) + (BERRY * 0.4 + PINK * 0.6)[None, None, :] * t[..., None]
     m = cover(r - 0.9, 0.01)
-    img[..., :3] = img[..., :3] * (1 - m[..., None]) + iris * m[..., None]
-    blend(img, cover(np.abs(r - 0.62) - 0.025, 0.01), BUBBLE * 0.5 + PINK * 0.5)
-    # the heart pupil
-    blend(img, cover(sd_heart(x, y, 0.0, 0.12, 0.78) - 0.04, 0.01), INK)
-    blend(img, cover(sd_heart(x, y, 0.0, 0.12, 0.78), 0.01), PBLACK)
-    # catchlights
-    blend(img, cover(sd_circle(x, y, -0.36, 0.1, 0.2), 0.01), WHITE)
-    blend(img, cover(sd_circle(x, y, 0.34, 0.5, 0.09), 0.01), WHITE)
-    blend(img, cover(sd_sparkle(x, y, 0.45, 0.05, 0.18), 0.01), WHITE)
-    # the lid: everything above a line that drops towards the inner (left) corner, with a pink lash line
-    line = -0.12 - 0.42 * x
-    d = y - line
-    blend(img, cover(np.abs(d) - 0.09, 0.012) * cover(r - 0.98, 0.01), PINK)
-    blend(img, cover(d + 0.05, 0.012), PBLACK)
+    img[..., :3] = img[..., :3] * (1 - m[..., None]) + pupil * m[..., None]
+    # catchlights: a big one up and to the outside, a small one low on the inside, a tiny sparkle beside the big one
+    blend(img, cover(sd_circle(x, y, -0.3, -0.34, 0.27), 0.01), WHITE)
+    blend(img, cover(sd_circle(x, y, 0.36, 0.36, 0.11), 0.01), WHITE)
+    blend(img, cover(sd_sparkle(x, y, 0.22, -0.56, 0.12), 0.01), WHITE)
     return img
 
 def cloud_grad(w=64, h=256):
@@ -95,69 +85,64 @@ def _cell(img, i, n=4):
     return img[r * s:(r + 1) * s, c * s:(c + 1) * s]
 
 
-def sticker(kind, size, fill, accent=WHITE):
-    """One sticker: the shape, a white die-cut border, an ink outline."""
-    img = canvas(size, size, WHITE, 0.0)
-    x, y = coords(size, size)
+def sticker_shape(kind, x, y):
+    """The signed distance to a sticker's shape (negative inside), in a unit square (x right, y down)."""
     if kind == "star":
-        d = sd_star(x, y, 0.5, 0.53, 0.42, 0.19)
-    elif kind == "heart":
-        d = sd_heart(x, y, 0.5, 0.5, 0.82)
-    elif kind == "bolt":
-        d = sd_poly(x, y, [(0.58, 0.06), (0.24, 0.55), (0.46, 0.55), (0.36, 0.94), (0.78, 0.4), (0.55, 0.4), (0.7, 0.06)])
-    elif kind == "sparkle":
-        d = sd_sparkle(x, y, 0.5, 0.5, 0.44)
-    elif kind == "panda":
-        d = np.minimum(sd_circle(x, y, 0.5, 0.56, 0.32),
-                       np.minimum(sd_circle(x, y, 0.24, 0.28, 0.12), sd_circle(x, y, 0.76, 0.28, 0.12)))
-    elif kind == "note":
-        d = np.minimum(np.minimum(sd_circle(x, y, 0.36, 0.72, 0.15), sd_box(x, y, 0.49, 0.42, 0.045, 0.3)),
-                       sd_poly(x, y, [(0.45, 0.12), (0.8, 0.24), (0.8, 0.4), (0.45, 0.28)]))
-    elif kind == "crown":
-        d = sd_poly(x, y, [(0.12, 0.78), (0.12, 0.3), (0.32, 0.52), (0.5, 0.2), (0.68, 0.52), (0.88, 0.3), (0.88, 0.78)])
-    elif kind == "flower":
+        return sd_star(x, y, 0.5, 0.53, 0.42, 0.19)
+    if kind == "heart":
+        return sd_heart(x, y, 0.5, 0.5, 0.82)
+    if kind == "bolt":
+        return sd_poly(x, y, [(0.58, 0.06), (0.24, 0.55), (0.46, 0.55), (0.36, 0.94), (0.78, 0.4), (0.55, 0.4),
+                              (0.7, 0.06)])
+    if kind == "crown":
+        return sd_poly(x, y, [(0.12, 0.78), (0.12, 0.3), (0.32, 0.52), (0.5, 0.2), (0.68, 0.52), (0.88, 0.3),
+                              (0.88, 0.78)])
+    if kind == "flower":
         d = sd_circle(x, y, 0.5, 0.5, 0.14)
         for k in range(5):
             a = k / 5 * 2 * math.pi
             d = np.minimum(d, sd_circle(x, y, 0.5 + math.sin(a) * 0.24, 0.5 - math.cos(a) * 0.24, 0.17))
-    elif kind == "moon":
-        d = np.maximum(sd_circle(x, y, 0.5, 0.5, 0.38), -sd_circle(x, y, 0.66, 0.38, 0.3))
-    elif kind == "gem":
-        d = sd_poly(x, y, [(0.2, 0.36), (0.36, 0.16), (0.64, 0.16), (0.8, 0.36), (0.5, 0.86)])
-    elif kind == "cloud":
-        d = np.minimum(np.minimum(sd_circle(x, y, 0.32, 0.58, 0.18), sd_circle(x, y, 0.52, 0.45, 0.24)),
-                       np.minimum(sd_circle(x, y, 0.72, 0.58, 0.17), sd_box(x, y, 0.52, 0.66, 0.3, 0.1, 0.08)))
-    elif kind == "pow":
-        d = sd_star(x, y, 0.5, 0.5, 0.46, 0.3, 9, 0.2)
-    else:
-        d = sd_circle(x, y, 0.5, 0.5, 0.4)
-    blend(img, cover(d - 0.055, 0.008), INK, 1.0)
+        return d
+    if kind == "gem":            # (wider than tall)
+        return sd_poly(x, y, [(0.08, 0.36), (0.3, 0.16), (0.7, 0.16), (0.92, 0.36), (0.5, 0.86)])
+    if kind == "cloud":          # (wider than tall)
+        return np.minimum(np.minimum(sd_circle(x, y, 0.27, 0.58, 0.19), sd_circle(x, y, 0.52, 0.45, 0.25)),
+                          np.minimum(sd_circle(x, y, 0.77, 0.58, 0.18), sd_box(x, y, 0.52, 0.67, 0.36, 0.1, 0.08)))
+    raise ValueError(kind)
+
+
+BORDER = 0.055        # the white die-cut border and its ink line, outside the shape
+MARGIN = 0.03         # clear space left round each sticker in its cell, so neighbours never bleed in
+
+
+def sticker(kind, size, fill, accent=WHITE):
+    """One sticker: the shape, a white die-cut border, an ink outline; scaled up and centred to fill its square
+    (keeping MARGIN clear all round), so no edge is cut off and it is as big as it can be."""
+    img = canvas(size, size, WHITE, 0.0)
+    x, y = coords(size, size)
+    # the shape's bounds (fine samples), then a transform from the cell to the shape's own coordinates
+    fx, fy = coords(512, 512, -0.25, 1.25, -0.25, 1.25)
+    on = sticker_shape(kind, fx, fy) <= 0
+    xs, ys = fx[on], fy[on]
+    x0, x1, y0, y1 = xs.min(), xs.max(), ys.min(), ys.max()
+    k = (1 - 2 * (MARGIN + BORDER)) / max(x1 - x0, y1 - y0)       # shape units -> cell units
+    cx, cy = (x0 + x1) / 2, (y0 + y1) / 2
+    sx, sy = cx + (x - 0.5) / k, cy + (y - 0.5) / k
+    d = sticker_shape(kind, sx, sy) * k                            # distances in cell units
+    blend(img, cover(d - BORDER, 0.008), INK, 1.0)
     blend(img, cover(d - 0.04, 0.008), WHITE, 1.0)
     blend(img, cover(d - 0.005, 0.008), INK, 1.0)
     blend(img, cover(d + 0.012, 0.008), fill, 1.0)
     # a little shine
-    if kind in ("star", "heart", "gem", "moon"):
-        blend(img, cover(sd_circle(x, y, 0.36, 0.36, 0.05), 0.008) * cover(d + 0.03, 0.008), accent)
-    if kind == "panda":
-        for cx in (0.24, 0.76):
-            blend(img, cover(sd_circle(x, y, cx, 0.28, 0.08), 0.006), PBLACK)
-        for sx in (-1, 1):
-            # slanted eye patches (inner ends low: a scowl) with a pink eye
-            px, py = 0.5 + sx * 0.13, 0.53
-            u, v = x - px, y - py
-            a = sx * 0.45
-            ru, rv = u * math.cos(a) + v * math.sin(a), -u * math.sin(a) + v * math.cos(a)
-            blend(img, cover(np.hypot(ru / 0.1, rv / 0.065) - 1, 0.08), PBLACK)
-            blend(img, cover(sd_circle(x, y, px, py, 0.025), 0.006), PINK)
-        blend(img, cover(sd_circle(x, y, 0.5, 0.66, 0.03), 0.006), PBLACK)
+    if kind in ("star", "heart", "gem"):
+        blend(img, cover(sd_circle(sx, sy, 0.36, 0.36, 0.05) * k, 0.008) * cover(d + 0.03, 0.008), accent)
     if kind == "flower":
-        blend(img, cover(sd_circle(x, y, 0.5, 0.5, 0.11), 0.008), LEMON)
+        blend(img, cover(sd_circle(sx, sy, 0.5, 0.5, 0.11) * k, 0.008), LEMON)
     return img
 
 
-STICKERS = [("star", LEMON), ("heart", PINK), ("bolt", CYAN), ("sparkle", WHITE), ("panda", WHITE), ("note", MINT),
-            ("crown", LEMON), ("flower", BUBBLE), ("moon", SKY), ("gem", CYAN), ("cloud", WHITE), ("pow", PEACH),
-            ("heart", CYAN), ("star", PINK), ("bolt", LEMON), ("heart", LAV)]
+STICKERS = [("star", LEMON), ("heart", PINK), ("bolt", CYAN), ("crown", LEMON), ("flower", BUBBLE), ("gem", CYAN),
+            ("cloud", WHITE), ("heart", CYAN), ("star", PINK), ("bolt", LEMON), ("heart", LAV)]
 
 
 def sticker_atlas(size=1024):
@@ -169,9 +154,11 @@ def sticker_atlas(size=1024):
 
 
 def sticker_uv(i):
-    """The (u0, v0, u1, v1) of sticker i in the atlas (v up)."""
+    """The (u0, v0, u1, v1) of sticker i in the atlas (v up), inset a little (inside the clear margin), so
+    filtering never reaches into the next cell."""
     r, c = divmod(i, 4)
-    return c / 4, 1 - (r + 1) / 4, (c + 1) / 4, 1 - r / 4
+    e = MARGIN / 8
+    return c / 4 + e, 1 - (r + 1) / 4 + e, (c + 1) / 4 - e, 1 - r / 4 - e
 
 
 # --- model texture registry -----------------------------------------------------------------------------------------
@@ -183,7 +170,7 @@ def model_textures():
         "polka_lav": polka(256, LAV, LEMON, 0.15, 4),
         "polka_lemon": polka(256, LEMON, WHITE, 0.17, 4),
         "polka_bubble": polka(256, BUBBLE, WHITE, 0.15, 4),
-        "checker_floor": checker(512, BLUSH * 0.5 + BUBBLE * 0.5, WHITE, 2, stars=SKY),
+        "checker_floor": checker(512, BLUSH * 0.5 + BUBBLE * 0.5, WHITE, 2),
         "stripes_candy": stripes(256, [PINK, WHITE], 4, 45),
         "grille": grille(256),
         "eye": panda_eye(),
@@ -193,11 +180,93 @@ def model_textures():
         # black and white (the panda's colours): bamboo, gifts, speakers, records
         "checker_bw": checker(256, WHITE, PBLACK, 4),
         "stripes_bw": stripes(256, [PBLACK, WHITE], 4, 45),
-        "stripes_bw_v": stripes(256, [WHITE, PBLACK], 4, 0),
+        "hearts_bw": hearts(256, WHITE, PBLACK, 0.42, 4),
         "polka_bw": polka(256, WHITE, PBLACK, 0.15, 4),
         "polka_black": polka(256, PBLACK, WHITE, 0.12, 4),
         "vinyl": vinyl(),
+        "beam": beam(),
+        "spot_beam": spot_beam(),
+        "keycaps": keycaps(),
     }
+
+
+# --- the arena's keycaps: dark slate caps with white legends, like a real keyboard ---------------------------------
+# The legends come from lib/legends.png (rendered by asset_pipeline/legends.py): LEGEND_GRID x LEGEND_GRID cells in
+# the order of KEY_LEGENDS.
+KEY_LEGENDS = list("ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789") + [""]
+LEGEND_GRID = 8
+KEY_BODY = hexc("2b313c")
+KEY_TEXT = hexc("ffffff")
+_legend_mask = None
+
+
+def legend_mask():
+    """The legends atlas's coverage (h, w), 0..1, top row first."""
+    global _legend_mask
+    if _legend_mask is None:
+        import os
+        import bpy
+        path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "legends.png")
+        img = bpy.data.images.load(path)
+        w, h = img.size
+        px = np.array(img.pixels[:], np.float32).reshape(h, w, 4)
+        bpy.data.images.remove(img)
+        _legend_mask = np.flipud(px[..., 3]).copy()
+    return _legend_mask
+
+
+def legend_at(i, size):
+    """Legend i's coverage resampled to size x size."""
+    m = legend_mask()
+    c = m.shape[0] // LEGEND_GRID
+    r, k = i // LEGEND_GRID, i % LEGEND_GRID
+    m = m[r * c:(r + 1) * c, k * c:(k + 1) * c]
+    if m.shape[0] != size:
+        idx = (np.arange(size) * m.shape[0] / size).astype(int)
+        m = m[idx][:, idx]
+    return m
+
+
+def keycaps(size=1024):
+    """The keys' atlas: cell i (row-major, LEGEND_GRID per row, top row first) is KEY_LEGENDS[i] on a slate face a
+    touch lighter towards the middle; each cell's corner is plain body colour (the keys' sides use it)."""
+    c = size // LEGEND_GRID
+    img = canvas(size, size, KEY_BODY)
+    x, y = coords(c, c, -1, 1, -1, 1)
+    shade = (0.94 + 0.1 * np.clip(1 - np.hypot(x, y) * 0.8, 0, 1))[..., None]
+    for i in range(len(KEY_LEGENDS)):
+        r, k = i // LEGEND_GRID, i % LEGEND_GRID
+        cell = canvas(c, c, KEY_BODY)
+        cell[..., :3] = np.clip(cell[..., :3] * shade, 0, 1)
+        blend(cell, legend_at(i, c), KEY_TEXT)
+        img[r * c:(r + 1) * c, k * c:(k + 1) * c] = cell
+    return img
+
+
+def beam(w=64, h=128):
+    """The altar's ring of light (u round it, v up): pink-white glowing light, brightest at the floor and fading out
+    upwards, with soft brighter rays round it. Alpha carries the fade (blended)."""
+    img = canvas(w, h, WHITE, 1.0)
+    x, y = coords(w, h, 0, 1, 0, 1)                  # y: 0 at the top of the image (the ring's top), 1 at the bottom
+    col = WHITE * 0.45 + PINK * 0.55
+    img[..., :3] = col[None, None, :] * y[..., None] + (WHITE * 0.2 + PINK * 0.8)[None, None, :] * (1 - y[..., None])
+    rays = 0.65 + 0.35 * (0.5 + 0.5 * np.cos(x * 2 * np.pi * 3))
+    img[..., 3] = np.clip(y ** 1.6 * 0.7 * rays, 0, 1)
+    img[:4, :, 3] = 0.0                              # the top rows fully clear (no line along the ring's top)
+    return img
+
+
+def spot_beam(w=64, h=128):
+    """The arena spotlights' beams (u round the cone: its left half pink, its right half cyan, one per lens colour; v
+    out from the lamp): soft light, brightest at the lamp (the image's bottom) and fading out to nothing (its top).
+    Fainter than the altar's ring. Alpha carries the fade (blended)."""
+    img = canvas(w, h, WHITE, 1.0)
+    x, y = coords(w, h, 0, 1, 0, 1)                  # y: 0 at the top of the image (the beam's far end)
+    pink, cyan = WHITE * 0.35 + PINK * 0.65, WHITE * 0.35 + CYAN * 0.65
+    img[..., :3] = np.where((x < 0.5)[..., None], pink[None, None, :], cyan[None, None, :])
+    img[..., 3] = np.clip(y ** 1.5 * 0.4, 0, 1)
+    img[:4, :, 3] = 0.0                              # the far rows fully clear
+    return img
 
 
 def vinyl(size=512):

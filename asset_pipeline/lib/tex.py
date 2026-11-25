@@ -19,12 +19,9 @@ BUBBLE = hexc("ff8fd0")
 BLUSH = hexc("ffc2e6")
 CYAN = hexc("35e3ff")
 SKY = hexc("8ef0ff")
-COBALT = hexc("3b4bff")
 LAV = hexc("b28cff")
 LILAC = hexc("dcc8ff")
-PURPLE = hexc("7a3cf0")
 LEMON = hexc("ffe94a")
-LIME = hexc("9bff5a")
 MINT = hexc("7dffc9")
 PEACH = hexc("ffb38a")
 WHITE = hexc("ffffff")
@@ -59,13 +56,6 @@ def blend(img, mask, color, alpha=None):
 def cover(sdf, px):
     """Coverage of a field (negative inside) with an anti-aliased edge `px` units wide."""
     return np.clip(0.5 - sdf / px, 0, 1)
-
-
-def ink_fill(img, sdf, color, ink=INK, width=0.0, px=0.004, alpha=None):
-    if width > 0:
-        blend(img, cover(sdf - width, px), ink, alpha)
-    blend(img, cover(sdf, px), color, alpha)
-    return img
 
 
 # --- distance fields ------------------------------------------------------------------------------------------------
@@ -148,25 +138,33 @@ def polka(size, bg, dot, r=0.16, n=4, ink=None):
     return img
 
 
-def checker(size, a, b, n=2, stars=None):
+def hearts(size, bg, fg, s=0.42, n=4):
+    """Small hearts on bg, n a side, every other row offset half a step (like polka's dots), so the tile repeats."""
+    img = canvas(size, size, bg)
+    x, y = coords(size, size, 0, n, 0, n)
+    d = np.minimum(sd_heart(x % 1 - 0.5, y % 1 - 0.5, 0.0, 0.0, s),
+                   sd_heart((x + 0.5) % 1 - 0.5, (y + 0.5) % 1 - 0.5, 0.0, 0.0, s))
+    blend(img, cover(d, 0.02), fg)
+    return img
+
+
+def checker(size, a, b, n=2):
     img = canvas(size, size, a)
     x, y = coords(size, size, 0, n, 0, n)
     m = ((np.floor(x) + np.floor(y)) % 2 == 1)
     img[m, :3] = b
-    if stars is not None:
-        fx, fy = x % 1, y % 1
-        d = sd_star(fx, fy, 0.5, 0.52, 0.2, 0.085)
-        sel = (~m)
-        blend(img, cover(d, 0.01) * sel, stars)
     return img
 
 
 def stripes(size, colors, n=6, angle=45, ink=None, ink_w=0.06):
+    """n stripes across the tile at a multiple of 45 degrees; n a multiple of len(colors), so the tile repeats
+    seamlessly: along each axis the stripe count from edge to edge is a whole number of colour cycles."""
+    assert angle % 45 == 0 and n % len(colors) == 0
     img = canvas(size, size, colors[0])
     x, y = coords(size, size)
     a = math.radians(angle)
-    t = (x * math.cos(a) + y * math.sin(a)) * n
-    # keep it tiling: n stripes across must be an integer along both axes at 45 degrees
+    c, s = round(math.cos(a)), round(math.sin(a))   # (1, 1) at 45 degrees, (1, 0) at 0
+    t = (x * c + y * s) * n
     k = np.floor(t).astype(int) % len(colors)
     for i, c in enumerate(colors):
         img[k == i, :3] = c
@@ -203,34 +201,3 @@ def gradient_v(w, h, stops):
         col[:, c] = np.interp(t, [s[0] for s in stops], [s[1][c] for s in stops])
     img[..., :3] = col[:, None, :]
     return img
-
-
-def noise2(w, h, scale, seed):
-    """Smooth value noise (tiling), 0..1."""
-    rng = np.random.default_rng(seed)
-    gw, gh = max(2, int(w / scale)), max(2, int(h / scale))
-    g = rng.random((gh, gw)).astype(np.float32)
-    xs = (np.arange(w) + 0.5) / w * gw
-    ys = (np.arange(h) + 0.5) / h * gh
-    x0 = np.floor(xs).astype(int)
-    y0 = np.floor(ys).astype(int)
-    fx = xs - x0
-    fy = ys - y0
-    fx = fx * fx * (3 - 2 * fx)
-    fy = fy * fy * (3 - 2 * fy)
-    a = g[y0[:, None] % gh, x0[None, :] % gw]
-    b = g[y0[:, None] % gh, (x0[None, :] + 1) % gw]
-    c = g[(y0[:, None] + 1) % gh, x0[None, :] % gw]
-    d = g[(y0[:, None] + 1) % gh, (x0[None, :] + 1) % gw]
-    return (a * (1 - fx) + b * fx) * (1 - fy[:, None]) + (c * (1 - fx) + d * fx) * fy[:, None]
-
-
-def rainbow(t):
-    """A pastel-candy rainbow, t in 0..1 (wraps)."""
-    stops = [PINK, PEACH, LEMON, LIME, MINT, SKY, COBALT * 0.5 + LAV * 0.5, LAV, BUBBLE, PINK]
-    t = (t % 1) * (len(stops) - 1)
-    i = np.floor(t).astype(int)
-    f = (t - i)[..., None] if np.ndim(t) else t - i
-    a = np.array(stops)[np.clip(i, 0, len(stops) - 1)]
-    b = np.array(stops)[np.clip(i + 1, 0, len(stops) - 1)]
-    return a * (1 - f) + b * f
