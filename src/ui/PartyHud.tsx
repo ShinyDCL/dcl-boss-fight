@@ -40,7 +40,9 @@ export function PartyHud() {
     state.hidden === true
   )
   return (
-    <UiEntity uiTransform={{ width: '100%', height: '100%', justifyContent: 'center', alignItems: 'flex-start' }}>
+    <UiEntity
+      uiTransform={{ positionType: 'absolute', width: '100%', height: '100%', justifyContent: 'center', alignItems: 'flex-start' }}
+    >
       <UiEntity {...panel}>
         <Label
           uiTransform={{ width: 400, height: 54 }}

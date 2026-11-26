@@ -23,6 +23,10 @@ FLOATIES = 32
 FLOAT_GROUPS = 3
 DISCO = 3             # every DISCO + 1th floaty is a disco ball (its own entity: it turns)
 DISCO_GAP = 14.0      # disco balls at least this far apart
+# the drop tube the party falls down into the arena (src/client/drop.ts): its centre (x, z) over the floor, its
+# bottom's height over the keys, its height and radius
+TUBE_X, TUBE_Z = 0.0, -20.0
+TUBE_BOTTOM, TUBE_H, TUBE_R = 14.0, 100.0, 6.0
 
 
 def block_centre(k):

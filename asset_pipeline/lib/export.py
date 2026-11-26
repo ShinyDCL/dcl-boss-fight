@@ -11,7 +11,9 @@ import bpy
 import mats
 
 
-def export_glb(obj, path):
+def export_glb(obj, path, animations=False):
+    """animations: obj is a skeleton (its mesh a child): export its skin and every action as a clip, each with only
+    the channels it keys (so a clip keying one bone can play over another)."""
     for o in bpy.context.view_layer.objects:
         o.select_set(False)
     obj.select_set(True)
@@ -21,8 +23,18 @@ def export_glb(obj, path):
     bpy.ops.export_scene.gltf(
         filepath=path, export_format="GLB", use_selection=True, export_apply=True, export_yup=True,
         export_texcoords=True, export_normals=True, export_materials="EXPORT", export_image_format="AUTO",
-        export_animations=False, export_cameras=False, export_lights=False, export_draco_mesh_compression_enable=False,
+        export_animations=animations, export_cameras=False, export_lights=False,
+        export_draco_mesh_compression_enable=False,
+        **(dict(export_skins=True, export_animation_mode="ACTIONS", export_force_sampling=False,
+                export_optimize_animation_size=False, export_def_bones=False) if animations else {}),
     )
+
+
+def clip_count(path):
+    """How many animation clips a GLB carries."""
+    data = open(path, "rb").read()
+    ln = struct.unpack_from("<I", data, 12)[0]
+    return len(json.loads(data[20:20 + ln]).get("animations", []))
 
 
 def _pad(b, fill=b"\x00"):

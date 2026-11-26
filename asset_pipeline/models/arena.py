@@ -30,7 +30,7 @@ import bmesh
 import geo as G
 import paint
 from arena_layout import (BLOCK, BRIDGE, DISCO, FLOAT_GROUPS, HX, HZ, PAD_RADIUS, PITCH, STAND_Y, TOWERS, TRUSSES,
-                          disco_radius, floaty_spots, ring_pt)
+                          TUBE_H, TUBE_R, disco_radius, floaty_spots, ring_pt)
 from shapes import balloon_star, cloud_puff, floaty, speaker_box
 
 RIM = 1.8
@@ -317,8 +317,8 @@ def light_truss(m, bx, bz, a, k=TRUSS_K, rng=None):
 
 
 def beam_cone(r0, r1, y0, y1, u0, u1, seg=12):
-    """An open cone of light along +y (radius r0 at y0 to r1 at y1): the SpotBeam texture, u round it within u0..u1
-    (its colour), v out from the lamp. Two layers, one facing out and one in, so it shows from inside as well."""
+    """An open cone of light along +y (radius r0 at y0 to r1 at y1): the Aura glow, u round it within u0..u1 (its
+    colours), v out from the lamp. Two layers, one facing out and one in, so it shows from inside as well."""
     out = []
     for inward in (False, True):
         bm = G.lathe([(r0, y0), (r1, y1)], seg, cap_bottom=False, cap_top=False)
@@ -364,7 +364,7 @@ def _truss(m):
         m.add(lamp, "ink2", 0.05)
         m.add(lens, ("glow_pink", "glow_cyan")[k])
         for bm in beams:
-            m.add(bm, "SpotBeam")
+            m.add(bm, "Aura")
 
 
 def build_decor(col):
@@ -438,35 +438,64 @@ def key_lit(m, uv_cell=(0.0, 0.0, 1.0)):
     m.add(keycap(KEY_HALF, KEY_HALF, 0, 0, "", levels=lv, uv_cell=uv_cell), "Keycaps")
 
 
+# seen only from inside: the build's hidden-face cleanup (which looks from outside) would strip them
+SEEN_FROM_INSIDE = ("Arena_Tube",)
+
+
+def build_tube(col):
+    """The drop tube (seen only from inside, while the party falls down it), turned by the scene: black and white
+    candy-cane stripes winding round, sealed by a swirl lid at each end (no sky; the scene gives it no collider, so
+    the party falls through the bottom one); origin at its bottom's centre. The speed lines inside are the scene's."""
+    m = G.Model("Arena_Tube")
+    round_ = 2 * math.pi * TUBE_R
+    wall = G.lathe([(TUBE_R, 0.0), (TUBE_R, TUBE_H)], 48, cap_bottom=False, cap_top=False)
+    G.uv_cyl(wall, 4, round_ / 4)                      # square tiles, four round
+    bmesh.ops.reverse_faces(wall, faces=wall.faces)    # turned inside out: its faces look in
+    m.add(wall, "CandyBWGlow")
+    for y, facing in ((TUBE_H, -1), (0.0, 1)):
+        lid = G.lathe([(0.0, y), (TUBE_R + 0.05, y)], 48, cap_bottom=False, cap_top=False)
+        G.uv_planar(lid, "y", 2 * TUBE_R, (0.5, 0.5))
+        wrong = [f for f in lid.faces if f.normal.y * facing < 0]
+        if wrong:
+            bmesh.ops.reverse_faces(lid, faces=wrong)  # each lid faces into the tube
+        m.add(lid, "SwirlBW")
+    return m.build(col)
+
+
 def build_key_lit(col):
     m = G.Model("Arena_KeyLit")
     key_lit(m)
     return m.build(col)
 
 
+def disco_tiles(m, b, rng):
+    """Part b as disco-ball mirror tiles (its faces, flat): most of them silver mirrors (a few tinted lilac, sky, pink:
+    the Mirror material, reflecting the sky), a few lit (glowing white, cyan, pink). Uses up b."""
+    tiles = {}
+    for i in range(len(b.faces)):
+        tiles.setdefault(rng.choice(["white"] * 6 + ["lilac", "sky", "bubble", "glow_white", "glow_cyan", "glow_pink"]),
+                         set()).add(i)
+    for e in b.edges:
+        e.smooth = False                     # mirror facets: flat (a real disco ball's tiles are)
+    for mat, keep in tiles.items():
+        t = b.copy()
+        t.faces.ensure_lookup_table()
+        bmesh.ops.delete(t, geom=[f for i, f in enumerate(t.faces) if i not in keep], context="FACES")
+        if mat.startswith("glow_"):
+            m.add(t, mat)
+        else:
+            G.uv_point(t, *paint.swatch_uv(mat))
+            m.parts.append((t, "Mirror"))
+    b.free()
+
+
 def disco_ball(m, r=3.0, rng=None, at=(0.0, 0.0, 0.0)):
     """A disco ball of radius r centred at `at`: flat mirror facets like a real one's, most of them silver mirrors
     (a few tinted lilac, sky, pink: the Mirror material, reflecting the sky), a few lit (glowing white, cyan, pink)."""
-    rng = rng or random.Random(4)
-    seg, rings = 16, 12
-    n = len(G.sphere(r, r, r, seg, rings).faces)
-    tiles = {}
-    for i in range(n):
-        tiles.setdefault(rng.choice(["white"] * 6 + ["lilac", "sky", "bubble", "glow_white", "glow_cyan", "glow_pink"]),
-                         set()).add(i)
-    for mat, keep in tiles.items():
-        b = G.sphere(r, r, r, seg, rings)
-        b.faces.ensure_lookup_table()
-        bmesh.ops.delete(b, geom=[f for i, f in enumerate(b.faces) if i not in keep], context="FACES")
-        for e in b.edges:
-            e.smooth = False                 # mirror facets: flat (a real disco ball's tiles are)
-        G.move(b, at)
-        if mat.startswith("glow_"):
-            m.add(b, mat)
-        else:
-            G.uv_point(b, *paint.swatch_uv(mat))
-            m.parts.append((b, "Mirror"))
-    shell = G.sphere(r, r, r, seg, rings)
+    ball = G.sphere(r, r, r, 16, 12)
+    G.move(ball, at)
+    disco_tiles(m, ball, rng or random.Random(4))
+    shell = G.sphere(r, r, r, 16, 12)
     G.move(shell, at)
     m.parts.append((G.outline_shell(shell, r * 0.04), "Ink"))
     shell.free()
@@ -509,4 +538,5 @@ def build_clouds(col):
 
 def build_all(col):
     return (build_wedges(col) + [build_floor(col), build_pad(col), build_key_lit(col), build_backstage(col),
-                                 build_decor(col), build_disco(col), build_clouds(col)] + build_floaties(col))
+                                 build_decor(col), build_disco(col), build_clouds(col), build_tube(col)]
+            + build_floaties(col))

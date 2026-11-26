@@ -3,8 +3,8 @@ import { isServer } from '@dcl/sdk/network'
 import { AUTH_SERVER_PEER_ID } from '@dcl/sdk/network/message-bus-sync'
 
 /**
- * Synced, server-written state, split by how often it changes: the party on phase changes, the heartbeat every 2 s,
- * one member per player in the party. Reached by a static import from index.ts: defineComponent must run before the
+ * Synced, server-written state, split by how often it changes: the party on phase changes, the boss on every hit,
+ * where the boss stands a few times a second while it moves, the shield's amps while it is up, the heartbeat every 2 s, one member per player in the party. Reached by a static import from index.ts: defineComponent must run before the
  * engine seals.
  */
 
@@ -13,16 +13,26 @@ export enum Phase {
   IDLE = 0,
   /** someone stepped onto the launch pad: whoever is on it when it runs out goes to the arena */
   COUNTDOWN = 1,
-  /** the party is in the arena (late joiners go straight there); everyone returns to the lobby when it ends */
-  SHOW = 2
+  /** the party has arrived in the arena; the boss wakes */
+  INTRO = 2,
+  /** the fight's three phases (shared/fight.ts) */
+  P1 = 3,
+  P2 = 4,
+  P3 = 5,
+  /** the boss is down / time ran out first; then everyone returns to the lobby */
+  VICTORY = 6,
+  DEFEAT = 7
 }
+
+/** The party is in the arena (players go there, and late joiners straight in). */
+export const inArenaPhase = (p: number) => p >= Phase.INTRO && p <= Phase.DEFEAT
+export const isCombat = (p: number) => p === Phase.P1 || p === Phase.P2 || p === Phase.P3
+export const canJoin = (p: number) => p !== Phase.VICTORY && p !== Phase.DEFEAT
 
 export const TIMING = {
   /** from the first player stepping onto the launch pad to the party going to the arena */
-  countdownMs: 12000,
-  /** how long a show lasts (until there is something to win, a timed dance session) */
-  showMs: 240000,
-  /** a show with nobody left in it ends after this long */
+  countdownMs: 10000,
+  /** a fight with nobody left in it ends after this long */
   emptyEndMs: 6000,
   /** a member the server no longer sees in the scene is dropped after this long */
   goneMs: 6000
@@ -34,7 +44,38 @@ export const Party = engine.defineComponent('boss::Party', {
   /** server time the phase began (Int64: Date.now() is 13 digits) */
   phaseStartedAt: Schemas.Int64,
   /** counts up with every countdown, so clients can tell one party from the next */
-  runId: Schemas.Int
+  runId: Schemas.Int,
+  /** the first strike, and the deadline (the fight is lost at this server time) */
+  fightStartedAt: Schemas.Int64,
+  deadline: Schemas.Int64
+})
+
+/** The boss (one, sync id SYNC.boss): its health, its shield, dizzy until (server time). */
+export const Boss = engine.defineComponent('boss::Boss', {
+  hp: Schemas.Int,
+  maxHp: Schemas.Int,
+  shielded: Schemas.Boolean,
+  dizzyUntil: Schemas.Int64
+})
+
+/**
+ * Where the boss stands (one, sync id SYNC.bossPose): its centre (x, z world), which way it faces (degrees, 0
+ * towards +z), whether it is walking, and who it chases (an address, lower case; '' nobody).
+ */
+export const BossPose = engine.defineComponent('boss::BossPose', {
+  x: Schemas.Number,
+  z: Schemas.Number,
+  face: Schemas.Number,
+  walking: Schemas.Boolean,
+  target: Schemas.String
+})
+
+/** The shield's three heart amps (one, sync id SYNC.amps): up or not, each one's health, where they float (x, z). */
+export const Amps = engine.defineComponent('boss::Amps', {
+  active: Schemas.Boolean,
+  hp: Schemas.Array(Schemas.Int),
+  maxHp: Schemas.Int,
+  pts: Schemas.Array(Schemas.Number)
 })
 
 /** Server liveness and clock (one, sync id SYNC.heartbeat). */
@@ -43,11 +84,13 @@ export const Heartbeat = engine.defineComponent('boss::Heartbeat', { at: Schemas
 /** One per player in the party (auto sync id; matched by `address`, lower case). */
 export const Member = engine.defineComponent('boss::Member', {
   address: Schemas.String,
-  name: Schemas.String
+  name: Schemas.String,
+  /** damage dealt to the boss this fight */
+  damage: Schemas.Int
 })
 
 /** Explicit sync ids of the singletons. */
-export const SYNC = { heartbeat: 2, party: 3 }
+export const SYNC = { heartbeat: 2, party: 3, boss: 4, amps: 5, bossPose: 6 }
 
 if (isServer()) {
   const serverOnly = (value: { senderAddress: string }) =>
@@ -55,4 +98,7 @@ if (isServer()) {
   Party.validateBeforeChange(serverOnly)
   Heartbeat.validateBeforeChange(serverOnly)
   Member.validateBeforeChange(serverOnly)
+  Boss.validateBeforeChange(serverOnly)
+  BossPose.validateBeforeChange(serverOnly)
+  Amps.validateBeforeChange(serverOnly)
 }

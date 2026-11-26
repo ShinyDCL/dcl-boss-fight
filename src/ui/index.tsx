@@ -1,5 +1,9 @@
 /** @jsx ReactEcs.createElement */
 import ReactEcs, { UiEntity, ReactEcsRenderer, ScreenInsetArea } from '@dcl/sdk/react-ecs'
+import { Announce } from './Announce'
+import { FightHud } from './FightHud'
+import { Flash } from './Flash'
+import { Letterbox } from './Letterbox'
 import { PartyHud } from './PartyHud'
 
 export function setupUi() {
@@ -7,7 +11,11 @@ export function setupUi() {
     <UiEntity uiTransform={{ width: '100%', height: '100%' }}>
       <ScreenInsetArea>
         <PartyHud />
+        <FightHud />
+        <Announce />
       </ScreenInsetArea>
+      <Letterbox />
+      <Flash />
     </UiEntity>
   ))
 }

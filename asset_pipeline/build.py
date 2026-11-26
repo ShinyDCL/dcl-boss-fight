@@ -29,7 +29,7 @@ LIBRARY = os.path.join(ROOT, "library.blend")
 
 # the model groups: each is a module in models/ with build_all(collection) -> [objects], and its library
 # <group>_library.py with build_all(collection) -> [each distinct piece once, about the origin]
-GROUPS = ("lobby", "arena")
+GROUPS = ("lobby", "arena", "boss")
 
 
 def args():
@@ -111,11 +111,25 @@ def main():
             continue
         built.append(name)
         grounded = set(getattr(importlib.import_module(name), "GROUNDED", ()))
+        inside = set(getattr(importlib.import_module(name), "SEEN_FROM_INSIDE", ()))
+        rigged = set(getattr(importlib.import_module(name), "RIGGED", ()))
         for obj in fn(col):
             if obj.parent is not None:
                 continue
+            if obj.name in rigged:
+                # a skeleton with its mesh, cleaned piece by piece as it was built: exported with its clips
+                path = os.path.join(MODELS, obj.name + ".glb")
+                X.export_glb(obj, path, animations=True)
+                X.externalize(path, TEXTURES, written)
+                tri = triangles(obj)
+                total += tri
+                print("MODEL %-22s %7d tris %6.0f KB (rigged, %d clips)"
+                      % (obj.name, tri, os.path.getsize(path) / 1024, X.clip_count(path)))
+                continue
             checked, wrong, opened = C.check_normals(obj)
-            before, after = C.strip_hidden(obj, grounded=obj.name in grounded)
+            # (a model seen from inside keeps every face: the cleanup looks from outside)
+            before, after = (C.strip_hidden(obj, grounded=obj.name in grounded) if obj.name not in inside
+                             else (triangles(obj), triangles(obj)))
             print("CLEAN %-22s %7d -> %7d tris (hidden faces gone); normals: %d closed pieces, %d wrong, %d open"
                   % (obj.name, before, after, checked, len(wrong), opened))
             for mat, faces in wrong:

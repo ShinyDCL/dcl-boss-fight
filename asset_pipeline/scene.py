@@ -146,7 +146,19 @@ discos = [sp for sp in AL.floaty_spots() if sp[5] == AL.DISCO]
 for i, (x, y, z, size, _, _) in enumerate(discos):
     r = AL.disco_radius(size)
     ent("arena:Disco %d" % i, (ax + x, ay + y, az + z), scale=(r, r, r), **scenery("Arena_DiscoBall"), **HIDDEN)
+# the boss, in the middle of the floor: a root at the centre of its hit sphere (BOSS_Y above the keys; src/client/boss.ts
+# turns it to face each viewer and moves it), the panda on it (one rigged model, models/boss_rig.py: the code plays
+# its clips), the three heart amps of its shield on their own (the code moves them)
+BOSS_Y = 9.0
+boss = ent("arena:Boss", (ax, ay + BOSS_Y, az), **HIDDEN)
+ent("arena:Boss Model", (0, 0, 0), parent=boss, **scenery("Boss"), **HIDDEN)
+for i in range(3):
+    ent("arena:Amp %d" % i, (ax, ay - 20, az), **scenery("Boss_Amp"), **HIDDEN)
+# its entrance: a glow standing round it on the floor (src/client/drop.ts shows it and turns it)
+ent("arena:Boss Aura", (ax, ay + 0.05, az), **scenery("Boss_Aura"), **HIDDEN)
 ent("arena:Decor", ARENA, **scenery("Arena_Decor"), **HIDDEN)
+# the drop tube the party falls down on the way in (src/client/drop.ts shows it, turns it and hides it again)
+ent("arena:Tube", (ax + AL.TUBE_X, ay + AL.TUBE_BOTTOM, az + AL.TUBE_Z), **scenery("Arena_Tube"), **HIDDEN)
 ent("arena:Clouds", ARENA, **scenery("Arena_Clouds"), **HIDDEN)
 # the backstage, south of the floor (its frame turned so its +z runs north, over its bridge onto the floor)
 bz = az - ARENA_HZ - BACKSTAGE_OFF

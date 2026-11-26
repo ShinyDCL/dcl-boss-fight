@@ -1982,7 +1982,7 @@
      "json": {
       "position": {
        "x": 96.0,
-       "y": 8.0,
+       "y": 17.0,
        "z": 96.0
       },
       "rotation": {
@@ -2000,6 +2000,111 @@
      }
     },
     "607": {
+     "json": {
+      "position": {
+       "x": 0,
+       "y": 0,
+       "z": 0
+      },
+      "rotation": {
+       "x": 0,
+       "y": 0,
+       "z": 0,
+       "w": 1
+      },
+      "scale": {
+       "x": 1,
+       "y": 1,
+       "z": 1
+      },
+      "parent": 606
+     }
+    },
+    "608": {
+     "json": {
+      "position": {
+       "x": 96.0,
+       "y": -12.0,
+       "z": 96.0
+      },
+      "rotation": {
+       "x": 0,
+       "y": 0,
+       "z": 0,
+       "w": 1
+      },
+      "scale": {
+       "x": 1,
+       "y": 1,
+       "z": 1
+      },
+      "parent": 0
+     }
+    },
+    "609": {
+     "json": {
+      "position": {
+       "x": 96.0,
+       "y": -12.0,
+       "z": 96.0
+      },
+      "rotation": {
+       "x": 0,
+       "y": 0,
+       "z": 0,
+       "w": 1
+      },
+      "scale": {
+       "x": 1,
+       "y": 1,
+       "z": 1
+      },
+      "parent": 0
+     }
+    },
+    "610": {
+     "json": {
+      "position": {
+       "x": 96.0,
+       "y": -12.0,
+       "z": 96.0
+      },
+      "rotation": {
+       "x": 0,
+       "y": 0,
+       "z": 0,
+       "w": 1
+      },
+      "scale": {
+       "x": 1,
+       "y": 1,
+       "z": 1
+      },
+      "parent": 0
+     }
+    },
+    "611": {
+     "json": {
+      "position": {
+       "x": 96.0,
+       "y": 8.05,
+       "z": 96.0
+      },
+      "rotation": {
+       "x": 0,
+       "y": 0,
+       "z": 0,
+       "w": 1
+      },
+      "scale": {
+       "x": 1,
+       "y": 1,
+       "z": 1
+      },
+      "parent": 0
+     }
+    },
+    "612": {
      "json": {
       "position": {
        "x": 96.0,
@@ -2020,7 +2125,49 @@
       "parent": 0
      }
     },
-    "608": {
+    "613": {
+     "json": {
+      "position": {
+       "x": 96.0,
+       "y": 22.0,
+       "z": 76.0
+      },
+      "rotation": {
+       "x": 0,
+       "y": 0,
+       "z": 0,
+       "w": 1
+      },
+      "scale": {
+       "x": 1,
+       "y": 1,
+       "z": 1
+      },
+      "parent": 0
+     }
+    },
+    "614": {
+     "json": {
+      "position": {
+       "x": 96.0,
+       "y": 8.0,
+       "z": 96.0
+      },
+      "rotation": {
+       "x": 0,
+       "y": 0,
+       "z": 0,
+       "w": 1
+      },
+      "scale": {
+       "x": 1,
+       "y": 1,
+       "z": 1
+      },
+      "parent": 0
+     }
+    },
+    "615": {
      "json": {
       "position": {
        "x": 96.0,
@@ -2518,15 +2665,50 @@
     },
     "606": {
      "json": {
-      "value": "arena:Decor"
+      "value": "arena:Boss"
      }
     },
     "607": {
      "json": {
-      "value": "arena:Clouds"
+      "value": "arena:Boss Model"
      }
     },
     "608": {
+     "json": {
+      "value": "arena:Amp 0"
+     }
+    },
+    "609": {
+     "json": {
+      "value": "arena:Amp 1"
+     }
+    },
+    "610": {
+     "json": {
+      "value": "arena:Amp 2"
+     }
+    },
+    "611": {
+     "json": {
+      "value": "arena:Boss Aura"
+     }
+    },
+    "612": {
+     "json": {
+      "value": "arena:Decor"
+     }
+    },
+    "613": {
+     "json": {
+      "value": "arena:Tube"
+     }
+    },
+    "614": {
+     "json": {
+      "value": "arena:Clouds"
+     }
+    },
+    "615": {
      "json": {
       "value": "arena:Backstage"
      }
@@ -3140,6 +3322,41 @@
      }
     },
     "608": {
+     "json": {
+      "visible": false
+     }
+    },
+    "609": {
+     "json": {
+      "visible": false
+     }
+    },
+    "610": {
+     "json": {
+      "visible": false
+     }
+    },
+    "611": {
+     "json": {
+      "visible": false
+     }
+    },
+    "612": {
+     "json": {
+      "visible": false
+     }
+    },
+    "613": {
+     "json": {
+      "visible": false
+     }
+    },
+    "614": {
+     "json": {
+      "visible": false
+     }
+    },
+    "615": {
      "json": {
       "visible": false
      }

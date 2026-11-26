@@ -211,9 +211,51 @@ export const ARENA_CONTENT: Record<string, Record<string, Record<string, unknown
       "invisibleMeshesCollisionMask": 0
     }
   },
+  "arena:Boss Model": {
+    "core::GltfContainer": {
+      "src": "assets/scene/models/Boss.glb",
+      "visibleMeshesCollisionMask": 0,
+      "invisibleMeshesCollisionMask": 0
+    }
+  },
+  "arena:Amp 0": {
+    "core::GltfContainer": {
+      "src": "assets/scene/models/Boss_Amp.glb",
+      "visibleMeshesCollisionMask": 0,
+      "invisibleMeshesCollisionMask": 0
+    }
+  },
+  "arena:Amp 1": {
+    "core::GltfContainer": {
+      "src": "assets/scene/models/Boss_Amp.glb",
+      "visibleMeshesCollisionMask": 0,
+      "invisibleMeshesCollisionMask": 0
+    }
+  },
+  "arena:Amp 2": {
+    "core::GltfContainer": {
+      "src": "assets/scene/models/Boss_Amp.glb",
+      "visibleMeshesCollisionMask": 0,
+      "invisibleMeshesCollisionMask": 0
+    }
+  },
+  "arena:Boss Aura": {
+    "core::GltfContainer": {
+      "src": "assets/scene/models/Boss_Aura.glb",
+      "visibleMeshesCollisionMask": 0,
+      "invisibleMeshesCollisionMask": 0
+    }
+  },
   "arena:Decor": {
     "core::GltfContainer": {
       "src": "assets/scene/models/Arena_Decor.glb",
+      "visibleMeshesCollisionMask": 0,
+      "invisibleMeshesCollisionMask": 0
+    }
+  },
+  "arena:Tube": {
+    "core::GltfContainer": {
+      "src": "assets/scene/models/Arena_Tube.glb",
       "visibleMeshesCollisionMask": 0,
       "invisibleMeshesCollisionMask": 0
     }

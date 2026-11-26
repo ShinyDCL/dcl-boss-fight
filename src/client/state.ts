@@ -2,7 +2,8 @@ import { engine } from '@dcl/sdk/ecs'
 import { isStateSyncronized } from '@dcl/sdk/network'
 import { getPlayer } from '@dcl/sdk/players'
 
-import { Heartbeat, Member, Party, Phase } from '../shared/schemas'
+import { BossPose as Pose, startPose } from '../shared/fight'
+import { Amps, Boss, BossPose, Heartbeat, Member, Party, Phase } from '../shared/schemas'
 
 /**
  * What the client knows of the server: who the local player is, whether the server is awake (its heartbeat), and
@@ -77,4 +78,21 @@ export function inParty() {
   if (!local.address) return false
   for (const [, m] of engine.getEntitiesWith(Member)) if (m.address === local.address) return true
   return false
+}
+
+// --- the fight ----------------------------------------------------------------------------------------------------
+export function boss() {
+  for (const [, b] of engine.getEntitiesWith(Boss)) return b
+  return null
+}
+
+/** Where the server has the boss: its pose, whether it walks, who it chases. */
+export function bossPose(): Pose & { walking: boolean; target: string } {
+  for (const [, b] of engine.getEntitiesWith(BossPose)) return b
+  return { ...startPose(), walking: false, target: '' }
+}
+
+export function amps() {
+  for (const [, a] of engine.getEntitiesWith(Amps)) return a
+  return null
 }

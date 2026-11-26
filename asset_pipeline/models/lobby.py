@@ -129,7 +129,7 @@ def launch_pad(m, coll, pillars=True):
         G.move(c, (0, 0, LAUNCH_Z))
         coll.append(c)
     # a ring of light rising from the top step, see-through and fading upwards: the spot to go to
-    light_ring(m, LAUNCH_TOP_R - 0.35, DAIS_TOP + 0.02, 3.2, (0, LAUNCH_Z))
+    light_ring(m, LAUNCH_TOP_R - 0.35, DAIS_TOP + 0.02, 4.5, (0, LAUNCH_Z))
     # a pink glow ring round the top step's edge
     glow = G.torus(LAUNCH_TOP_R - 0.12, 0.07, 36, 6)
     G.move(glow, (0, DAIS_TOP + 0.01, LAUNCH_Z))
@@ -166,8 +166,8 @@ def launch_pad(m, coll, pillars=True):
 
 
 def light_ring(m, r, y0, h, c, seg=36):
-    """An open wall of light, radius r, h tall from y0, round c = (x, z): the Beam texture (u round it, three rays a
-    turn; v up, fading out). Two layers, one facing out and one in, so it shows from inside as well."""
+    """An open wall of light, radius r, h tall from y0, round c = (x, z): the Aura glow (u round it twice; v up,
+    fading out). Two layers, one facing out and one in, so it shows from inside as well."""
     for inward in (False, True):
         bm = G.lathe([(r, y0), (r, y0 + h)], seg, cap_bottom=False, cap_top=False)
         bm.normal_update()
@@ -176,7 +176,7 @@ def light_ring(m, r, y0, h, c, seg=36):
             if out == inward:
                 f.normal_flip()
         bm.normal_update()
-        G.uv_cyl(bm, 8, 1.0)
+        G.uv_cyl(bm, 2, 1.0)
         uv = bm.loops.layers.uv.active
         for f in bm.faces:
             for l in f.loops:
@@ -184,7 +184,7 @@ def light_ring(m, r, y0, h, c, seg=36):
                 # bottom one drew a thin bright line along the ring's top)
                 l[uv].uv = (l[uv].uv[0], 0.03 + 0.94 * (l.vert.co.y - y0) / h)
         G.move(bm, (c[0], 0, c[1]))
-        m.add(bm, "Beam")
+        m.add(bm, "Aura")
 
 
 def build_launch_pad(col):

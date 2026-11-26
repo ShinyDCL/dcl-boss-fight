@@ -18,6 +18,8 @@ DEFS = {
     "Flat": ("swatch", 0.0, 0.55, None),
     "Glow": ("swatch", 0.6, 0.4, None),
     "PolkaPink": ("polka_pink", 0.0, 0.5, None),
+    "CandyCyan": ("stripes_cyan", 0.0, 0.35, None),
+    "Heart": ("heart", 0.6, 0.25, None),          # the panda's weak point, glowing
     "PolkaCyan": ("polka_cyan", 0.0, 0.5, None),
     "PolkaLav": ("polka_lav", 0.0, 0.5, None),
     "PolkaLemon": ("polka_lemon", 0.0, 0.5, None),
@@ -26,17 +28,20 @@ DEFS = {
     "Candy": ("stripes_candy", 0.0, 0.35, None),
     "Grille": ("grille", 0.0, 0.7, None),
     "Eye": ("eye", 0.6, 0.25, None),
+    "EyeEvil": ("eye_evil", 0.6, 0.25, None),     # the boss's
     "Cloud": ("cloud", 0.0, 0.9, None),
     "Stickers": ("stickers", 0.0, 0.5, "MASK"),
     "Swirl": ("swirl", 0.0, 0.3, None),
+    "SwirlBW": ("swirl_bw", 0.0, 0.3, None),
+    "CandyBWGlow": ("stripes_bw", 0.1, 0.35, None),   # the drop tube: its white stripes glow faintly
     "CheckerBW": ("checker_bw", 0.0, 0.5, None),
     "CandyBW": ("stripes_bw", 0.0, 0.35, None),
     "HeartsBW": ("hearts_bw", 0.0, 0.45, None),
     "PolkaBW": ("polka_bw", 0.0, 0.5, None),
     "PolkaBlack": ("polka_black", 0.0, 0.5, None),
     "Vinyl": ("vinyl", 0.0, 0.18, None),
-    "Beam": ("beam", 0.6, 0.5, "BLEND"),
-    "SpotBeam": ("spot_beam", 0.6, 0.5, "BLEND"),   # the arena spotlights' beams (fainter than the launch pad's)
+    "Aura": ("aura", 0.35, 0.5, "BLEND"),            # every glow of light: round the boss on its entrance, the
+                                                    # launch pad's ring, the arena spotlights' beams
     "Keycaps": ("keycaps", 0.1, 0.62, None),
     "Mirror": ("swatch", 0.0, 0.08, None),        # the disco balls' mirror tiles: metallic (METALLIC), reflecting the sky      # the light legends glow faintly; the dark bodies next to nothing
 }

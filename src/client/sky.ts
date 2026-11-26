@@ -39,10 +39,45 @@ export const LOBBY_SKY: Palette = {
 
 const g = (col: Color4): ColorGradient => ({ keys: [{ time: 0, color: col }] })
 
-export function setSky(p: Palette) {
+const mixC = (a: Color4, b: Color4, k: number) =>
+  Color4.create(a.r + (b.r - a.r) * k, a.g + (b.g - a.g) * k, a.b + (b.b - a.b) * k, 1)
+
+/** A candy colour round the colour wheel (h: 0..1). */
+function candy(h: number, v: number) {
+  const f = (n: number) => {
+    const k = (n + h * 6) % 6
+    return v * (1 - 0.7 * Math.max(0, Math.min(k, 4 - k, 1)))
+  }
+  return Color4.create(f(5), f(3), f(1), 1)
+}
+
+/** how fast the clouds turn normally, and while the boss makes its entrance (radians a second) */
+const CLOUDS_SPEED = 0.008
+const CLOUDS_WHIRL = 0.5
+
+/**
+ * The boss's entrance (src/client/drop.ts): the sky washed with candy colours turning round the wheel (`ms`: how long
+ * it has been going), fading out as `k` goes 0..1 (back to the day), the clouds whirling round until it has settled.
+ */
+export function settleSky(k: number, ms: number) {
+  const w = 0.65 * (1 - k) * (1 - k)
+  const tint = (col: Color4, shift: number) => mixC(col, candy(ms / 900 + shift, 1), w)
+  const p = LOBBY_SKY
+  setSky({
+    ...p,
+    zenith: tint(p.zenith, 0),
+    horizon: tint(p.horizon, 0.33),
+    rim: tint(p.rim, 0.4),
+    nadir: tint(p.nadir, 0.15),
+    clouds: tint(p.clouds, 0.6),
+    fog: tint(p.fog, 0.33)
+  }, k < 1 ? CLOUDS_WHIRL : CLOUDS_SPEED)
+}
+
+export function setSky(p: Palette, cloudsSpeed = CLOUDS_SPEED) {
   Skybox.createOrReplace(engine.RootEntity, {
     skyColors: { zenith: g(p.zenith), horizon: g(p.horizon), nadir: g(p.nadir), rim: g(p.rim) },
-    clouds: { opacity: 0.9, speed: 0.008, color: g(p.clouds) }
+    clouds: { opacity: 0.9, speed: cloudsSpeed, color: g(p.clouds) }
   })
   EnvironmentFog.createOrReplace(engine.RootEntity, { color: g(p.fog), density: p.fogDensity })
   Sun.createOrReplace(engine.RootEntity, { color: g(p.sun), intensity: p.sunIntensity, visible: true, direction: SUN_DIR })

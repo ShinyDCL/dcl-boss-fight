@@ -14,8 +14,9 @@ import { movePlayerTo } from '~system/RestrictedActions'
 
 import { LAUNCH_PAD, ARENA, LOBBY, onLaunchPad, onLaunchPadTop } from '../shared/layout'
 import { room } from '../shared/messages'
-import { Phase } from '../shared/schemas'
+import { inArenaPhase } from '../shared/schemas'
 import { arenaLoaded, arenaReady, loadArena, unloadArena } from './arena'
+import { dropping, startDrop } from './drop'
 import { inParty, isServerAlive, local, partyPhase } from './state'
 
 /**
@@ -26,16 +27,16 @@ import { inParty, isServerAlive, local, partyPhase } from './state'
  * The server runs the party (server/server.ts); this follows it:
  * - stepping onto the launch pad's top step asks to join. The first to join starts a countdown; a queued player waits on
  *   the launch pad (stepping off it for a moment leaves the queue) while the arena loads (arena.ts)
- * - when the countdown runs out, everyone in the party is taken to the arena's south rim, facing the floor; players
- *   joining during the show go straight there
+ * - when the countdown runs out, everyone in the party drops into the arena: a flash, then a fall down the drop
+ *   tube onto the floor (drop.ts); players joining during the fight drop straight in
  * - walking through the backstage's exit arch (south of the arena) leaves the party and returns to the lobby's spawn;
- *   when the show ends the party is emptied, and everyone still in the arena returns too. Back in the lobby, the
+ *   when the fight ends the party is emptied, and everyone still in the arena returns too. Back in the lobby, the
  *   arena is unloaded again
  * - falling off a place (4 m below its floor): back onto the arena (in the party) or the lobby
  *
  * Keep the numbers in step with asset_pipeline/scene.py and models/lobby.py / arena_layout.py (shared/layout.ts).
  */
-type Place = 'lobby' | 'arena'
+export type Place = 'lobby' | 'arena'
 
 const LOBBY_SPAWN = Vector3.create(LOBBY.x, LOBBY.y + 0.4, LOBBY.z - 14.5)
 
@@ -68,6 +69,11 @@ let joinSentAt = 0
 let leftAt = 0
 let offPadFor = 0
 let strayFor = 0
+
+/** The place the local player is in. */
+export function currentPlace(): Place {
+  return current
+}
 
 /** each model's own collision masks (as the composite or arenaContent.ts gives them), to put back when it is shown */
 const authoredMasks = new Map<Entity, { visible: number; invisible: number }>()
@@ -148,7 +154,10 @@ function zone(centre: Vector3, size: Vector3, onEnter: () => void): Entity {
   return e
 }
 
-/** The lobby: join from the launch pad's top step; queued, wait on the launch pad; in the show, go to the arena. */
+/**
+ * The lobby: join from the launch pad's top step; queued, wait on the launch pad; once the party is in the arena, go
+ * there.
+ */
 function inLobby(pos: Vector3, now: number) {
   const mine = inParty()
   const phase = partyPhase()
@@ -165,9 +174,15 @@ function inLobby(pos: Vector3, now: number) {
   if (now - leftAt < LEAVE_WAIT_MS) return
   // in the party: the arena loads while the countdown runs (a late joiner waits for it here)
   preloadArena()
-  if (phase === Phase.SHOW) {
+  if (inArenaPhase(phase)) {
     offPadFor = 0
-    if (arenaReady()) goToArena()
+    // the way in: a flash, then the fall down the drop tube (drop.ts)
+    if (arenaReady() && !dropping()) {
+      startDrop(() => {
+        show('arena')
+        settle = 2
+      })
+    }
     return
   }
   // the countdown: step off the launch pad and you leave the queue

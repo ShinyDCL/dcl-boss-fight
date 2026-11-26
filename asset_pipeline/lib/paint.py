@@ -19,6 +19,8 @@ SWATCHES = {
     "case": hexc("1e2128"), "case_hi": hexc("363b45"),
     # glowing (the Glow material)
     "glow_pink": PINK, "glow_cyan": CYAN, "glow_lemon": LEMON, "glow_white": WHITE,
+    # new colours go at the end: a cell's place is in every model's UVs (inserting one would change them all)
+    "berry": BERRY,
 }
 SW_SIZE, SW_CELL = 256, 16
 
@@ -66,6 +68,29 @@ def panda_eye(size=512):
     blend(img, cover(sd_circle(x, y, 0.36, 0.36, 0.11), 0.01), WHITE)
     blend(img, cover(sd_sparkle(x, y, 0.22, -0.56, 0.12), 0.01), WHITE)
     return img
+
+
+def boss_eye(size=512, inner=-1):
+    """The boss's evil eye, as the viewer sees its right-hand eye (the +x eye; the left one mirrors it): a glowing pink
+    iris hot at the middle, a black slit pupil, and a heavy black lid (the eye patch's black) slanting down towards the
+    nose (`inner`: the side the nose is on, -1 left), a pink glow along its edge; one small catchlight."""
+    img = canvas(size, size, PBLACK, 1.0)
+    x, y = coords(size, size, -1, 1, -1, 1)
+    r = np.hypot(x, y)
+    blend(img, cover(r - 0.97, 0.01), INK)
+    t = np.clip(1 - r / 0.9, 0, 1)
+    iris = (BERRY * 0.5 + PINK * 0.5)[None, None, :] * (1 - t[..., None]) + \
+        (PINK * 0.4 + WHITE * 0.6)[None, None, :] * t[..., None] ** 2
+    m = cover(r - 0.9, 0.01)
+    img[..., :3] = img[..., :3] * (1 - m[..., None]) + iris * m[..., None]
+    half = 0.13 * np.sqrt(np.clip(1 - (y / 0.8) ** 2, 0, 1))
+    blend(img, cover(np.abs(x) - half, 0.01) * m, PBLACK)
+    blend(img, cover(sd_circle(x, y, -0.32 * inner, 0.28, 0.08), 0.01), WHITE)
+    line = -0.22 + 0.5 * x * inner                   # the lid's edge: lower on the nose's side
+    blend(img, cover(np.abs(y - line) - 0.035, 0.01) * m, PINK)
+    blend(img, cover(y - line + 0.035, 0.01), PBLACK)
+    return img
+
 
 def cloud_grad(w=64, h=256):
     """Clouds: white tops, lilac undersides with halftone dots (top of the image = top of the cloud)."""
@@ -172,8 +197,11 @@ def model_textures():
         "polka_bubble": polka(256, BUBBLE, WHITE, 0.15, 4),
         "checker_floor": checker(512, BLUSH * 0.5 + BUBBLE * 0.5, WHITE, 2),
         "stripes_candy": stripes(256, [PINK, WHITE], 4, 45),
+        "stripes_cyan": stripes(256, [CYAN, WHITE], 4, 45),
+        "heart": heart_core(),
         "grille": grille(256),
         "eye": panda_eye(),
+        "eye_evil": boss_eye(),
         "cloud": cloud_grad(),
         "stickers": sticker_atlas(),
         "swirl": swirl(512),
@@ -184,9 +212,9 @@ def model_textures():
         "polka_bw": polka(256, WHITE, PBLACK, 0.15, 4),
         "polka_black": polka(256, PBLACK, WHITE, 0.12, 4),
         "vinyl": vinyl(),
-        "beam": beam(),
-        "spot_beam": spot_beam(),
+        "aura": aura(),
         "keycaps": keycaps(),
+        "swirl_bw": swirl(512, (PBLACK, WHITE, WHITE), ink=PBLACK),
     }
 
 
@@ -261,33 +289,161 @@ def keys_lit_glow(size=1024):
 
 
 def scene_textures():
-    """Textures no model uses, that the scene's code puts on models: {file name: painted image}."""
-    return {"keys_lit_glow.png": keys_lit_glow()}
+    """Textures no model uses, that the scene's code puts on models and particles: {file name: painted image}."""
+    return {
+        "keys_lit_glow.png": keys_lit_glow(),
+        "fx_shield.png": shield(),
+        "p_star.png": particle("star"),
+        "p_confetti.png": particle("confetti"),
+        "p_glitter.png": glitter(),
+        "p_smoke.png": smoke(),
+        "fx_flash.png": flash_burst(),
+        "fx_speedlines.png": speed_lines(),
+    }
 
 
-def beam(w=64, h=128):
-    """The launch pad's ring of light (u round it, v up): pink-white glowing light, brightest at the floor and fading out
-    upwards, with soft brighter rays round it. Alpha carries the fade (blended)."""
-    img = canvas(w, h, WHITE, 1.0)
-    x, y = coords(w, h, 0, 1, 0, 1)                  # y: 0 at the top of the image (the ring's top), 1 at the bottom
-    col = WHITE * 0.45 + PINK * 0.55
-    img[..., :3] = col[None, None, :] * y[..., None] + (WHITE * 0.2 + PINK * 0.8)[None, None, :] * (1 - y[..., None])
-    rays = 0.65 + 0.35 * (0.5 + 0.5 * np.cos(x * 2 * np.pi * 3))
-    img[..., 3] = np.clip(y ** 1.6 * 0.7 * rays, 0, 1)
-    img[:4, :, 3] = 0.0                              # the top rows fully clear (no line along the ring's top)
+def speed_lines(w=128, h=1024, cols=11, seed=7):
+    """The drop tube's speed lines: white streaks on transparent (the scene tints each panel a candy colour), mostly
+    short, a few long, thin to wide; each fades in at its head and out down its tail. Seamless both ways."""
+    rng = np.random.default_rng(seed)
+    img = canvas(w, h, WHITE, 0.0)
+    x, y = coords(w, h)
+    for c in range(cols):
+        for _ in range(2):
+            cx = (c + 0.5 + rng.uniform(-0.3, 0.3)) / cols
+            top = rng.uniform(0, 1)
+            length = rng.choice([rng.uniform(0.04, 0.12), rng.uniform(0.12, 0.25), rng.uniform(0.25, 0.4)],
+                                p=[0.5, 0.35, 0.15])
+            px = rng.choice([1.6, 2.2, 3.0, 4.0], p=[0.3, 0.35, 0.2, 0.15])       # half width, in pixels
+            t = (y - top) % 1 / length                      # 0 at the head, 1 at the tail's end (wraps round)
+            fade = np.clip(t / 0.2, 0, 1) ** 1.5 * np.clip(1 - t, 0, 1) ** 1.4 * rng.uniform(0.7, 1.0) * 1.6
+            line = np.clip((px + 0.5 - np.abs(x - cx) * w) / 2.0, 0, 1) ** 0.8   # soft edged
+            img[..., 3] = np.maximum(img[..., 3], np.clip(line * fade, 0, 1))
     return img
 
 
-def spot_beam(w=64, h=128):
-    """The arena spotlights' beams (u round the cone: its left half pink, its right half cyan, one per lens colour; v
-    out from the lamp): soft light, brightest at the lamp (the image's bottom) and fading out to nothing (its top).
-    Fainter than the launch pad's ring. Alpha carries the fade (blended)."""
+# --- the boss fight ---------------------------------------------------------------------------------------------------
+def heart_core(size=256):
+    """The panda's weak point: a glossy glowing heart."""
+    img = canvas(size, size, PINK)
+    x, y = coords(size, size)
+    g = np.clip(1 - np.hypot(x - 0.5, y - 0.45) * 1.6, 0, 1)
+    blend(img, g * 0.5, BUBBLE)
+    blend(img, cover(sd_circle(x, y, 0.33, 0.33, 0.08), 0.01), WHITE)
+    blend(img, cover(sd_circle(x, y, 0.45, 0.27, 0.035), 0.01), WHITE)
+    return img
+
+
+def rainbow(t):
+    """A pastel-candy rainbow, t in 0..1 (wraps)."""
+    stops = [PINK, PEACH, LEMON, MINT, SKY, LAV, BUBBLE, PINK]
+    t = (t % 1) * (len(stops) - 1)
+    i = np.floor(t).astype(int)
+    f = (t - i)[..., None]
+    a = np.array(stops)[np.clip(i, 0, len(stops) - 1)]
+    b = np.array(stops)[np.clip(i + 1, 0, len(stops) - 1)]
+    return a * (1 - f) + b * f
+
+
+def shield(size=512):
+    """The headphones-on shield (a bubble round the panda): an iridescent film with a lattice of heart outlines."""
+    img = canvas(size, size, WHITE, 0.35)
+    x, y = coords(size, size)
+    img[..., :3] = rainbow(x + y * 0.5) * 0.5 + WHITE * 0.5
+    for i in range(8):
+        for j in range(8):
+            d = sd_heart(x, y, (i + 0.5 + (j % 2) * 0.5) / 8 % 1, (j + 0.5) / 8, 0.07)
+            blend(img, cover(np.abs(d) - 0.004, 0.003), WHITE, 0.95)
+    return img
+
+
+def particle(kind, size=128):
+    """A particle sprite: a white shape with an ink rim on clear (the particle system tints it)."""
+    img = canvas(size, size, WHITE, 0.0)
+    x, y = coords(size, size, -1, 1, -1, 1)
+    if kind == "star":
+        d = sd_star(x, y, 0, 0, 0.9, 0.42)
+    else:                                            # confetti
+        d = sd_box(x, y, 0, 0, 0.75, 0.32, 0.1)
+    blend(img, cover(d - 0.12, 0.05), INK, 1)
+    blend(img, cover(d, 0.05), WHITE, 1)
+    return img
+
+
+
+
+def smoke(size=128, seed=5):
+    """A soft puff of smoke: a few overlapping round blobs, white, fading to clear at the edges (the particle system
+    tints it)."""
+    rng = np.random.default_rng(seed)
+    img = canvas(size, size, WHITE, 0.0)
+    x, y = coords(size, size, -1, 1, -1, 1)
+    a = np.zeros_like(x)
+    for cx, cy, r in [(0, 0, 0.62)] + [(rng.uniform(-0.35, 0.35), rng.uniform(-0.35, 0.35), rng.uniform(0.3, 0.45))
+                                       for _ in range(5)]:
+        d = np.hypot(x - cx, y - cy) / r
+        a = np.maximum(a, np.clip(1 - d, 0, 1) ** 1.5)
+    img[..., 3] = np.clip(a * 0.9, 0, 1)
+    return img
+
+
+def glitter(size=256):
+    """Glitter: a little cluster of four-point twinkles (a bright core, thin rays across) and a few specks, white
+    with no rim, on clear (the particle system tints it)."""
+    img = canvas(size, size, WHITE, 0.0)
+    x, y = coords(size, size, -1, 1, -1, 1)
+    a = np.zeros_like(x)
+    # (centre x, centre y, size): one big twinkle, some smaller round it, specks
+    for cx, cy, r in [(-0.05, 0.05, 0.62), (0.55, -0.5, 0.32), (-0.6, -0.42, 0.26), (0.5, 0.58, 0.24),
+                      (-0.55, 0.62, 0.16), (0.1, -0.72, 0.14), (0.78, 0.05, 0.1), (-0.82, 0.05, 0.08)]:
+        dx, dy = np.abs(x - cx) / r, np.abs(y - cy) / r
+        core = np.exp(-(dx ** 2 + dy ** 2) * 18)
+        rays = np.exp(-dx * 5 - dy * 60) + np.exp(-dy * 5 - dx * 60)
+        a = np.maximum(a, np.clip(core * 1.2 + rays * 1.1, 0, 1))
+    img[..., 3] = a
+    return img
+
+
+
+def flash_burst(size=512, rays=14):
+    """The drop's flash, bursting out from the middle of the screen: a white-hot core through bubblegum to hot pink,
+    with rays, fading to clear at the edge."""
+    img = canvas(size, size, WHITE, 0.0)
+    x, y = coords(size, size, -1, 1, -1, 1)
+    r = np.hypot(x, y)
+    a = np.arctan2(y, x)
+    ray = (np.cos(a * rays) * 0.5 + 0.5) ** 3 * 0.35 + (np.cos(a * rays * 2 + 1.3) * 0.5 + 0.5) ** 4 * 0.2
+    reach = np.clip(1 - r / (0.55 + ray), 0, 1)        # the rays reach further than the round glow
+    t = np.clip(r / 0.75, 0, 1)
+    col = np.where(t[..., None] < 0.35, WHITE * (1 - t[..., None] / 0.35) + BUBBLE * (t[..., None] / 0.35),
+                   BUBBLE * (1 - (t[..., None] - 0.35) / 0.65) + PINK * ((t[..., None] - 0.35) / 0.65))
+    img[..., :3] = col
+    img[..., 3] = np.clip(reach * 1.6, 0, 1) ** 0.8
+    return img
+
+
+def aura(w=256, h=128, seed=3):
+    """Every glow of light (the boss's entrance, the launch pad's ring, the spotlights' beams; u once round it, v up from
+    its base): pink, lilac and cyan flowing
+    into each other three times round, soft rays of light brighter than the rest (so its turning shows), strongest at
+    the floor and fading out upwards. Alpha carries the glow (blended)."""
+    rng = np.random.default_rng(seed)
     img = canvas(w, h, WHITE, 1.0)
-    x, y = coords(w, h, 0, 1, 0, 1)                  # y: 0 at the top of the image (the beam's far end)
-    pink, cyan = WHITE * 0.35 + PINK * 0.65, WHITE * 0.35 + CYAN * 0.65
-    img[..., :3] = np.where((x < 0.5)[..., None], pink[None, None, :], cyan[None, None, :])
-    img[..., 3] = np.clip(y ** 1.5 * 0.4, 0, 1)
-    img[:4, :, 3] = 0.0                              # the far rows fully clear
+    x, y = coords(w, h, 0, 1, 0, 1)                  # y: 0 at the top of the image (the glow's top)
+    cols = [PINK, LAV, CYAN]
+    t = (x * 3) % 1 * 3
+    i = np.floor(t).astype(int) % 3
+    f = (t % 1)[..., None]
+    a = np.stack([np.asarray(cols[k], np.float32) for k in range(3)])
+    img[..., :3] = a[i] * (1 - f) + a[(i + 1) % 3] * f
+    img[..., :3] = img[..., :3] * 0.94 + WHITE * 0.06               # the colours kept strong (glowing, they pale)
+    ray = np.zeros_like(x)
+    for _ in range(9):
+        c, wd = rng.uniform(0, 1), rng.uniform(0.012, 0.035)
+        d = np.abs((x - c + 0.5) % 1 - 0.5)
+        ray = np.maximum(ray, np.exp(-(d / wd) ** 2))
+    img[..., 3] = np.clip((0.3 + 0.7 * ray) * y ** 1.4 * 0.85, 0, 1)
+    img[:2, :, 3] = 0.0
     return img
 
 
@@ -311,16 +467,18 @@ def vinyl(size=512):
     return img
 
 
-def swirl(size=512):
-    """A lollipop swirl: pink, white and lemon bands winding out from the middle."""
-    img = canvas(size, size, WHITE)
+def swirl(size=512, colors=None, ink=None):
+    """A lollipop swirl: pink, white and lemon bands winding out from the middle (or three other colours)."""
+    pink, white, lemon = colors or (PINK, WHITE, LEMON)
+    img = canvas(size, size, white)
     x, y = coords(size, size, -1, 1, -1, 1)
     r = np.hypot(x, y)
     a = np.arctan2(y, x)
     t = (a / (2 * np.pi) + r * 2.2) % 1
     k = np.floor(t * 3).astype(int) % 3
-    img[k == 0, :3] = PINK
-    img[k == 2, :3] = LEMON
-    blend(img, cover(np.abs(r - 0.97) - 0.03, 0.01), INK)
+    img[k == 0, :3] = pink
+    img[k == 2, :3] = lemon
+    blend(img, cover(np.abs(r - 0.97) - 0.03, 0.01), INK if ink is None else ink)
     return img
+
 
