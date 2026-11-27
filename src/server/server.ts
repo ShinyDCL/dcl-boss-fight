@@ -1,14 +1,13 @@
 import { engine, Entity, PlayerIdentityData, Transform } from '@dcl/sdk/ecs'
 import { syncEntity } from '@dcl/sdk/network'
 
-import { FIGHT_TIMING, SHOTS, TEXT } from '../shared/fight'
-import { LAUNCH_PAD } from '../shared/layout'
+import { FIGHT_TIMING, SKILLS, TEXT } from '../shared/fight'
+import { ARENA, LAUNCH_PAD } from '../shared/layout'
 import { room } from '../shared/messages'
 import { Heartbeat, Member, Party, Phase, SYNC, TIMING, canJoin, isCombat } from '../shared/schemas'
 import {
-  Ray, announce, bossDown, bossGrows, bossShare, clearShield, initBoss, resetBoss, shieldDue, shieldUp, shielded,
-  stopChase, tickChase,
-  shoot, tickShield
+  announce, bossDown, bossGrows, bossShare, clearShield, initBoss, resetBoss, shieldDue, shieldUp, shielded,
+  castSkill, stopChase, tickChase, tickSkills, tickShield
 } from './fight'
 
 /**
@@ -16,10 +15,15 @@ import {
  * starts a countdown, and when it runs out everyone in the party goes to the arena, where Megapaw wakes (players
  * joining mid-fight go straight there, and the boss grows). The fight runs through three phases (shared/fight.ts) to a
  * victory or the time running out; then the party is emptied and everyone returns to the lobby. Clients only send intent
- * (join, leave, a shot along a ray); the server decides what it did. It keeps nothing in Storage yet.
+ * (join, leave, a skill cast here); the server decides what it did. It keeps nothing in Storage yet.
  */
 
-type Mem = { entity: Entity; name: string; lastShotAt: number }
+type Mem = {
+  entity: Entity
+  name: string
+  /** when each skill (SKILLS index) was last cast */
+  lastSkillAt: number[]
+}
 
 const members = new Map<string, Mem>()
 /** when the server last saw each member in the scene */
@@ -87,7 +91,7 @@ function join(address: string, name: string) {
   const n = (name || 'Raver').slice(0, 18)
   Member.create(entity, { address, name: n, damage: 0 })
   syncEntity(entity, [Member.componentId])
-  members.set(address, { entity, name: n, lastShotAt: 0 })
+  members.set(address, { entity, name: n, lastSkillAt: SKILLS.map(() => 0) })
   seenAt.set(address, Date.now())
   log('join', n, address, 'members', members.size)
   // joining a fight in progress: the boss grows
@@ -116,26 +120,24 @@ function endParty(why: string) {
   setPhase(Phase.IDLE)
 }
 
-function onShoot(address: string, from: string, d: Ray) {
+/** A skill cast at (x, z): a known one, in the fight, off cooldown, on the floor and within reach of where the server
+ * sees them. */
+function onSkill(address: string, from: string, d: { kind: number; x: number; z: number }) {
   const m = members.get(address)
-  if (!m || !isCombat(phase())) return
-  const vals = [d.ox, d.oy, d.oz, d.dx, d.dy, d.dz]
-  if (!vals.every(Number.isFinite)) return
-  const l = Math.hypot(d.dx, d.dy, d.dz)
-  if (l < 1e-4) return
+  const skill = SKILLS[d.kind]
+  if (!m || !skill || !isCombat(phase()) || !Number.isFinite(d.x) || !Number.isFinite(d.z)) return
   const now = Date.now()
-  if (now - m.lastShotAt < SHOTS.minMs) return
-  m.lastShotAt = now
-  const ray = { ox: d.ox, oy: d.oy, oz: d.oz, dx: d.dx / l, dy: d.dy / l, dz: d.dz / l }
-  // the shot starts at the camera, which trails the avatar: not further than that from where the server sees them
+  // (a little slack: the client's cooldown started when it sent the last one)
+  if (now - m.lastSkillAt[d.kind] < skill.cooldownMs - 400) return
+  if (Math.abs(d.x - ARENA.x) > 40 || Math.abs(d.z - ARENA.z) > 30) return
   const p = positionOf(address)
-  if (p && Math.hypot(ray.ox - p.x, ray.oy - p.y, ray.oz - p.z) > SHOTS.maxOriginDist) {
-    log('shot refused (too far from its shooter)', m.name)
+  if (p && Math.hypot(d.x - p.x, d.z - p.z) > skill.range + 3) {
+    log('skill refused (too far from its caster)', m.name, skill.name)
     return
   }
-  if (!p) noPosition(address, 'shoot')
-  const others = [...members.keys()].filter((a) => a !== address)
-  shoot(m.entity, from, ray, phase() === Phase.P3, others, now, p ? { x: p.x, y: p.y + 1.4, z: p.z } : null)
+  if (!p) noPosition(address, 'skill')
+  m.lastSkillAt[d.kind] = now
+  castSkill(d.kind, m.entity, from, d.x, d.z, now, [...members.keys()].filter((a) => a !== address))
 }
 
 function presence(t: number) {
@@ -184,6 +186,7 @@ function tick(t: number, dt: number) {
     case Phase.P3:
       tickShield(dt, t)
       tickChase(dt, t, [...members.keys()], positionOf)
+      tickSkills(t)
       if (bossDown()) {
         stopChase()
         clearShield()
@@ -225,7 +228,7 @@ export function startServer() {
 
   room.onMessage('join', guard('join', (d, ctx) => ctx && join(ctx.from.toLowerCase(), d.name)))
   room.onMessage('leave', guard('leave', (_d, ctx) => ctx && leave(ctx.from.toLowerCase(), 'left')))
-  room.onMessage('shoot', guard('shoot', (d, ctx) => ctx && onShoot(ctx.from.toLowerCase(), ctx.from, d)))
+  room.onMessage('skill', guard('skill', (d, ctx) => ctx && onSkill(ctx.from.toLowerCase(), ctx.from, d)))
 
   engine.addSystem(guard('tick', () => {
     const t = Date.now()

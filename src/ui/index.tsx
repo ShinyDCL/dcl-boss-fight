@@ -5,6 +5,7 @@ import { FightHud } from './FightHud'
 import { Flash } from './Flash'
 import { Letterbox } from './Letterbox'
 import { PartyHud } from './PartyHud'
+import { SkillBar } from './SkillBar'
 
 export function setupUi() {
   ReactEcsRenderer.setUiRenderer(() => (
@@ -13,6 +14,7 @@ export function setupUi() {
         <PartyHud />
         <FightHud />
         <Announce />
+        <SkillBar />
       </ScreenInsetArea>
       <Letterbox />
       <Flash />

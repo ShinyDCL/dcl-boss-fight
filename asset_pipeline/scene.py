@@ -146,8 +146,8 @@ discos = [sp for sp in AL.floaty_spots() if sp[5] == AL.DISCO]
 for i, (x, y, z, size, _, _) in enumerate(discos):
     r = AL.disco_radius(size)
     ent("arena:Disco %d" % i, (ax + x, ay + y, az + z), scale=(r, r, r), **scenery("Arena_DiscoBall"), **HIDDEN)
-# the boss, in the middle of the floor: a root at the centre of its hit sphere (BOSS_Y above the keys; src/client/boss.ts
-# turns it to face each viewer and moves it), the panda on it (one rigged model, models/boss_rig.py: the code plays
+# the boss, in the middle of the floor: a root at the centre of its body (BOSS_Y above the keys at full size;
+# src/client/boss.ts sizes it down by src/shared/fight.ts BOSS.scale, turns it and moves it), the panda on it (one rigged model, models/boss_rig.py: the code plays
 # its clips), the three heart amps of its shield on their own (the code moves them)
 BOSS_Y = 9.0
 boss = ent("arena:Boss", (ax, ay + BOSS_Y, az), **HIDDEN)

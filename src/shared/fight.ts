@@ -1,31 +1,28 @@
 import { ARENA } from './layout'
 
 /**
- * Every number the boss fight is tuned by, shared by the server (the rules) and the clients (visuals, their own guess
- * at what a shot hits). The fight: MEGAPAW, a giant rave panda, stands in the middle of the arena's floor; the party
- * shoots it down before time runs out, while it stomps after one of them (a new one every so often, at random), in
- * three phases:
- * - phase 1: shoot it; its belly heart (the weak point) takes double
+ * Every number the boss fight is tuned by, shared by the server (the rules) and the clients (visuals). The fight:
+ * MEGAPAW, a giant rave panda, stands in the middle of the arena's floor; the party takes it down before time runs out,
+ * while it stomps after one of them (a new one every so often, at random), in three phases:
+ * - phase 1: cast skills at it, each aimed with a circle on the floor (SKILLS: the Shockwave, the Lightning)
  * - phase 2 (at 2/3 of its health): headphones on - a bubble shield it heals behind, held up by three heart amps
- *   floating round the floor; popping all three drops the shield and leaves it dizzy, its heart exposed (triple)
- * - phase 3 (at 1/3): its heart is out for good (triple)
- * Its heart is on its front: whoever it chases faces it.
+ *   floating round the floor; popping all three drops the shield and leaves it dizzy
+ * - phase 3 (at 1/3): the last stretch
+ * (Its belly heart is only how it looks: it plays no part in the fight.)
  * Keep the boss's geometry in step with asset_pipeline/models/boss.py and scene.py.
  */
 
-/** The boss's hit spheres: its body (centre BOSS.y over the floor, radius) and its heart (on its front). */
+/** The boss's body: how big it is drawn (its model's size times this), where it starts, how high its centre is (BOSS.y
+ * over the floor). */
+const BOSS_SCALE = 0.6
 export const BOSS = {
-  /** where it starts: on the floor's centre, its centre this high over the keys (its feet 9 m below) */
+  scale: BOSS_SCALE,
+  /** where it starts: on the floor's centre, its centre this high over the keys (its feet as far below) */
   x: ARENA.x,
-  y: ARENA.y + 9,
+  y: ARENA.y + 9 * BOSS_SCALE,
   z: ARENA.z,
-  bodyRadius: 6.6,
-  heartRadius: 1.6,
-  /** the heart sits this far in front of the centre, and this far below it */
-  heartForward: 3.9,
-  heartUp: -3.3,
   /** dizzy, it sinks this far */
-  staggerDrop: 1.4
+  staggerDrop: 1.4 * BOSS_SCALE
 }
 
 /**
@@ -40,7 +37,7 @@ export const CHASE = {
   turnDegPerSec: 80,
   /** it walks only facing within this of its target */
   walkWithinDeg: 50,
-  stopDist: 9,
+  stopDist: 6,
   pickMinMs: 8000,
   pickMaxMs: 12000,
   bounds: { x: 27, z: 18 },
@@ -60,21 +57,33 @@ export const HP = {
   lateJoinShare: 0.6
 }
 
-export const SHOTS = {
-  damage: 10,
-  /** the heart takes this many times a shot's damage, or `exposedHeart` while dizzy or in phase 3 */
-  heart: 2,
-  exposedHeart: 3,
-  /** shots from up high (thrown up by a jump pad) hit harder */
-  aerial: 1.5,
-  aerialY: 6.5,
-  /** a shot at a heart amp */
-  amp: 15,
-  /** the client's cooldown (seconds) and the server's minimum between two shots of one player (ms) */
-  cooldown: 0.26,
-  minMs: 200,
-  /** a shot must start this close to where the server sees its shooter (the camera trails the avatar) */
-  maxOriginDist: 9
+/**
+ * The players' skills, each on a number key (1, 2: src/client/skills.ts), aimed with a circle on the floor (up to
+ * `range` from the player, the circle `radius`): it lands `delayMs` after it is cast; the boss takes `damage` if its
+ * feet are in the circle then (its centre within radius + BOSS_REACH), any heart amp in it `amp`. Again after
+ * `cooldownMs`. Their index is their kind in the messages.
+ */
+export type Skill = {
+  name: string
+  range: number
+  radius: number
+  delayMs: number
+  damage: number
+  amp: number
+  cooldownMs: number
+}
+export const SKILLS: Skill[] = [
+  /** the Shockwave: pink shockwaves bursting out where it lands, lightning round its middle */
+  { name: 'SHOCKWAVE', range: 24, radius: 4, delayMs: 250, damage: 160, amp: 60, cooldownMs: 7000 },
+  /** the Lightning: a thick bolt from the sky, dark smoke spreading over the floor */
+  { name: 'LIGHTNING', range: 30, radius: 3, delayMs: 350, damage: 260, amp: 90, cooldownMs: 12000 }
+]
+/** how far past a circle's edge the boss's centre may be and still be caught (its feet reach out this far) */
+const BOSS_REACH = 2
+
+/** Whether a skill landing at (x, z) catches the boss standing at `pose`. */
+export function skillHitsBoss(skill: Skill, x: number, z: number, pose: BossPose) {
+  return Math.hypot(x - pose.x, z - pose.z) <= skill.radius + BOSS_REACH
 }
 
 /** Headphones on: the shield, held up by three heart amps. */
@@ -107,9 +116,9 @@ export const FIGHT_TIMING = {
 export const TEXT = {
   wake: ['MEGAPAW WAKES UP', 'Take it down before time runs out'],
   p2: ['PHASE 2', 'Headphones on - pop the three Heart Amps!'],
-  p3: ['PHASE 3', 'Its heart is out - hit it!'],
+  p3: ['PHASE 3', 'Finish it off!'],
   shield: ['HEADPHONES ON', 'Pop the three Heart Amps!'],
-  stagger: ['DIZZY!', 'Its heart is exposed!'],
+  stagger: ['DIZZY!', 'It stopped - hit it now!'],
   burst: ['THE AMPS BURST', 'It healed behind its shield'],
   victory: ['MEGAPAW IS DOWN!', 'The party saved the dance floor'],
   defeat: ["TIME'S UP", 'Megapaw out-danced you']
@@ -131,60 +140,7 @@ export function bossHpFor(n: number) {
   return HP.bossBase + HP.bossPerExtra * Math.max(0, n - 1)
 }
 
-/** Ray-sphere: distance along the (normalised) ray to the sphere, or -1. */
-export function raySphere(
-  ox: number, oy: number, oz: number, dx: number, dy: number, dz: number,
-  cx: number, cy: number, cz: number, r: number
-) {
-  const lx = ox - cx
-  const ly = oy - cy
-  const lz = oz - cz
-  const b = lx * dx + ly * dy + lz * dz
-  const c = lx * lx + ly * ly + lz * lz - r * r
-  const disc = b * b - c
-  if (disc < 0) return -1
-  const s = Math.sqrt(disc)
-  let t = -b - s
-  if (t < 0) t = -b + s
-  return t < 0 ? -1 : t
-}
-
-/** The boss's centre now (where it stands, lower while dizzy). */
-export function bossCentre(dizzy: boolean, pose: BossPose) {
-  return { x: pose.x, y: BOSS.y - (dizzy ? BOSS.staggerDrop : 0), z: pose.z }
-}
-
 /** The pose it starts each fight in. */
 export function startPose(): BossPose {
   return { x: BOSS.x, z: BOSS.z, face: CHASE.startFace }
-}
-
-/**
- * What a shot from (o) along (d) hits first: a heart amp (index), the boss's heart, its body, or nothing (-1).
- * The heart sits on its front (the way it faces).
- */
-export function traceShot(
-  o: { x: number; y: number; z: number }, d: { x: number; y: number; z: number },
-  dizzy: boolean, amps: { hp: number[]; pts: number[]; active: boolean } | null, pose: BossPose
-) {
-  type Hit = { kind: 'amp' | 'heart' | 'body'; t: number; index: number }
-  let best: Hit | null = null
-  if (amps && amps.active) {
-    for (let i = 0; i < 3; i++) {
-      if ((amps.hp[i] ?? 0) <= 0) continue
-      const t = raySphere(o.x, o.y, o.z, d.x, d.y, d.z, amps.pts[i * 2], ARENA.y + SHIELD.ampY, amps.pts[i * 2 + 1],
-        SHIELD.ampRadius)
-      if (t >= 0 && (!best || t < best.t)) best = { kind: 'amp', t, index: i }
-    }
-  }
-  const b = bossCentre(dizzy, pose)
-  const f = (pose.face * Math.PI) / 180
-  const hx = b.x + Math.sin(f) * BOSS.heartForward
-  const hy = b.y + BOSS.heartUp
-  const hz = b.z + Math.cos(f) * BOSS.heartForward
-  const th = raySphere(o.x, o.y, o.z, d.x, d.y, d.z, hx, hy, hz, BOSS.heartRadius)
-  if (th >= 0 && (!best || th < best.t)) best = { kind: 'heart', t: th, index: 0 }
-  const tb = raySphere(o.x, o.y, o.z, d.x, d.y, d.z, b.x, b.y, b.z, BOSS.bodyRadius)
-  if (tb >= 0 && (!best || tb < best.t - 0.3)) best = { kind: 'body', t: tb, index: 0 }
-  return best
 }

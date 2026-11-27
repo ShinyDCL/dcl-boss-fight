@@ -2,12 +2,15 @@ import { engine, Entity } from '@dcl/sdk/ecs'
 import { syncEntity } from '@dcl/sdk/network'
 
 import { ARENA } from '../shared/layout'
-import { CHASE, HP, SHIELD, SHOTS, TEXT, ampPositions, bossHpFor, startPose, traceShot } from '../shared/fight'
+import {
+  CHASE, HP, SHIELD, SKILLS, TEXT, ampPositions, bossHpFor, skillHitsBoss, startPose
+} from '../shared/fight'
 import { room } from '../shared/messages'
 import { Amps, Boss, BossPose, Member, SYNC } from '../shared/schemas'
 
 /**
- * The boss on the server: its health, its shield and the heart amps holding it up, what each shot hit, and its chase
+ * The boss on the server: its health, its shield and the heart amps holding it up, what each skill
+ * hit, and its chase
  * (shared/fight.ts CHASE: who it stomps after, where it stands). The party (server.ts) decides when the fight starts
  * and ends; this keeps the boss's side of it.
  */
@@ -21,14 +24,15 @@ let walking = false
 let target = ''
 let pickAt = 0
 let syncedAt = 0
+/** skills cast, not yet landed: which (SKILLS index), where, when they land, by whom (their member and address) */
+type Cast = { kind: number; x: number; z: number; at: number; member: Entity; from: string }
+let casts: Cast[] = []
 /** health healed behind the shield, not yet whole */
 let healCarry = 0
 let shieldUpAt = 0
 let shieldDownAt = 0
 
 const log = (...a: unknown[]) => console.log('[SERVER]', ...a)
-
-export type Ray = { ox: number; oy: number; oz: number; dx: number; dy: number; dz: number }
 
 export function announce(text: string, sub = '', tone = 0) {
   void room.send('announce', { text, sub, tone })
@@ -67,6 +71,7 @@ function resetChase() {
 
 /** Stand still where it is (the fight ended), still facing the way it did. */
 export function stopChase() {
+  casts = []
   walking = false
   target = ''
   syncPose(0)
@@ -123,6 +128,7 @@ export function resetBoss(n: number) {
   healCarry = 0
   shieldUpAt = 0
   shieldDownAt = 0
+  casts = []
   resetChase()
 }
 
@@ -199,57 +205,65 @@ export function tickShield(dt: number, now: number) {
   }
 }
 
+/** The boss takes up to `amount` (no more than it has left), credited to the member; what it took. */
+function hurtBoss(member: Entity, amount: number) {
+  const b = Boss.getMutable(bossEnt)
+  const dmg = Math.min(b.hp, amount)
+  b.hp -= dmg
+  const m = Member.getMutableOrNull(member)
+  if (m) m.damage += dmg
+  return dmg
+}
+
+/** A skill (its kind: SKILLS index) cast by a member at (x, z) (the server checked where and when): it lands after its
+ * delay; everyone else draws it meanwhile. */
+export function castSkill(kind: number, member: Entity, from: string, x: number, z: number, now: number, others: string[]) {
+  casts.push({ kind, x, z, at: now + SKILLS[kind].delayMs, member, from })
+  if (others.length) void room.send('skillCast', { kind, x, z, from }, { to: others })
+}
+
+/** Take up to `d` off heart amp i (in `hp`, a copy the caller writes back), announcing it popping; what it took. */
+function hurtAmp(hp: number[], i: number, d: number) {
+  const took = Math.min(hp[i], d)
+  hp[i] -= took
+  if (took > 0 && hp[i] <= 0) {
+    const left = hp.filter((v) => v > 0).length
+    announce('HEART AMP POPPED', left ? left + ' left' : 'The shield is down!', 3)
+  }
+  return took
+}
+
+/** The skills landing now: the boss (unless shielded) and any heart amp in the circle hurt; the caster told what. */
+export function tickSkills(now: number) {
+  const due = casts.filter((c) => c.at <= now)
+  if (!due.length) return
+  casts = casts.filter((c) => c.at > now)
+  for (const c of due) {
+    const skill = SKILLS[c.kind]
+    let dmg = 0
+    let hit = 0
+    const a = Amps.get(ampsEnt)
+    if (a.active) {
+      const hp = [...a.hp]
+      for (let i = 0; i < 3; i++) {
+        if (hp[i] <= 0 || Math.hypot(a.pts[i * 2] - c.x, a.pts[i * 2 + 1] - c.z) > skill.radius + SHIELD.ampRadius) continue
+        dmg += hurtAmp(hp, i, skill.amp)
+      }
+      Amps.getMutable(ampsEnt).hp = hp
+    }
+    if (skillHitsBoss(skill, c.x, c.z, pose)) {
+      if (shielded()) hit = 2
+      else {
+        hit = 1
+        dmg += hurtBoss(c.member, skill.damage)
+      }
+    }
+    void room.send('skillLand', { kind: c.kind, x: c.x, z: c.z, hit, dmg }, { to: [c.from] })
+  }
+}
+
 /** Drop the shield without a word (the fight ended). */
 export function clearShield() {
   Boss.getMutable(bossEnt).shielded = false
   Amps.getMutable(ampsEnt).active = false
-}
-
-/**
- * A shot from a member: what it hit (the server's own trace), the damage done, and the shot drawn for everyone
- * else (from `start`, the shooter's hand as the server sees it, else the camera). `exposed`: the heart takes the
- * higher multiplier (phase 3).
- */
-export function shoot(
-  member: Entity, from: string, ray: Ray, exposed: boolean, others: string[], now: number,
-  start: { x: number; y: number; z: number } | null
-) {
-  const o = { x: ray.ox, y: ray.oy, z: ray.oz }
-  const d = { x: ray.dx, y: ray.dy, z: ray.dz }
-  const a = Amps.get(ampsEnt)
-  const isDizzy = dizzy(now)
-  const hit = traceShot(o, d, isDizzy, { active: a.active, hp: [...a.hp], pts: [...a.pts] }, pose)
-  const t = hit ? hit.t : 60
-  let dmg = 0
-  let kind = 0
-  if (hit && hit.kind === 'amp') {
-    const am = Amps.getMutable(ampsEnt)
-    const hp = [...am.hp]
-    dmg = Math.min(hp[hit.index], SHOTS.amp)
-    hp[hit.index] -= dmg
-    am.hp = hp
-    kind = 2
-    if (hp[hit.index] <= 0) {
-      const left = hp.filter((v) => v > 0).length
-      announce('HEART AMP POPPED', left ? left + ' left' : 'The shield is down!', 3)
-    }
-  } else if (hit && shielded()) {
-    kind = 3
-  } else if (hit) {
-    const heart = hit.kind === 'heart'
-    const mult = heart ? (exposed || isDizzy ? SHOTS.exposedHeart : SHOTS.heart) : 1
-    const aerial = ray.oy > ARENA.y + SHOTS.aerialY ? SHOTS.aerial : 1
-    const b = Boss.getMutable(bossEnt)
-    dmg = Math.min(b.hp, Math.round(SHOTS.damage * mult * aerial))
-    b.hp -= dmg
-    const m = Member.getMutableOrNull(member)
-    if (m) m.damage += dmg
-    kind = heart ? 1 : 0
-  }
-  const x1 = ray.ox + ray.dx * t
-  const y1 = ray.oy + ray.dy * t
-  const z1 = ray.oz + ray.dz * t
-  if (hit) void room.send('bossHit', { dmg, kind, x: x1, y: y1, z: z1 }, { to: [from] })
-  const s = start ?? { x: ray.ox, y: ray.oy, z: ray.oz }
-  if (others.length) void room.send('bolt', { x0: s.x, y0: s.y, z0: s.z, x1, y1, z1, from }, { to: others })
 }

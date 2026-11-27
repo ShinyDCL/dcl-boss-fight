@@ -11,12 +11,11 @@ frame: origin at the centre of its hit sphere, FEET below it on the floor.
   heart nose, a smug ':3' mouth, blush, two berry devil horns, cyan headphones. Its face is the lobby plushies' (the same
   head, models/lobby_props.py): the eye patches, the blush and the mouth flat decals hugging it (no ink), only finer
 - Boss_Tail: a panda's tail, a short round white puff low on its back; origin at its base (TAIL)
-- Boss_Core: the weak point, a glowing heart on its belly (CORE; the scene swells it)
+- Boss_Core: a glowing heart on its belly (CORE; only how it looks)
 - Boss_Arm_L, Boss_Arm_R: a chubby black arm hanging at the side (shoulder and arm one seamless mesh; origin at the
   shoulder's pivot, SHOULDER on the body) going into a candy cuff and a round paw: toes down, the palm (a pink heart
   pad, pink toe beans) turned half to the thigh, half forward; the scene swings it about the shoulder
 - Boss_Amp: a floating heart amp (origin at its centre): three of them hold up the panda's headphones-on shield
-- Boss_Bolt: a player's shot, a glowing star with a pink trail along +z
 - Boss_Aura: a glowing wall of light standing round it on the floor (origin at its centre, on the floor), seen
   from inside and out: the scene shows it and turns it on the boss's entrance
 
@@ -386,17 +385,6 @@ def build_amp(col):
     return m.build(col)
 
 
-def build_bolt(col):
-    m = G.Model("Boss_Bolt")
-    star = G.puffy(G.star_outline(0.42, 0.19), 0.09)
-    G.move(star, (0, 0, 0), rot=(-90, 0, 0))
-    m.add(star, "glow_lemon", 0.04)
-    trail = G.lathe([(0.0, -2.2), (0.16, -1.0), (0.2, -0.2), (0.0, 0.0)], 8)
-    G.move(trail, (0, 0, 0), rot=(90, 0, 0))
-    m.add(trail, "glow_pink")
-    return m.build(col)
-
-
 # open cones, seen from inside as well: the build's hidden-face cleanup (which looks from outside) would strip them
 SEEN_FROM_INSIDE = ("Boss_Aura",)
 
@@ -415,4 +403,4 @@ RIGGED = ("Boss",)
 
 def build_all(col):
     import boss_rig
-    return [boss_rig.build_megapaw(col), build_amp(col), build_bolt(col), build_aura(col)]
+    return [boss_rig.build_megapaw(col), build_amp(col), build_aura(col)]

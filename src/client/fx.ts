@@ -1,5 +1,5 @@
 import {
-  Billboard, BillboardMode, EasingFunction, engine, Entity, GltfContainer, ParticleSystem, PBParticleSystem_BlendMode,
+  Billboard, BillboardMode, EasingFunction, engine, Entity, ParticleSystem, PBParticleSystem_BlendMode,
   PBParticleSystem_SimulationSpace, TextShape, Transform, Tween
 } from '@dcl/sdk/ecs'
 import { Color4, Quaternion, Vector3 } from '@dcl/sdk/math'
@@ -7,13 +7,12 @@ import { Color4, Quaternion, Vector3 } from '@dcl/sdk/math'
 import { ARENA } from '../shared/layout'
 
 /**
- * The fight's effects, pooled (made once, reused): star shots flying, damage numbers popping up and floating away,
- * and a few particle bursts (sparks where a shot lands, confetti when an amp pops, the victory shower). Particles stay
- * within the desktop budget: 3 emitters, 420 particles at most.
+ * The fight's effects, pooled (made once, reused): damage numbers popping up and floating away, and a couple of
+ * particle bursts (confetti when an amp pops, the victory shower). Particles stay within the desktop budget: 2
+ * emitters, 380 particles at most.
  */
 
-const MODELS = 'assets/scene/models/'
-const TEX = MODELS + 'textures/'
+const TEX = 'assets/scene/models/textures/'
 const HIDDEN = Vector3.create(ARENA.x, ARENA.y - 30, ARENA.z)
 
 class Pool {
@@ -29,26 +28,6 @@ class Pool {
     t.scale = Vector3.Zero()
     this.free.push(e)
   }
-}
-
-// --- star shots -------------------------------------------------------------------------------------------------
-const bolts = new Pool(() => {
-  const e = engine.addEntity()
-  Transform.create(e, { position: HIDDEN, scale: Vector3.Zero() })
-  GltfContainer.create(e, { src: MODELS + 'Boss_Bolt.glb', visibleMeshesCollisionMask: 0, invisibleMeshesCollisionMask: 0 })
-  return e
-})
-const flying: { e: Entity; until: number }[] = []
-
-/** A star streaking from a to b (its trail behind it). */
-export function fireBolt(a: Vector3, b: Vector3, speed = 90) {
-  const e = bolts.get()
-  const d = Vector3.subtract(b, a)
-  const dist = Math.max(0.5, Vector3.length(d))
-  const ms = Math.max(60, (dist / speed) * 1000)
-  Transform.createOrReplace(e, { position: a, rotation: Quaternion.lookRotation(d), scale: Vector3.One() })
-  Tween.createOrReplace(e, { mode: Tween.Mode.Move({ start: a, end: b }), duration: ms, easingFunction: EasingFunction.EF_LINEAR })
-  flying.push({ e, until: Date.now() + ms + 40 })
 }
 
 // --- damage numbers ----------------------------------------------------------------------------------------------
@@ -79,7 +58,7 @@ export function floatText(p: Vector3, text: string, color: Color4, size = 4) {
 }
 
 // --- particles --------------------------------------------------------------------------------------------------
-const emitters = {} as Record<'hit' | 'pop' | 'victory', Entity>
+const emitters = {} as Record<'pop' | 'victory', Entity>
 const WHITE = Color4.create(1, 1, 1, 1)
 const FADE = { start: WHITE, end: Color4.create(1, 1, 1, 0) }
 
@@ -95,12 +74,6 @@ function burst(count: number, color: Color4, speed: number, size: number, tex: s
     rotationOverTime: Quaternion.fromEulerDegrees(0, 0, 180),
     bursts: { values: [{ time: 0, count, cycles: 1, interval: 0.01, probability: 1 }] }
   }
-}
-
-/** A little burst of stars where a shot lands. */
-export function hitSparks(p: Vector3, color: Color4, count = 12) {
-  Transform.getMutable(emitters.hit).position = p
-  ParticleSystem.createOrReplace(emitters.hit, burst(count, color, 6, 0.55, 'p_star.png', 40, 0.6))
 }
 
 /** A big burst of confetti: a heart amp popping, the boss bursting. */
@@ -139,17 +112,12 @@ export function after(ms: number, fn: () => void) {
 }
 
 export function setupFx() {
-  for (const k of ['hit', 'pop', 'victory'] as const) {
+  for (const k of ['pop', 'victory'] as const) {
     emitters[k] = engine.addEntity()
     Transform.create(emitters[k], { position: HIDDEN })
   }
   engine.addSystem(function fxSystem() {
     const now = Date.now()
-    for (let i = flying.length - 1; i >= 0; i--) {
-      if (now < flying[i].until) continue
-      bolts.put(flying[i].e)
-      flying.splice(i, 1)
-    }
     for (let i = floating.length - 1; i >= 0; i--) {
       const f = floating[i]
       const age = (now - f.born) / 1000

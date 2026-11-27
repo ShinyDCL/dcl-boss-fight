@@ -8,4 +8,4 @@ def build_all(col):
     import boss_rig
     sub = bpy.data.collections.new("Boss")
     col.children.link(sub)
-    return [boss_rig.build_megapaw(sub)] + [b(sub) for b in (B.build_amp, B.build_bolt, B.build_aura)]
+    return [boss_rig.build_megapaw(sub)] + [b(sub) for b in (B.build_amp, B.build_aura)]

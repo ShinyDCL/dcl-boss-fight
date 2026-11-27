@@ -4,7 +4,7 @@ import ReactEcs, { Label, UiEntity } from '@dcl/sdk/react-ecs'
 import { useInteraction } from './interaction'
 
 // The fight's HUD at the top of the screen: the boss's name, its health bar (pink, lilac while shielded), the phase
-// and the time left; under it, a hint while the cursor is not locked to the view. Filled in by src/client/fightHud.ts.
+// and the time left. Filled in by src/client/fightHud.ts.
 
 export interface State {
   hidden: boolean
@@ -12,7 +12,6 @@ export interface State {
   fillColor: { r: number; g: number; b: number; a: number }
   phase: string
   timeLeft: string
-  hintHidden: boolean
 }
 
 export const state: State = {
@@ -20,8 +19,7 @@ export const state: State = {
   fillPx: 600,
   fillColor: { r: 1, g: 0.42, b: 0.74, a: 1 },
   phase: 'PHASE 1',
-  timeLeft: '4:00',
-  hintHidden: true
+  timeLeft: '4:00'
 }
 
 export function FightHud() {
@@ -44,23 +42,6 @@ export function FightHud() {
       active: { uiTransform: { display: 'none' } }
     },
     state.hidden === true
-  )
-  const hint = useInteraction(
-    {
-      base: {
-        uiTransform: {
-          width: 520,
-          height: 40,
-          margin: { top: 10 },
-          alignItems: 'center',
-          justifyContent: 'center',
-          borderRadius: 14
-        },
-        uiBackground: { color: { r: 0.16, g: 0.08, b: 0.26, a: 0.75 } }
-      },
-      active: { uiTransform: { display: 'none' } }
-    },
-    state.hintHidden === true
   )
   return (
     <UiEntity
@@ -105,16 +86,6 @@ export function FightHud() {
           textAlign="middle-center"
           textWrap="nowrap"
           color={{ r: 1, g: 0.92, b: 0.6, a: 1 }}
-        />
-      </UiEntity>
-      <UiEntity {...hint}>
-        <Label
-          uiTransform={{ width: 500, height: 40 }}
-          value="Click to lock your aim, then hold to shoot"
-          fontSize={18}
-          textAlign="middle-center"
-          textWrap="nowrap"
-          color={{ r: 1, g: 1, b: 1, a: 1 }}
         />
       </UiEntity>
     </UiEntity>

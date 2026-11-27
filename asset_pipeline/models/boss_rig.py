@@ -3,14 +3,14 @@ all in assets/scene/models/Boss.glb (the scene plays the clips: src/client/boss.
 by hand too: the rig is an ordinary armature (asset_pipeline/library.blend has it, with its clips as actions).
 
 The skeleton is the usual humanoid one, named as Mixamo's and Decentraland's avatar's are (so retargeting tools know
-it), plus a tail and the belly heart. In the model's axes (boss.py: y up, the face towards -z), Left the panda's own
+it), plus a tail. In the model's axes (boss.py: y up, the face towards -z), Left the panda's own
 left (+x):
 - Hips (the pelvis; the root) > Spine > Spine1 > Neck > Head (pivoting at the neck)
-- Spine > Heart (the belly heart); Hips > Tail
+- Hips > Tail
 - Spine1 > LeftShoulder > LeftArm (from the arm's pivot in the shoulder) > LeftForeArm > LeftHand (the paw); Right...
-- Hips > LeftUpLeg > LeftLeg > LeftFoot (from the ankle, where the leg goes into the sneaker) > LeftToeBase; Right...
+- Hips > LeftUpLeg > LeftLeg > LeftFoot (from the ankle, where the leg goes into the sneaker); Right...
 
-Each vertex follows the bones near it: the head, the tail and the heart one bone each, each sneaker (with its sole
+Each vertex follows the bones near it: the head and the tail one bone each, the belly heart the spine, each sneaker (with its sole
 and laces; a piece of its own, as each leg is) all the foot (it stays whole as the ankle bends), each sock the leg; the rest of the body and the arms
 blended between their bones by how close each is (its distance from the bone's line, less the limb's thickness
 there), so a knee, an elbow or the spine bends smoothly. The ink outlines follow the same bones.
@@ -19,15 +19,12 @@ The clips (32 frames a second; at the music's 128 BPM a beat is 15 frames):
 - Dance: 8 beats, looping. A knee bounce on every beat (down on the beat, hips dipping, head nodding) all through;
   beats 1-4 a side-to-side groove (the weight shifting every two beats) with fist pumps, left then right; beats 5-8
   both arms up in a V swaying with the hips twisting, hands waving; gliding from one to the other in half a beat
-- DanceExposed: the same, the belly heart big and throbbing on the beat (the weak point open)
 - Walk: a heavy, waddling stomp, one step every two beats (its left foot down on the first, its right on the
   third), each 2.2 m: the hips rocking over the planted foot and dipping as it lands, the swinging leg lifted high at
   the knee, the sneakers kept flat, the arms swinging against the legs, the head bobbing and kept level, the tail
   wiggling; looping (the scene plays it while the server walks it at shared/fight.ts CHASE.speed)
-- WalkExposed: the same, the heart big and throbbing on the beat
-- Dizzy: slumped forward, swaying and wobbling its head, arms dangling, the heart throbbing; looping
-- HeartHit: the heart swelling once (only the heart: the scene plays it over the others)
-- Defeat: the head spinning round, the arms flung up, the heart swelling (the scene then pops it)
+- Dizzy: slumped forward, swaying and wobbling its head, arms dangling; looping
+- Defeat: the head spinning round, the arms flung up (the scene then pops it)
 """
 import math
 
@@ -58,29 +55,27 @@ def from_b(v):
 
 
 def bones():
-    """{name: (head, tail, parent, thickness, deforms)} in the model's axes; thickness: the limb's radius round the
+    """{name: (head, tail, parent, thickness)} in the model's axes; thickness: the limb's radius round the
     bone (for the weights)."""
     out = {
-        "Hips": ((0, -5.6, 0), (0, -4.6, 0), None, 3.0, True),
-        "Spine": ((0, -4.6, 0), (0, -2.6, 0), "Hips", 3.5, True),
-        "Spine1": ((0, -2.6, 0), (0, -0.6, 0), "Spine", 3.4, True),
-        "Neck": ((0, -0.6, 0), (0, 0.3, 0), "Spine1", 2.2, True),
-        "Head": ((0, 0.3, 0), (0, 6.6, 0), "Neck", 3.3, True),
-        "Tail": (B.TAIL, (0, B.TAIL[1] + 0.2, B.TAIL[2] + 1.2), "Hips", 0.3, True),
-        "Heart": (B.CORE, (0, -3.3, -4.6), "Spine", 1.2, True),
+        "Hips": ((0, -5.6, 0), (0, -4.6, 0), None, 3.0),
+        "Spine": ((0, -4.6, 0), (0, -2.6, 0), "Hips", 3.5),
+        "Spine1": ((0, -2.6, 0), (0, -0.6, 0), "Spine", 3.4),
+        "Neck": ((0, -0.6, 0), (0, 0.3, 0), "Spine1", 2.2),
+        "Head": ((0, 0.3, 0), (0, 6.6, 0), "Neck", 3.3),
+        "Tail": (B.TAIL, (0, B.TAIL[1] + 0.2, B.TAIL[2] + 1.2), "Hips", 0.3),
     }
     for side, sx in SIDES:
         ankle = (sx * 1.78, ANKLE_Y, 0.05)
         ball = (sx * 1.85, -8.2, -1.5)
-        out[side + "UpLeg"] = ((sx * 1.75, -5.0, 0.1), (sx * 1.75, -6.3, 0.1), "Hips", 1.3, True)
-        out[side + "Leg"] = ((sx * 1.75, -6.3, 0.1), ankle, side + "UpLeg", 1.25, True)
-        out[side + "Foot"] = (ankle, ball, side + "Leg", 1.0, True)
-        out[side + "ToeBase"] = (ball, (sx * 1.85, -8.4, -2.6), side + "Foot", 0.5, False)
+        out[side + "UpLeg"] = ((sx * 1.75, -5.0, 0.1), (sx * 1.75, -6.3, 0.1), "Hips", 1.3)
+        out[side + "Leg"] = ((sx * 1.75, -6.3, 0.1), ankle, side + "UpLeg", 1.25)
+        out[side + "Foot"] = (ankle, ball, side + "Leg", 1.0)
         shoulder = (sx * B.SHOULDER[0], B.SHOULDER[1], B.SHOULDER[2])
-        out[side + "Shoulder"] = ((sx * 0.9, -0.5, 0), shoulder, "Spine1", 1.0, True)
-        out[side + "Arm"] = (B.arm_point(sx, 0.0), B.arm_point(sx, B.ELBOW_Y), side + "Shoulder", 1.25, True)
-        out[side + "ForeArm"] = (B.arm_point(sx, B.ELBOW_Y), B.arm_point(sx, B.WRIST_Y), side + "Arm", 1.05, True)
-        out[side + "Hand"] = (B.arm_point(sx, B.WRIST_Y), B.arm_point(sx, B.PAW_TIP_Y), side + "ForeArm", 1.1, True)
+        out[side + "Shoulder"] = ((sx * 0.9, -0.5, 0), shoulder, "Spine1", 1.0)
+        out[side + "Arm"] = (B.arm_point(sx, 0.0), B.arm_point(sx, B.ELBOW_Y), side + "Shoulder", 1.25)
+        out[side + "ForeArm"] = (B.arm_point(sx, B.ELBOW_Y), B.arm_point(sx, B.WRIST_Y), side + "Arm", 1.05)
+        out[side + "Hand"] = (B.arm_point(sx, B.WRIST_Y), B.arm_point(sx, B.PAW_TIP_Y), side + "ForeArm", 1.1)
     return out
 
 
@@ -141,7 +136,7 @@ def build_mesh(col, bs):
     pieces = [(B.build_body(col, feet=False), (0, 0, 0), body, body_bones),
               (B.build_head(col), B.HEAD, ["Head"], None),
               (B.build_tail(col), B.TAIL, ["Tail"], None),
-              (B.build_core(col), B.CORE, ["Heart"], None)]
+              (B.build_core(col), B.CORE, ["Spine"], None)]
     for side, sx in SIDES:
         pieces.append((B.build_feet(col, sx, "Leg"), (0, 0, 0), ["Hips", side + "UpLeg", side + "Leg", side + "Foot"],
                        body_bones))
@@ -172,12 +167,11 @@ def build_rig(col, bs):
     vl.objects.active = rig
     bpy.ops.object.mode_set(mode="EDIT")
     eb = {}
-    for n, (h, t, _, _, deform) in bs.items():
+    for n, (h, t, _, _) in bs.items():
         b = data.edit_bones.new(n)
         b.head, b.tail = to_b(h), to_b(t)
-        b.use_deform = deform
         eb[n] = b
-    for n, (_, _, parent, _, _) in bs.items():
+    for n, (_, _, parent, _) in bs.items():
         if parent:
             eb[n].parent = eb[parent]
     bpy.ops.object.mode_set(mode="OBJECT")
@@ -187,8 +181,8 @@ def build_rig(col, bs):
 # --- the clips ---------------------------------------------------------------------------------------------------
 # A pose: {bone: {"loc": (x, y, z), "rot": [(axis, degrees), ...], "scale": (x, y, z)}}, the moves in Blender's
 # axes (z up, the panda facing +y, its left towards -x), each about the bone's own joint, as if its parent were at
-# rest (so a forearm's turn is about its elbow, whatever the arm does); bones left out rest. Every clip but HeartHit
-# keys every bone, so switching clips leaves nothing behind.
+# rest (so a forearm's turn is about its elbow, whatever the arm does); bones left out rest. Every clip keys every
+# bone, so switching clips leaves nothing behind.
 X, Y, Z = (1, 0, 0), (0, 1, 0), (0, 0, 1)      # X: a nod (+ forwards for a limb hanging down), Y: a roll / sway
 
 
@@ -227,7 +221,7 @@ def legs_bend(p, dip, extra=None):
         p[side + "Foot"] = {"rot": [(X, 16 * dip)]}
 
 
-def dance(f, heart=False):
+def dance(f):
     b = f / BEAT                                  # beats, 0..8
     dip = 0.5 + 0.5 * math.cos(math.tau * b)      # 1 on the beat: knees bent, hips down
     half = math.pi * b / 2                        # once round every 4 beats
@@ -262,12 +256,10 @@ def dance(f, heart=False):
     w = smooth((b - 3.5) / 0.5) if b < 6 else smooth((8 - b) / 0.5)
     p = mix(a, c, w)
     p["Tail"] = {"rot": [(Z, 20 * math.sin(math.pi * b))]}
-    s = 1.2 + 0.12 * dip if heart else 1.0
-    p["Heart"] = {"scale": (s, s, s)}
     return p
 
 
-def walk(f, heart=False):
+def walk(f):
     """The stomp: s goes once round over two steps (4 beats); the left foot plants at s = 0, the right at pi."""
     s = math.tau * f / (4 * BEAT)
     c, sn = math.cos(s), math.sin(s)
@@ -291,20 +283,16 @@ def walk(f, heart=False):
         p[side + "Arm"] = {"rot": [(X, -18 * c * k), (Y, out_sign(side) * 6)]}
         p[side + "ForeArm"] = {"rot": [(X, 12 + 10 * math.cos(s - 0.5) * k)]}
         p[side + "Hand"] = {"rot": [(X, -8 * math.cos(s - 1.0) * k)]}
-    hs = 1.2 + 0.12 * (1 - (f / BEAT) % 1) ** 3 if heart else 1.0
-    p["Heart"] = {"scale": (hs, hs, hs)}
     return p
 
 
 def dizzy(f):
     a = math.tau * f / FPS                        # a 1 s loop
-    s = 1.25 + 0.08 * math.sin(a * 2)
     p = rest_pose()
     p["Spine"] = {"rot": [(X, -8), (Y, math.sin(a + 1.0) * 8)]}
     p["Spine1"] = {"rot": [(X, -4)]}
     p["Head"] = {"rot": [(Y, math.sin(a) * 22), (X, 8)]}
     p["Tail"] = {"rot": [(Z, math.sin(a) * 12)]}
-    p["Heart"] = {"scale": (s, s, s)}
     legs_bend(p, 0.4)
     for i, (side, _) in enumerate(SIDES):
         o = out_sign(side)
@@ -314,18 +302,11 @@ def dizzy(f):
     return p
 
 
-def heart_hit(f):
-    s = {0: 1.25, 3: 1.65, 10: 1.25}[f]
-    return {"Heart": {"scale": (s, s, s)}}
-
-
 def defeat(f, last):
     e = smooth(f / last)
-    hs = 1 + 0.4 * e
     p = rest_pose()
     p["Tail"] = {"rot": [(Z, math.sin(f / 3) * 30)]}
     p["Head"] = {"rot": [(Z, 360 * f / FPS)]}
-    p["Heart"] = {"scale": (hs, hs, hs)}
     for side, _ in SIDES:
         o = out_sign(side)
         p[side + "Arm"] = {"rot": [(Y, o * 110 * e)]}
@@ -358,11 +339,8 @@ def clips(rig):
     rig.animation_data_create()
     last = round(2.3 * FPS)
     for name, frames, fn in (("Dance", range(0, 8 * BEAT + 1), dance),
-                             ("DanceExposed", range(0, 8 * BEAT + 1), lambda f: dance(f, True)),
                              ("Walk", range(0, 4 * BEAT + 1), walk),
-                             ("WalkExposed", range(0, 4 * BEAT + 1), lambda f: walk(f, True)),
                              ("Dizzy", range(0, FPS + 1), dizzy),
-                             ("HeartHit", (0, 3, 10), heart_hit),
                              ("Defeat", range(0, last + 1), lambda f: defeat(f, last))):
         act = bpy.data.actions.new(name)
         act.use_fake_user = True

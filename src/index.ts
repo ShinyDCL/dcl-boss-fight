@@ -13,7 +13,8 @@ import { setupMotion } from './client/motion'
 import { setupPartyHud } from './client/partyHud'
 import { setupPiano } from './client/piano'
 import { setupPlaces } from './client/places'
-import { setupShooting } from './client/shooting'
+import { setupSkillFx } from './client/skillFx'
+import { setupSkills } from './client/skills'
 import { setupSky } from './client/sky'
 import { resolveIdentity, startHeartbeatWatch } from './client/state'
 import { startServer } from './server/server'
@@ -40,7 +41,8 @@ export function main() {
   setupFx()
   setupDrop()
   setupBoss()
-  setupShooting()
+  setupSkills()
+  setupSkillFx()
   setupUi()
   setupPartyHud()
   setupFightHud()

@@ -1,0 +1,174 @@
+import {
+  engine, Entity, InputAction, inputSystem, Material, MaterialTransparencyMode, MeshRenderer, PointerEventType,
+  PointerLock, PrimaryPointerInfo, Transform
+} from '@dcl/sdk/ecs'
+import { Color4, Quaternion, Vector3 } from '@dcl/sdk/math'
+
+import { SKILLS } from '../shared/fight'
+import { ARENA } from '../shared/layout'
+import { room } from '../shared/messages'
+import { isCombat } from '../shared/schemas'
+import { state as bar } from '../ui/SkillBar'
+import { dropping } from './drop'
+import { floatText } from './fx'
+import { currentPlace } from './places'
+import { AIM, UV, skillFx } from './skillFx'
+import { inParty, local, partyPhase } from './state'
+
+/**
+ * The players' skills (shared/fight.ts SKILLS), each on its number key: press it and a red circle lies on
+ * the floor where you look (up to its range from you); click to cast it there (its key again, or right-click: never
+ * mind; the other skill's key: aim that one instead). It lands with its effects (src/client/skillFx.ts) - the server
+ * decides what it hit, shown to whoever cast it; other players' skills show the same way. Their slots at the bottom of
+ * the screen (src/ui/SkillBar.tsx: their icons) show them cooling down.
+ */
+
+const TEX = 'assets/scene/models/textures/fx_rings.png'
+const FLOOR = ARENA.y + 0.07
+const HIDDEN = Vector3.create(ARENA.x, ARENA.y - 30, ARENA.z)
+/** the slots' outline when not aimed: the navy ink of the game's stickers */
+const INK = { r: 0.14, g: 0.08, b: 0.32, a: 1 }
+const KEYS = [InputAction.IA_ACTION_3, InputAction.IA_ACTION_4]
+/** the icon's height inside its slot's frame (the cooldown mask covers this much at most) */
+const SLOT_PX = 90
+
+/** the skill being aimed (SKILLS index), -1 none */
+let aiming = -1
+const cooldown = SKILLS.map(() => 0)
+let aimCircle: Entity | null = null
+const target = Vector3.create(ARENA.x, FLOOR, ARENA.z)
+
+/** The aiming circle: made up front, hidden, so its picture has loaded by the time it shows (a fresh one would show as
+ * a blank white square for its first moments). */
+function makeCircle() {
+  const e = engine.addEntity()
+  Transform.create(e, { position: HIDDEN, rotation: Quaternion.fromEulerDegrees(90, 0, 0) })
+  MeshRenderer.setPlane(e, UV.target)
+  const tex = Material.Texture.Common({ src: TEX })
+  Material.setPbrMaterial(e, {
+    texture: tex, emissiveTexture: tex, emissiveColor: AIM, emissiveIntensity: 0.6,
+    albedoColor: Color4.create(AIM.r, AIM.g, AIM.b, 1), transparencyMode: MaterialTransparencyMode.MTM_ALPHA_BLEND,
+    castShadows: false, roughness: 1, metallic: 0
+  })
+  return e
+}
+
+function showCircle(kind: number, x: number, z: number) {
+  if (!aimCircle) return
+  const t = Transform.getMutable(aimCircle)
+  t.position = Vector3.create(x, FLOOR, z)
+  const d = SKILLS[kind].radius * 2
+  t.scale = Vector3.create(d, d, 1)
+}
+
+/** Where the circle goes: where the view's middle meets the floor, no further from the player than the range. */
+function aimPoint(range: number) {
+  const cam = Transform.getOrNull(engine.CameraEntity)
+  const me = Transform.getOrNull(engine.PlayerEntity)
+  if (!cam || !me) return null
+  let d = PrimaryPointerInfo.getOrNull(engine.RootEntity)?.worldRayDirection
+  if (!d || Vector3.length(d) < 0.1) d = Vector3.rotate(Vector3.Forward(), cam.rotation)
+  d = Vector3.normalize(d)
+  let x: number
+  let z: number
+  if (d.y < -0.02) {
+    const t = (ARENA.y - cam.position.y) / d.y
+    x = cam.position.x + d.x * t
+    z = cam.position.z + d.z * t
+  } else {
+    // looking level or up: as far as it reaches, straight ahead
+    const l = Math.hypot(d.x, d.z) || 1
+    x = me.position.x + (d.x / l) * range
+    z = me.position.z + (d.z / l) * range
+  }
+  const dx = x - me.position.x
+  const dz = z - me.position.z
+  const dist = Math.hypot(dx, dz)
+  if (dist > range) {
+    x = me.position.x + (dx / dist) * range
+    z = me.position.z + (dz / dist) * range
+  }
+  return { x, z }
+}
+
+function inFight() {
+  return currentPlace() === 'arena' && inParty() && isCombat(partyPhase()) && !dropping()
+}
+
+function canCast() {
+  if (!inFight()) return false
+  const pl = PointerLock.getOrNull(engine.CameraEntity)
+  return !pl || pl.isPointerLocked
+}
+
+function stopAiming() {
+  aiming = -1
+  if (aimCircle) Transform.getMutable(aimCircle).position = HIDDEN
+}
+
+function cast(kind: number) {
+  stopAiming()
+  cooldown[kind] = SKILLS[kind].cooldownMs / 1000
+  skillFx(kind, target.x, target.z)
+  void room.send('skill', { kind, x: target.x, z: target.z })
+}
+
+function listen() {
+  room.onMessage('skillCast', (d) => {
+    if (d.from.toLowerCase() === local.address || currentPlace() !== 'arena' || !SKILLS[d.kind]) return
+    skillFx(d.kind, d.x, d.z)
+  })
+  room.onMessage('skillLand', (d) => {
+    // (its look plays on its own: skillFx; this is only what it did - nothing when it missed)
+    if (currentPlace() !== 'arena') return
+    const up = Vector3.create(d.x, ARENA.y + 4, d.z)
+    if (d.hit === 2) floatText(up, 'SHIELDED', Color4.create(0.75, 0.6, 1, 1), 4)
+    else if (d.dmg > 0) floatText(up, String(d.dmg), d.kind ? Color4.create(0.5, 0.8, 1, 1) : Color4.create(1, 0.45, 0.5, 1), 7)
+  })
+}
+
+/** The slots: a mask over the icon sliding down while it cools (the seconds left on it), the frame red while
+ * aimed. */
+function drawBar() {
+  bar.hidden = !inFight()
+  const frame = (k: number) => {
+    if (aiming !== k) return INK
+    return { r: AIM.r, g: AIM.g, b: AIM.b, a: 1 }
+  }
+  const shade = (k: number) => Math.round(SLOT_PX * cooldown[k] / (SKILLS[k].cooldownMs / 1000))
+  const secs = (k: number) => (cooldown[k] > 0 ? String(Math.ceil(cooldown[k])) : '')
+  bar.shade1 = shade(0)
+  bar.cooldown1 = secs(0)
+  bar.shade2 = shade(1)
+  bar.cooldown2 = secs(1)
+  const f1 = frame(0)
+  const f2 = frame(1)
+  if (bar.frame1.r !== f1.r || bar.frame1.b !== f1.b) bar.frame1 = f1
+  if (bar.frame2.r !== f2.r || bar.frame2.b !== f2.b) bar.frame2 = f2
+}
+
+export function setupSkills() {
+  aimCircle = makeCircle()
+  listen()
+  engine.addSystem(function skillsSystem(dt: number) {
+    for (let k = 0; k < cooldown.length; k++) cooldown[k] = Math.max(0, cooldown[k] - dt)
+    drawBar()
+    if (!canCast()) {
+      if (aiming >= 0) stopAiming()
+      return
+    }
+    for (let k = 0; k < SKILLS.length; k++) {
+      if (!inputSystem.isTriggered(KEYS[k], PointerEventType.PET_DOWN)) continue
+      if (aiming === k) stopAiming()
+      else if (cooldown[k] <= 0) aiming = k
+    }
+    if (aiming >= 0 && inputSystem.isTriggered(InputAction.IA_SECONDARY, PointerEventType.PET_DOWN)) stopAiming()
+    if (aiming < 0) return
+    const p = aimPoint(SKILLS[aiming].range)
+    if (!p) return
+    target.x = p.x
+    target.z = p.z
+    showCircle(aiming, p.x, p.z)
+    if (inputSystem.isTriggered(InputAction.IA_POINTER, PointerEventType.PET_DOWN)) cast(aiming)
+  })
+}

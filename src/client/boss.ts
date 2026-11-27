@@ -16,7 +16,7 @@ import { amps, boss, bossPose, party, serverNow } from './state'
  * Megapaw from moment to moment, drawn by every client from the synced fight. The panda is one rigged model
  * (asset_pipeline/models/boss_rig.py) and its moves are clips in it, played here. It stands where the server has it
  * (glided there smoothly), facing the way it does, and stomps after the player it chases with its Walk; standing, it
- * dances; in the last phase its belly heart (the weak point) is big and throbbing; a hit swells it; dizzy it sinks,
+ * dances; dizzy it sinks,
  * slumps and wobbles; beaten it spins its head, flings up its arms, swells and bursts into confetti. Headphones-on puts a bubble
  * shield round it with three heart amps floating round the floor.
  *
@@ -24,8 +24,8 @@ import { amps, boss, bossPose, party, serverNow } from './state'
  */
 
 const TEX = 'assets/scene/models/textures/'
-/** the clips that make up its moment-to-moment look (one plays at a time); HeartHit plays over them */
-const MOVES = ['Dance', 'DanceExposed', 'Walk', 'WalkExposed', 'Dizzy', 'Defeat']
+/** the clips that make up its moment-to-moment look (one plays at a time) */
+const MOVES = ['Dance', 'Walk', 'Dizzy', 'Defeat']
 /** how fast the drawn boss catches up with the synced pose (per second) */
 const FOLLOW = 5
 
@@ -36,8 +36,6 @@ let dying = false
 let lastRun = -1
 let lastPhase = -1
 let height = BOSS.y
-let lastFlash = 0
-let hitPending = false
 let move = ''
 /** the boss as drawn (glided after the synced pose); snapped there on a new party */
 const drawn = startPose()
@@ -60,8 +58,7 @@ function parts(): Parts | null {
   }
   Animator.createOrReplace(model, {
     states: [
-      ...MOVES.map((clip) => ({ clip, playing: false, loop: clip !== 'Defeat', speed: 1, weight: 1 })),
-      { clip: 'HeartHit', playing: false, loop: false, speed: 1, weight: 1 }
+      ...MOVES.map((clip) => ({ clip, playing: false, loop: clip !== 'Defeat', speed: 1, weight: 1 }))
     ]
   })
   P = { root, model, amps: ampEnts as Entity[] }
@@ -102,27 +99,6 @@ function shieldOf(root: Entity) {
   return shield
 }
 
-/** A quick swell of the heart when a shot hits it (at most ~3 a second: photosensitivity). */
-export function flashHeart() {
-  const now = Date.now()
-  if (now - lastFlash < 340) return
-  lastFlash = now
-  hitPending = true
-}
-
-/** HeartHit from its start: stopped one frame, then played again from the top. */
-function heartHit(p: Parts) {
-  if (!hitPending) return
-  const st = Animator.getClip(p.model, 'HeartHit')
-  if (st.playing) {
-    st.playing = false
-    return
-  }
-  st.playing = true
-  st.shouldReset = true
-  hitPending = false
-}
-
 /** Whole and at rest, waiting for the next party. */
 function resetBoss(p: Parts) {
   dying = false
@@ -144,6 +120,7 @@ function placeBoss(p: Parts, dt: number) {
   drawn.face += ((((s.face - drawn.face + 540) % 360) - 180) * k)
   const t = Transform.getMutable(p.root)
   t.position = Vector3.create(drawn.x, height, drawn.z)
+  t.scale = Vector3.create(BOSS.scale, BOSS.scale, BOSS.scale)          // (the shield on it with it)
   // the model's face looks down its -z: turned so that is the way it faces
   t.rotation = Quaternion.fromEulerDegrees(0, drawn.face + 180, 0)
 }
@@ -224,10 +201,8 @@ export function setupBoss() {
     height += (target - height) * (1 - Math.exp(-dt * 4))
     placeBoss(p, dt)
 
-    // dizzy it slumps; walking it stomps, standing it dances; in the last phase its heart is out and throbbing
-    const exposed = ph === Phase.P3 ? 'Exposed' : ''
+    // dizzy it slumps; walking it stomps, standing it dances
     if (dizzy) play(p, 'Dizzy')
-    else play(p, (isCombat(ph) && bossPose().walking ? 'Walk' : 'Dance') + exposed)
-    heartHit(p)
+    else play(p, isCombat(ph) && bossPose().walking ? 'Walk' : 'Dance')
   })
 }

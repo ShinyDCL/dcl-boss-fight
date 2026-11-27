@@ -80,14 +80,14 @@ const TOP_HOLD_MS = 1200
 const REVEAL_MS = 1400
 /** the reveal's camera: this far behind the player, this high over them; it and the player's own camera after it look
  * at this point on the boss (its head) */
-const REVEAL = { back: 6, up: 2.4, lookUp: 3.5 }
+const REVEAL = { back: 6, up: 2.4, lookUp: 3.5 * BOSS.scale }
 /** the cinema bars: this tall (UI px, of the 1080 px tall screen), sliding in and out this fast (per second) */
 const BARS = { px: 120, rate: 7 }
 /** the boss's entrance: the sky takes skyMs to settle; the glow round it turns this fast (degrees a second) */
 const ENTRANCE = { skyMs: 2600, auraSpin: 70 }
 /** the quick cuts round the panda, each held CUT_MS: round from the player's side (degrees), how far off it (metres),
- * how high over the floor (in order: low front-left, higher front-right, at the floor looking up, high from behind it,
- * low from the side) */
+ * how high over the floor, both for the panda at full size (in order: low front-left, higher front-right, at the floor
+ * looking up, high from behind it, low from the side) */
 const CUT_MS = 600
 const CUTS = [
   { angle: -45, dist: 13, high: 1.2 },
@@ -231,6 +231,7 @@ function showAura(on: boolean) {
   if (!aura) aura = engine.getEntityOrNullByName('arena:Boss Aura')
   if (!aura) return
   setVisible(aura, on)
+  Transform.getMutable(aura).scale = Vector3.create(BOSS.scale, BOSS.scale, BOSS.scale)   // (as big as the panda)
   if (on && !Tween.has(aura)) Tween.setRotateContinuous(aura, Quaternion.fromEulerDegrees(0, 90, 0), ENTRANCE.auraSpin)
   if (!on && Tween.has(aura)) Tween.deleteFrom(aura)
 }
@@ -272,7 +273,7 @@ function makeLines() {
   }
 }
 
-/** The landing: a pink puff of dust billowing out round their feet. */
+/** The landing: a pink puff of dust billowing out round their feet (the Lightning's smoke cloud, tinted pink). */
 function landingPuff(p: Vector3) {
   if (!puff) puff = engine.addEntity()
   Transform.createOrReplace(puff, { position: Vector3.create(p.x, ARENA.y + 0.3, p.z) })
@@ -280,9 +281,9 @@ function landingPuff(p: Vector3) {
     loop: false, lifetime: 1.8, maxParticles: 40, gravity: -0.15, rate: 0,
     initialSize: { start: 0.9, end: 1.5 }, sizeOverTime: { start: 1, end: 2.6 },
     initialVelocitySpeed: { start: 1.5, end: 4 },
-    initialColor: { start: Color4.fromHexString('#ff8fd0ff'), end: Color4.fromHexString('#ffc4e6ff') },
+    initialColor: { start: Color4.create(1, 0.6, 0.86, 1), end: Color4.create(1, 0.76, 0.93, 1) },
     colorOverTime: { start: Color4.create(1, 1, 1, 0.85), end: Color4.create(1, 1, 1, 0) },
-    texture: { src: TEX + 'p_smoke.png' }, blendMode: PBParticleSystem_BlendMode.PSB_ALPHA, billboard: true,
+    texture: { src: TEX + 'p_smoke_cloud.png' }, blendMode: PBParticleSystem_BlendMode.PSB_ALPHA, billboard: true,
     shape: ParticleSystem.Shape.Sphere({ radius: 0.6 }), simulationSpace: PBParticleSystem_SimulationSpace.PSS_WORLD,
     rotationOverTime: Quaternion.fromEulerDegrees(0, 0, 40),
     bursts: { values: [{ time: 0, count: 36, cycles: 1, interval: 0.01, probability: 1 }] }
@@ -482,7 +483,8 @@ function startEntrance(p: Vector3, now: number) {
   const from = Math.atan2(-f.x, -f.z)
   cutSpots = CUTS.map((c) => {
     const a = from + (c.angle * Math.PI) / 180
-    return Vector3.create(BOSS.x + Math.sin(a) * c.dist, ARENA.y + c.high, BOSS.z + Math.cos(a) * c.dist)
+    const d = c.dist * BOSS.scale
+    return Vector3.create(BOSS.x + Math.sin(a) * d, ARENA.y + c.high * BOSS.scale, BOSS.z + Math.cos(a) * d)
   })
   cut = 0
   placeCut(0)

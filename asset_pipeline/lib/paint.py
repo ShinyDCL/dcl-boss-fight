@@ -4,8 +4,8 @@ import math
 import numpy as np
 
 from tex import (BLUSH, BUBBLE, CREAM, CYAN, INK, INK2, LAV, LEMON, LILAC, MINT, PEACH, PINK, SKY,
-                 WHITE, blend, canvas, checker, coords, cover, gradient_v, hexc, polka, sd_box, sd_circle, sd_heart,
-                 sd_poly, sd_sparkle, sd_star, stripes, hearts)
+                 WHITE, blend, canvas, checker, coords, cover, gradient_v, halftone, hexc, polka, sd_box, sd_circle,
+                 sd_heart, sd_poly, sd_sparkle, sd_star, stripes, hearts)
 
 PBLACK = hexc("231a36")      # the panda's black: a deep plum, so it reads as black next to the navy ink
 BERRY = hexc("c2187a")
@@ -293,13 +293,41 @@ def scene_textures():
     return {
         "keys_lit_glow.png": keys_lit_glow(),
         "fx_shield.png": shield(),
-        "p_star.png": particle("star"),
-        "p_confetti.png": particle("confetti"),
+        "p_confetti.png": confetti(),
         "p_glitter.png": glitter(),
-        "p_smoke.png": smoke(),
         "fx_flash.png": flash_burst(),
         "fx_speedlines.png": speed_lines(),
+        # the aiming circle and the shockwave ring side by side (src/client/skillFx.ts UV: which is where)
+        "fx_rings.png": np.concatenate([target_ring(), shock_ring()], axis=1),
+        "ui_skills.png": skill_icons(),
     }
+
+
+def shock_ring(size=256):
+    """The Shockwave's shockwave, seen from above (fitted): a bright thin ring at its edge with a soft glow trailing inside
+    it. White (the scene tints it)."""
+    img = canvas(size, size, WHITE, 0.0)
+    x, y = coords(size, size, -1, 1, -1, 1)
+    r = np.hypot(x, y)
+    ring = cover(np.abs(r - 0.9) - 0.025, 0.02)
+    inner = np.clip((r - 0.45) / 0.45, 0, 1) ** 3 * (r < 0.9) * 0.5
+    img[..., 3] = np.clip(np.maximum(ring, inner), 0, 1)
+    return img
+
+
+def target_ring(size=256):
+    """A skill's aiming circle, seen from above (fitted to it): a bold ring at its edge, a fainter one inside, a soft
+    wash between, four ticks pointing in at the middle. White (the scene tints it red)."""
+    img = canvas(size, size, WHITE, 0.0)
+    x, y = coords(size, size, -1, 1, -1, 1)
+    r = np.hypot(x, y)
+    a = cover(np.abs(r - 0.93) - 0.05, 0.02) * 0.95                   # the edge
+    a = np.maximum(a, cover(np.abs(r - 0.55) - 0.018, 0.02) * 0.6)    # the inner ring
+    a = np.maximum(a, cover(r - 0.9, 0.02) * 0.22)                    # the wash
+    tick = (np.abs(x) < 0.03) & (np.abs(y) > 0.62) & (np.abs(y) < 0.86) |         (np.abs(y) < 0.03) & (np.abs(x) > 0.62) & (np.abs(x) < 0.86)
+    a = np.maximum(a, tick * 0.85)
+    img[..., 3] = np.clip(a, 0, 1)
+    return img
 
 
 def speed_lines(w=128, h=1024, cols=11, seed=7):
@@ -357,34 +385,16 @@ def shield(size=512):
     return img
 
 
-def particle(kind, size=128):
-    """A particle sprite: a white shape with an ink rim on clear (the particle system tints it)."""
+def confetti(size=128):
+    """The confetti's sprite: a white strip with an ink rim on clear (the particle system tints it)."""
     img = canvas(size, size, WHITE, 0.0)
     x, y = coords(size, size, -1, 1, -1, 1)
-    if kind == "star":
-        d = sd_star(x, y, 0, 0, 0.9, 0.42)
-    else:                                            # confetti
-        d = sd_box(x, y, 0, 0, 0.75, 0.32, 0.1)
+    d = sd_box(x, y, 0, 0, 0.75, 0.32, 0.1)
     blend(img, cover(d - 0.12, 0.05), INK, 1)
     blend(img, cover(d, 0.05), WHITE, 1)
     return img
 
 
-
-
-def smoke(size=128, seed=5):
-    """A soft puff of smoke: a few overlapping round blobs, white, fading to clear at the edges (the particle system
-    tints it)."""
-    rng = np.random.default_rng(seed)
-    img = canvas(size, size, WHITE, 0.0)
-    x, y = coords(size, size, -1, 1, -1, 1)
-    a = np.zeros_like(x)
-    for cx, cy, r in [(0, 0, 0.62)] + [(rng.uniform(-0.35, 0.35), rng.uniform(-0.35, 0.35), rng.uniform(0.3, 0.45))
-                                       for _ in range(5)]:
-        d = np.hypot(x - cx, y - cy) / r
-        a = np.maximum(a, np.clip(1 - d, 0, 1) ** 1.5)
-    img[..., 3] = np.clip(a * 0.9, 0, 1)
-    return img
 
 
 def glitter(size=256):
@@ -481,4 +491,55 @@ def swirl(size=512, colors=None, ink=None):
     blend(img, cover(np.abs(r - 0.97) - 0.03, 0.01), INK if ink is None else ink)
     return img
 
+
+def skill_icons(size=256):
+    """The skills' icons for their slots at the bottom of the screen, side by side (the Shockwave's on the left, the
+    Lightning's on the right; the UI crops each), each filling its square: candy stickers like the rest of the game -
+    flat shapes in thick navy ink with a soft shadow under them and white glints, on a light lilac tile of halftone
+    dots (so the pink and the blue stand out)
+    - Shockwave: a spiky pink star, lighter at its heart, white in the middle (the burst it makes)
+    - Lightning: a blue bolt striking down into a dark cloud"""
+    out = canvas(size * 2, size, WHITE, 1.0)
+    # y runs down; the shapes drawn from -1 to 1, the tile reaching a little past that (room round them)
+    x, y = coords(size, size, -1.2, 1.2, -1.2, 1.2)
+    px = 3 / size
+
+    def sticker(img, sdf, fill, ink=0.075):
+        """A shape: its shadow down and to the right, the ink round it, its colour."""
+        blend(img, cover(sdf(x - 0.06, y - 0.07) - ink, px * 4) * 0.35, INK)
+        blend(img, cover(sdf(x, y) - ink, px), INK)
+        blend(img, cover(sdf(x, y), px), fill)
+
+    def glints(img, spots):
+        for cx, cy, r in spots:
+            blend(img, cover(sd_sparkle(x, y, cx, cy, r), px), WHITE)
+
+    def tile():
+        return halftone(size, size, LILAC, hexc("c9b0ff"), cell=0.08, rmin=0.25, rmax=0.85)
+
+    # the Shockwave
+    img = tile()
+    sticker(img, lambda a, b: sd_star(a, b, 0, 0.02, 0.9, 0.42, n=8, rot=0.2), PINK)
+    blend(img, cover(sd_star(x, y, 0, 0.02, 0.52, 0.26, n=8, rot=0.2), px), BUBBLE)
+    blend(img, cover(sd_circle(x, y, 0, 0.02, 0.15), px), WHITE)
+    glints(img, ((-0.66, -0.68, 0.15), (0.72, 0.66, 0.11)))
+    out[:, :size] = img
+    # the Lightning
+    img = tile()
+    bolt = [(-0.1, -0.9), (0.42, -0.9), (0.14, -0.26), (0.44, -0.26), (-0.12, 0.62), (-0.02, 0.0), (-0.36, 0.0)]
+    sticker(img, lambda a, b: sd_poly(a, b, bolt), hexc("4aa8ff"))
+    # a white streak down its upper part (light catching it)
+    blend(img, cover(sd_poly(x, y, [(0.0, -0.8), (0.12, -0.8), (-0.08, -0.36), (-0.16, -0.36)]), px), WHITE)
+
+    def cloud(a, b):
+        d = sd_box(a, b, 0.0, 0.86, 0.78, 0.1, 0.08)
+        for cx, cy, r in ((-0.52, 0.74, 0.22), (-0.18, 0.64, 0.3), (0.22, 0.66, 0.27), (0.56, 0.76, 0.2)):
+            d = np.minimum(d, sd_circle(a, b, cx, cy, r))
+        return d
+    sticker(img, cloud, hexc("4b4466"))
+    for cx, cy, r in ((-0.24, 0.56, 0.1), (0.16, 0.6, 0.08)):                 # lighter lumps on its top
+        blend(img, cover(sd_circle(x, y, cx, cy, r), px) * 0.8, hexc("6e6690"))
+    glints(img, ((-0.66, -0.6, 0.15), (0.64, -0.2, 0.11)))
+    out[:, size:] = img
+    return out
 

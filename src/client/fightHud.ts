@@ -1,7 +1,7 @@
-import { engine, PointerLock } from '@dcl/sdk/ecs'
-import { isMobile } from '@dcl/sdk/platform'
+import { engine } from '@dcl/sdk/ecs'
 
 import { FIGHT_TIMING } from '../shared/fight'
+import { room } from '../shared/messages'
 import { Phase, inArenaPhase, isCombat } from '../shared/schemas'
 import { state as announce } from '../ui/Announce'
 import { state as hud } from '../ui/FightHud'
@@ -10,8 +10,8 @@ import { currentPlace } from './places'
 import { boss, inParty, party, serverNow } from './state'
 
 /**
- * Drives the fight's HUD (src/ui/FightHud.tsx: the boss's health, the phase, the time left, the aim hint) and the
- * announcements (src/ui/Announce.tsx: shown for a few seconds each, coloured by tone).
+ * Drives the fight's HUD (src/ui/FightHud.tsx: the boss's health, the phase, the time left) and the server's
+ * announcements (src/ui/Announce.tsx: shown to the party for a few seconds each, coloured by tone).
  */
 
 const BAR_PX = 600
@@ -38,7 +38,7 @@ const LILAC = { r: 0.72, g: 0.6, b: 1, a: 1 }
 let announceUntil = 0
 
 /** Show a line across the middle of the screen for a few seconds. */
-export function showAnnounce(text: string, sub: string, tone: number) {
+function showAnnounce(text: string, sub: string, tone: number) {
   announce.text = text
   announce.sub = sub
   announce.color = TONES[tone] ?? TONES[0]
@@ -52,6 +52,9 @@ function mmss(ms: number) {
 }
 
 export function setupFightHud() {
+  room.onMessage('announce', (d) => {
+    if (inParty()) showAnnounce(d.text, d.sub, d.tone)
+  })
   engine.addSystem(function fightHudSystem() {
     if (!announce.hidden && Date.now() > announceUntil) announce.hidden = true
     const p = party()
@@ -59,16 +62,11 @@ export function setupFightHud() {
     // (not during the drop: the cinematic has the screen)
     const show = !!p && inArenaPhase(ph) && inParty() && currentPlace() === 'arena' && !dropping()
     hud.hidden = !show
-    if (!show || !p) {
-      hud.hintHidden = true
-      return
-    }
+    if (!show || !p) return
     const b = boss()
     hud.fillPx = b && b.maxHp > 0 ? Math.max(0, Math.round((BAR_PX * b.hp) / b.maxHp)) : BAR_PX
     hud.fillColor = b?.shielded ? LILAC : PINK
     hud.phase = PHASE[ph] ?? ''
     hud.timeLeft = isCombat(ph) ? mmss(p.deadline - serverNow()) : ph === Phase.INTRO ? mmss(FIGHT_TIMING.fightMs) : ''
-    const locked = PointerLock.getOrNull(engine.CameraEntity)?.isPointerLocked ?? true
-    hud.hintHidden = !isCombat(ph) || locked || isMobile()
   })
 }
