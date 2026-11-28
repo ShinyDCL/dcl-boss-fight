@@ -46,14 +46,14 @@ they are kept as they are.
 | `lib/geo.py` | Mesh building in Decentraland axes: primitives, outlines (hearts, stars), puffy inflated shapes, UVs, the ink outline, `Model` (parts joined into one object), colliders. |
 | `lib/cleanup.py` | Before export: strip faces nobody can see, check every closed piece's normals. |
 | `lib/tex.py` | The palette and the texture painting toolkit (numpy, signed distance fields). |
-| `lib/paint.py` | Every texture: the flat-colour swatch atlas, patterns, stickers, eyes, records, key legends; and the textures only the scene's code uses (`scene_textures()`: the lit keys' glow, the boss's shield, the fight's effects and particle sprites, the skills' icons), written beside the others. |
+| `lib/paint.py` | Every texture: the flat-colour swatch atlas, patterns, stickers, eyes, records, key legends; and the textures only the scene's code uses (`scene_textures()`: the lit keys' glow, the boss's shield, the fight's effects (its walls of fire too) and particle sprites, the skills' and hearts' icons, the screen's frame), written beside the others. |
 | `lib/mats.py` | The materials (`DEFS`) and how they are made in Blender. |
 | `lib/export.py` | GLB export: textures moved out into `textures/`, alpha modes, no Draco. |
 | `models/lobby.py`, `models/lobby_props.py` | The lobby: plaza, launch pad, decorations, sky inflatables; the black-and-white panda props. |
 | `models/lobby_library.py` | The lobby's library: each distinct piece once (`PIECES`), built with the same functions as the models. |
-| `models/arena.py`, `models/arena_library.py` | The arena: the keyboard floor (one block model placed 12 times), its case, jump pads, the lit key, the backstage lounge, the stands, floaties, disco balls and clouds; its library. |
+| `models/arena.py`, `models/arena_library.py` | The arena: the keyboard floor (192 tiles of 3 x 3 keys, 16 tile models: the code drops, lights and reddens them one by one; no case round them), jump pads (each in the middle of a tile), the lit key, the respawn cloud, the stands, floaties, disco balls and clouds, the panda's stage, its spiral of light and the walls of light round the warnings and aiming circles; its library. |
 | `models/lobby_layout.py` | Where the piano path's keys stand (one entity each: `src/client/piano.ts` sinks and lights them), plain Python: read by the models and by `scene.py`. |
-| `models/boss.py`, `models/boss_rig.py`, `models/boss_library.py` | The boss, Megapaw: its body, head, tail, belly heart and arms (`boss.py`), joined into one mesh on a skeleton with its clips (dance, walk, dizzy, defeat: `boss_rig.py`; the scene's code plays them), the heart amps of its shield and the glow round it on its entrance; its library. |
+| `models/boss.py`, `models/boss_rig.py`, `models/boss_library.py` | The boss, Megapaw: its body, head, tail, belly heart and arms (`boss.py`), joined into one mesh on a skeleton with its clips (dance, walk, dizzy, defeat, and its attacks' groove, spin and two slams: `boss_rig.py`; the scene's code plays them), the heart amps of its shield, the glow round it on its entrance, its horde's trios of angry red keycaps; its library. |
 | `models/arena_layout.py` | Where things stand in the arena (floor grid, stands, floaties, pads), plain Python: read by the models and by `scene.py`. |
 | `models/shapes.py` | Shape helpers shared by the models (clouds, speakers, inflatables, stickers). |
 

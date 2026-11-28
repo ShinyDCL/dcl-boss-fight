@@ -25,6 +25,14 @@ The clips (32 frames a second; at the music's 128 BPM a beat is 15 frames):
   wiggling; looping (the scene plays it while the server walks it at shared/fight.ts CHASE.speed)
 - Dizzy: slumped forward, swaying and wobbling its head, arms dangling; looping
 - Defeat: the head spinning round, the arms flung up (the scene then pops it)
+- Shuffle: its glitter strike's dance, 4 beats, looping: a running-man shuffle, a knee up every beat while the
+  other foot slides back, the arms pumping
+- Spin: a chunky ballerina on its left leg, the right one tucked up at the knee (a passe), the arms up and rounded in
+  over its head (wide: its head is big), bobbing; looping (the scene turns it round)
+- Slam: its paw slam, once (0.9 s, shared/attacks.ts ATK.slam): the arms up over its head leaning back (0.33 s), then
+  bent right over, the arms stretching out long and the paws (swelling) slammed down on the floor far in front of
+  it (0.1 s), held, and back up
+- SlamWide: the same, the paws slammed down far out to either side of it
 """
 import math
 
@@ -315,6 +323,111 @@ def defeat(f, last):
     return p
 
 
+def shuffle(f):
+    """A running-man shuffle, one step a beat: a knee lifting high while the other foot slides back, the hips dipping on
+    every step, the arms pumping against the legs, the body leaning in a little."""
+    b = f / BEAT                                   # beats, 0..4
+    step = math.sin(math.pi * b)                   # + the left knee up, - the right
+    dip = 0.5 + 0.5 * math.cos(math.tau * b)       # 1 on each beat: down
+    p = rest_pose()
+    p["Hips"] = {"loc": (0.12 * step, 0, -0.28 * dip), "rot": [(Z, 6 * step)]}
+    p["Spine"] = {"rot": [(X, -6), (Z, -5 * step)]}
+    p["Spine1"] = {"rot": [(Y, 3 * step)]}
+    p["Head"] = {"rot": [(X, -8 * dip), (Y, -4 * step)]}
+    p["Tail"] = {"rot": [(Z, 15 * step)]}
+    for s_name, k in (("Left", 1), ("Right", -1)):
+        o = out_sign(s_name)
+        lift = max(0.0, step * k)
+        plant = 1 - lift
+        p[s_name + "UpLeg"] = {"rot": [(X, 55 * lift - 12 * plant + 10 * dip * plant)]}
+        p[s_name + "Leg"] = {"rot": [(X, -75 * lift - 18 * dip * plant)]}
+        p[s_name + "Foot"] = {"rot": [(X, 20 * lift + 8 * dip * plant)]}
+        p[s_name + "Arm"] = {"rot": [(X, 10 - 28 * step * k), (Y, o * 8)]}
+        p[s_name + "ForeArm"] = {"rot": [(X, 75)]}
+        p[s_name + "Hand"] = {"rot": [(X, 5)]}
+    return p
+
+
+def spin(f):
+    a = math.tau * f / FPS                         # a 1 s loop
+    bob = 0.5 + 0.5 * math.sin(a * 2)
+    p = rest_pose()
+    # over the left leg (its left: towards -x), up a little
+    p["Hips"] = {"loc": (-0.55, 0, 0.15 + 0.12 * bob), "rot": [(Y, 4)]}
+    p["Spine"] = {"rot": [(Y, -6), (X, 4)]}
+    p["Spine1"] = {"rot": [(Y, -3)]}
+    p["Head"] = {"rot": [(X, 8), (Y, 6 * math.sin(a))]}
+    p["Tail"] = {"rot": [(Z, 18 * math.sin(a * 2))]}
+    # the left leg straight under it, the right tucked up: thigh forward and out, knee bent back, toes pointed
+    p["LeftUpLeg"] = {"rot": [(Y, -4)]}
+    p["LeftFoot"] = {"rot": [(X, -10)]}
+    p["RightUpLeg"] = {"rot": [(X, 85), (Y, out_sign("Right") * 40)]}
+    p["RightLeg"] = {"rot": [(X, -125)]}
+    p["RightFoot"] = {"rot": [(X, 35)]}
+    # the arms up and out, rounded in over the head (its head is too big to reach over: a wide fifth position)
+    for s_name, _ in SIDES:
+        o = out_sign(s_name)
+        p[s_name + "Arm"] = {"rot": [(X, 10), (Y, o * (108 + 4 * bob))]}
+        p[s_name + "ForeArm"] = {"rot": [(Y, o * 45)]}
+        p[s_name + "Hand"] = {"rot": [(Y, o * 15)]}
+    return p
+
+
+SLAM_MS = (330, 430, 620, 900)        # up, down, held, back (shared/attacks.ts ATK.slam)
+# each slam's arms held down (turns about X, Y, Z for the left arm, the right mirrored; how far they stretch): fitted so
+# the paws land on the floor where shared/attacks.ts SLAM_PAWS has them (front: 10 m ahead at the scene's size; wide:
+# 8 m either side)
+SLAM_ARMS = {"front": ((141, -7, -40), 2.95), "wide": ((93, -9.5, 30.5), 2.55)}
+
+
+def slam_up():
+    p = rest_pose()
+    p["Hips"] = {"loc": (0, 0, -0.2)}
+    p["Spine"] = {"rot": [(X, 10)]}
+    p["Spine1"] = {"rot": [(X, 6)]}
+    p["Head"] = {"rot": [(X, 10)]}
+    legs_bend(p, 0.3)
+    for s_name, _ in SIDES:
+        o = out_sign(s_name)
+        p[s_name + "Arm"] = {"rot": [(X, 150), (Y, o * 12)]}
+        p[s_name + "ForeArm"] = {"rot": [(X, 25)]}
+        p[s_name + "Hand"] = {"rot": [(X, 20)]}
+    p["Tail"] = {"rot": [(X, 20)]}
+    return p
+
+
+def slam_down(squash=0.0, way="front"):
+    p = rest_pose()
+    p["Hips"] = {"loc": (0, 0.3, -0.9 - 0.1 * squash)}
+    p["Spine"] = {"rot": [(X, -42 - 4 * squash)]}
+    p["Spine1"] = {"rot": [(X, -22)]}
+    p["Head"] = {"rot": [(X, 30)]}
+    legs_bend(p, 0.9)
+    # (the arms hang from a body bent right over, which swings them back: turned forwards as far again and on, and
+    # stretched to nearly three times their length, so the paws come down on the floor far off)
+    (ax, ay, az), stretch = SLAM_ARMS[way]
+    for s_name, _ in SIDES:
+        o = out_sign(s_name)
+        p[s_name + "Arm"] = {"rot": [(X, ax), (Y, o * ay), (Z, o * az)], "scale": (1, stretch, 1)}
+        p[s_name + "ForeArm"] = {"rot": [(X, 0)]}
+        p[s_name + "Hand"] = {"rot": [(X, 20)], "scale": (1.2, 1.2, 1.2)}
+    p["Tail"] = {"rot": [(X, -25)]}
+    return p
+
+
+def slam(f, way):
+    ms = f * 1000 / FPS
+    up, down, held, back = SLAM_MS
+    if ms < up:
+        return mix(rest_pose(), slam_up(), smooth(ms / up))
+    if ms < down:
+        k = (ms - up) / (down - up)
+        return mix(slam_up(), slam_down(0, way), k * k)        # gathering speed down
+    if ms < held:
+        return slam_down(math.sin(math.pi * (ms - down) / (held - down)), way)
+    return mix(slam_down(0, way), rest_pose(), smooth((ms - held) / (back - held)))
+
+
 def key(rig, frame, pose, prev):
     for n, spec in pose.items():
         pb = rig.pose.bones[n]
@@ -338,10 +451,15 @@ def clips(rig):
     scene.render.fps = FPS
     rig.animation_data_create()
     last = round(2.3 * FPS)
+    slam_last = round(SLAM_MS[-1] * FPS / 1000)
     for name, frames, fn in (("Dance", range(0, 8 * BEAT + 1), dance),
                              ("Walk", range(0, 4 * BEAT + 1), walk),
                              ("Dizzy", range(0, FPS + 1), dizzy),
-                             ("Defeat", range(0, last + 1), lambda f: defeat(f, last))):
+                             ("Defeat", range(0, last + 1), lambda f: defeat(f, last)),
+                             ("Shuffle", range(0, 4 * BEAT + 1), shuffle),
+                             ("Spin", range(0, FPS + 1), spin),
+                             ("Slam", range(0, slam_last + 1), lambda f: slam(f, "front")),
+                             ("SlamWide", range(0, slam_last + 1), lambda f: slam(f, "wide"))):
         act = bpy.data.actions.new(name)
         act.use_fake_user = True
         slot = act.slots.new("OBJECT", NAME)

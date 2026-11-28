@@ -5,16 +5,17 @@ import {
 import { Color3, Color4, Vector2, Vector3 } from '@dcl/sdk/math'
 
 import { arenaLoaded, onArenaLoad, onArenaUnload } from './arena'
+import { keyBusy } from './floor'
 import { ARENA, KEYS, PADS, keyCell, keyCentre } from '../shared/layout'
 
 /**
  * The arena's keyboard answers the feet: the keys under and right round anyone on it light up, together, in a colour
- * that runs round the rainbow as time goes by, and when they step off, the key dims in a few steps back to the plain
+ * that runs smoothly through the candy colours as time goes by (never red: the boss's danger colour), and when they step off, the key dims in a few steps back to the plain
  * key, leaving a fading trail behind a runner. Every client draws it for every avatar it sees, from their positions,
  * so nothing is sent.
  *
- * The floor's keys are merged into one model per block, so a lit key is a copy of a key (Arena_KeyLit, a hair larger
- * all round) laid over it, from a pool made while the arena is loaded. Kept cheap:
+ * The floor's keys are merged into one model per tile of 3 x 3 keys, so a lit key is a copy of a key (Arena_KeyLit,
+ * a hair larger all round) laid over it, from a pool made while the arena is loaded. Kept cheap:
  * - two textures shared by every lit key, the key's cell picked by their offset / tiling, preloaded: the keycaps atlas
  *   (the floor keys' own: slate body, white letter; never tinted, so the letter keeps its colour) and its glow mask
  *   (keys_lit_glow.png: bright in the middle, dimmer to the rim and sides, nothing on the letter). The key's colour
@@ -24,6 +25,8 @@ import { ARENA, KEYS, PADS, keyCell, keyCentre } from '../shared/layout'
  *   and pop up in place when stood on; each step of a fade is painted ahead on a copy tucked inside the shown one,
  *   which takes over when its time comes. At no glow the copy looks just like the floor key, so the last step blends in
  * - idle copies are hidden; none casts a shadow; the feet are checked 30 times a second, not every frame
+ *
+ * Keys whose tile is red, falling or coming back in the keyboard collapse (src/client/floor.ts) never light: red wins.
  *
  * The jump pads (round keys with an up icon on the floor) throw the local player standing on one up and the way
  * they face.
@@ -39,8 +42,8 @@ const POOL = 256
 const LIT_R = 1.25
 /** ... and keys this close are painted ahead, so they light the moment they are reached */
 const NEAR_R = 2.25
-/** a full turn of the rainbow */
-const HUE_MS = 3600
+/** one there-and-back of the colours (shown in candyColor) */
+const HUE_MS = 5600
 /** a key stays fully lit this long after its runner leaves, then fades */
 const LINGER_MS = 100
 /** going out: this many dimmer glows, each shown FADE_STEP_MS, then the plain key (many small jumps read as a fade) */
@@ -124,11 +127,22 @@ function hsv(h: number, s: number, v: number) {
   return Color3.create(r, g, b)
 }
 
-/** The rainbow's colour now, for a runner (each starts at their own place on it). */
+/** the colours lit keys run through: round the colour wheel from golden yellow over green, blue and violet to hot
+ * pink, and back the same way (never through red: the boss's danger colour), so it changes smoothly all along */
+const HUE_FROM = 0.12
+const HUE_TO = 0.9
+
+/** A colour of that run, x of the way (one there-and-back for every 1). */
+export function candyColor(x: number) {
+  const p = (((x % 1) + 1) % 1) * 2
+  return hsv(HUE_FROM + (HUE_TO - HUE_FROM) * (p < 1 ? p : 2 - p), 0.85, 1)
+}
+
+/** The colour now, for a runner (each starts at their own place in the run). */
 export function hueNow(runner: string) {
   let off = 0
   for (let i = 0; i < runner.length; i++) off = (off * 31 + runner.charCodeAt(i)) % 997
-  return hsv(((Date.now() / HUE_MS + off / 997) % 1 + 1) % 1, 0.85, 1)
+  return candyColor(Date.now() / HUE_MS + off / 997)
 }
 
 function underPad(c: number, r: number) {
@@ -272,7 +286,7 @@ function feet(id: string, x: number, y: number, z: number, now: number) {
       if (c < 0 || r < 0 || c >= KEYS.nx || r >= KEYS.nz) continue
       const k = keyCentre(c, r)
       const d = Math.hypot(k.x - lx, k.z - lz)
-      if (d > NEAR_R || underPad(c, r)) continue
+      if (d > NEAR_R || underPad(c, r) || keyBusy(c, r)) continue
       touch(c, r, id, now, d <= LIT_R)
     }
   }
@@ -378,7 +392,10 @@ function keysSystem(dt: number) {
     if (tr) feet('me', tr.position.x, tr.position.y, tr.position.z, now)
   }
   pads(now)
-  for (const l of [...lit.values()]) update(l, now)
+  for (const l of [...lit.values()]) {
+    if (keyBusy(l.c, l.r)) putOut(l)
+    else update(l, now)
+  }
 }
 
 /** The pool of lit keys and the textures, while the arena is loaded. */

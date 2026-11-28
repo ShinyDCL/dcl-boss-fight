@@ -3,12 +3,14 @@
 and floating inflatables. All in the arena's frame: origin at the floor's centre, the keys' tops at y 0. Only the
 static set for now: what stands in the arena all the time.
 
-- Arena_Wedge: one block of 12 x 12 keys on its plate, about its centre. The floor is twelve of it (4 across west to
-  east, 3 deep south to north; block k = row * 4 + column, block_centre(k)), each placed as its own entity (so a
-  block can later be moved on its own); the letters repeat every block, so every block is the same model
-- Arena_Floor: the keyboard's case round the keys (the rim, south by the bridge) and the tray under them
-- Arena_Backstage: the little lounge off the south rim (its own frame: local +z runs over its bridge onto the floor;
-  the exit arch at z 4.25, EXIT in 3D letters on top, is the way back to the lobby)
+- Arena_Tile_00..15: a tile of 3 x 3 keys on its plate, about its centre, all one material (the plate takes the
+  keycaps' slate from their atlas), so the code can light a tile, turn it red and drop it as one (src/client/floor.ts:
+  the keyboard collapsing, the light show). The floor is 16 x 12 tiles, each its own entity (tile_centre()); the
+  letters repeat every block of 12 x 12 keys (4 x 4 tiles), so tile k of a block (k = row * 4 + column) is the
+  same model everywhere
+  The keys have no case round them and nothing under them: off their edge, or through a fallen tile, is a fall
+- Arena_Respawn: the respawn cloud off the south rim, up over the floor, where a player out of hearts waits (unable
+  to move) watching the fight until they are back in (src/client/hearts.ts); its flat top at its origin
 - Arena_Pad: a jump pad, a round key with an up icon on a glowing ring (src/client/arena.ts throws a player standing on it up); placed
   at arena_layout.PADS
 - Arena_KeyLit: one floor key a hair larger all round, its top the whole image: src/client/arena.ts lays copies over the keys
@@ -17,6 +19,14 @@ static set for now: what stands in the arena all the time.
 - Arena_Floaties_0..2: the floating puffy hearts, stars and notes in three groups (each bobs on its own)
 - Arena_DiscoBall: one disco ball of radius 1, placed (and scaled) at every disco spot; each turns
 - Arena_Clouds: candy clouds well out all round the floor, from level with it upwards
+- Arena_Stage: the little round stage the panda stands on while the keyboard collapses (src/client/floor.ts raises it
+  under it; no collider), its top at its origin
+- Arena_Spiral: the disco spin's spiral of light round the panda (src/client/attackFx.ts shows it and turns it): a
+  thin warm white line of light winding up round it in a ribbon of glitter, narrowing as it rises, two rings of light
+  round its foot; origin on the floor at its axis
+- Arena_WallDanger, Arena_WallAim: a see-through wall of light standing round a mark on the floor, red round the
+  boss's warnings (src/client/attackFx.ts), warm white round the players' aiming circles (src/client/skills.ts):
+  radius 1 and 1 m tall (the code scales it to the mark), on the origin
 
 Where things stand (the floor's grid, the stands, the floaties, the pads) is in arena_layout.py, shared with the scene.
 
@@ -29,11 +39,10 @@ import bmesh
 
 import geo as G
 import paint
-from arena_layout import (BLOCK, BRIDGE, DISCO, FLOAT_GROUPS, HX, HZ, PAD_RADIUS, PITCH, STAND_Y, TOWERS, TRUSSES,
-                          TUBE_H, TUBE_R, disco_radius, floaty_spots, ring_pt)
+from arena_layout import (BLOCK, DISCO, FLOAT_GROUPS, HX, HZ, PAD_RADIUS, PITCH, STAND_Y, TILE, TOWERS,
+                          RESPAWN, RESPAWN_DIR, TRUSSES, TUBE_H, TUBE_R, disco_radius, floaty_spots, ring_pt)
 from shapes import balloon_star, cloud_puff, floaty, speaker_box
 
-RIM = 1.8
 # a key: half its base, how far its sides lean in, its height; the plate under the keys
 KEY_HALF = PITCH / 2 - 0.07
 KEY_LEVELS = [(0.0, -0.62), (0.17, -0.07), (0.23, 0.0)]
@@ -42,16 +51,8 @@ PLATE = (-0.95, -0.6)
 # the letters, row by row from the south: the keyboard's rows over and over
 QWERTY = ["ZXCVBNM", "ASDFGHJKL", "QWERTYUIOP", "1234567890"]
 
-BACKSTAGE_OFF = 12.0  # the backstage's centre: this far past the floor's edge (the keys') towards BRIDGE
-BACKSTAGE_R = 6.0     # its round floor's radius
-ARCH_Z = 4.25         # the exit arch, in the backstage's frame
 TRUSS_K = 1.4         # the light trusses' size
 TRUSS_COLOUR = "case_hi"   # slate, like the keyboard's case
-BRIDGE_W = 4.2
-BRIDGE_FROM = BACKSTAGE_R - 0.3                 # its lounge end, just inside the lounge's floor
-BRIDGE_TO = BACKSTAGE_OFF - RIM                 # its floor end: the case's outer edge (the lounge's frame)
-BRIDGE_Y = -0.12      # its top: level with the case's rim (case_rim)
-LOUNGE_Y = BRIDGE_Y - 0.01   # the lounge's floor: a hair under the bridge's top (no step, no faces in one plane)
 # the arena's centre in the scene (asset_pipeline/scene.py ARENA): the clouds keep inside the scene's 192 m square
 ARENA_AT = (96.0, 96.0)
 SCENE = 192.0
@@ -150,141 +151,35 @@ def letter(c, r):
     return row[(c + 2 * (r // len(QWERTY))) % len(row)]
 
 
-def wedge(m):
-    """One block: 12 x 12 keys on their plate, about the block's centre. Returns its size."""
-    for c in range(BLOCK):
-        for r in range(BLOCK):
-            x, z = (c - BLOCK / 2 + 0.5) * PITCH, (r - BLOCK / 2 + 0.5) * PITCH
-            m.add(keycap(KEY_HALF, KEY_HALF, x, z, letter(c, r)), "Keycaps")
-    size = BLOCK * PITCH
-    m.add(G.box(size - 0.04, PLATE[1] - PLATE[0], size - 0.04, (0, (PLATE[0] + PLATE[1]) / 2, 0)), "case")
+TILES = BLOCK // TILE      # tiles across a block
+
+
+def tile(m, k):
+    """Tile k of a block (k = row * TILES + column): its 3 x 3 keys on their plate, about its centre. The plate is
+    the keys' own material, pinned to the slate of their atlas (a cell's corner, as the keys' sides), so the whole
+    tile is one material. Returns its size."""
+    tc, tr = k % TILES, k // TILES
+    for i in range(TILE):
+        for j in range(TILE):
+            x, z = (i - TILE / 2 + 0.5) * PITCH, (j - TILE / 2 + 0.5) * PITCH
+            m.add(keycap(KEY_HALF, KEY_HALF, x, z, letter(tc * TILE + i, tr * TILE + j)), "Keycaps")
+    size = TILE * PITCH
+    plate = G.box(size - 0.002, PLATE[1] - PLATE[0], size - 0.002, (0, (PLATE[0] + PLATE[1]) / 2, 0))
+    u0, v0, sz = legend_uv("")
+    G.uv_point(plate, u0 + sz * 0.03, v0 + sz * 0.03)
+    m.add(plate, "Keycaps")
     return size
 
 
-def build_wedges(col):
-    m = G.Model("Arena_Wedge")
-    size = wedge(m)
-    obj = m.build(col)
-    G.collider("Arena_Wedge", G.box(size, -PLATE[0], size, (0, PLATE[0] / 2, 0)), obj, col)
-    return [obj]
-
-
-def case_rim(top=-0.12):
-    """The keyboard case's rim round the keys (its top a little under theirs)."""
+def build_tiles(col):
     out = []
-    for sx in (-1, 1):
-        out.append(G.box(RIM, top + 1.0, 2 * (HZ + RIM), (sx * (HX + RIM / 2), (top - 1.0) / 2, 0)))
-        out.append(G.box(2 * HX, top + 1.0, RIM, (0, (top - 1.0) / 2, sx * (HZ + RIM / 2))))
+    for k in range(TILES * TILES):
+        m = G.Model("Arena_Tile_%02d" % k)
+        size = tile(m, k)
+        obj = m.build(col)
+        G.collider(obj.name, G.box(size, -PLATE[0], size, (0, PLATE[0] / 2, 0)), obj, col)
+        out.append(obj)
     return out
-
-
-def build_floor(col):
-    m = G.Model("Arena_Floor")
-    # the case: a rim round the keys on a deep tray
-    for bm in case_rim():
-        m.add(bm, "case_hi")
-    m.add(G.box(2 * (HX + RIM), 1.6, 2 * (HZ + RIM), (0, -1.8, 0)), "case")
-    m.add(G.box(2 * (HX + RIM) - 3, 1.2, 2 * (HZ + RIM) - 3, (0, -3.2, 0)), "case")
-    obj = m.build(col)
-    G.collider("Arena_Floor", G.join(case_rim()), obj, col)
-    return obj
-
-
-CANDY_TILE = 0.95     # the candy stripes' tile (metres): the same on the lounge's ring and the arch's pillars
-
-
-def candy_uv(r):
-    """tube(uv=): the whole tiles round a tube of radius r closest to CANDY_TILE (each tile is square)."""
-    return max(1, round(math.tau * r / CANDY_TILE))
-
-
-def rail_posts():
-    """The bridge rails' end posts (z in the lounge's frame); the rails run 0.3 m past them."""
-    return BRIDGE_FROM + 0.6, BRIDGE_TO - 0.42
-
-
-def backstage(m):
-    """The lounge, in its own frame: +z runs over the bridge towards the floor; the exit arch stands at z ARCH_Z. Its
-    floor's top at LOUNGE_Y, the bridge's at BRIDGE_Y."""
-    first = len(m.parts)
-    top = G.cylinder(6.0, -0.5, 0.0, 24)
-    G.uv_planar(top, "y", 4.0)
-    m.add(top, "CheckerFloor")
-    base = G.lathe([(6.0, -0.5), (6.2, -0.8), (5.0, -1.8), (2.0, -2.6), (0.0, -2.8)], 24)
-    m.add(base, "lav", 0.1)
-    # the candy ring round its edge, broken where the bridge comes in (+z), its ends rounded (the stripes the same
-    # size as the arch's pillars': CANDY_TILE)
-    gap = math.asin((BRIDGE_W / 2 + 0.45) / 6.05)
-    arc = [(math.cos(a) * 6.05, 0.0, math.sin(a) * 6.05)
-           for a in (math.pi / 2 + gap + (math.tau - 2 * gap) * k / 28 for k in range(29))]
-    ring = G.round_tube(arc, 0.3, 7, uv=candy_uv(0.3))
-    m.add(ring, "Candy", 0.07)
-    # the bridge: from just inside the lounge's edge to the case's outer edge (no further: it met the keys)
-    z0, z1 = BRIDGE_FROM, BRIDGE_TO
-    y = BRIDGE_Y
-    bridge_from = len(m.parts)
-    bridge = G.box(BRIDGE_W, 0.5, z1 - z0, (0, y - 0.25, (z0 + z1) / 2))
-    G.uv_box(bridge, 2.0)
-    m.add(bridge, "PolkaLemon", 0.08)
-    for sx in (-1, 1):
-        x = sx * (BRIDGE_W / 2 - 0.1)
-        # posts near both ends and in the middle; the rail runs 0.3 m past the end posts both ways (its far tip flush
-        # with the bridge's end)
-        pa, pb = rail_posts()
-        m.add(G.round_tube([(x, y + 0.9, pa - 0.3), (x, y + 0.9, pb + 0.3)], 0.12, 8), "glow_cyan")
-        for z in (pa, (pa + pb) / 2, pb):
-            post = G.cylinder(0.1, y, y + 0.9, 8)
-            G.move(post, (x, 0, z))
-            m.add(post, "white")
-    bridge_to = len(m.parts)
-    # the exit arch: one tube up a candy pillar, round a pink half circle and down the other pillar (one tube cut in
-    # two at the pillars' tops: the same rings either side, seamless), EXIT on top
-    path = [(-2.7, 0.0, ARCH_Z)] + [(math.cos(a) * 2.7, 4.2 + math.sin(a) * 2.7, ARCH_Z)
-                                     for a in (math.pi * (1 - k / 16) for k in range(17))] + [(2.7, 0.0, ARCH_Z)]
-    for keep, mat in ((lambda y: y < 4.2, "Candy"), (lambda y: y > 4.2, "pink")):
-        part = G.tube(path, 0.45, 8, uv=candy_uv(0.45))
-        bmesh.ops.delete(part, geom=[f for f in part.faces if not keep(f.calc_center_median().y)], context="FACES")
-        m.add(part, mat)
-    whole = G.tube(path, 0.45, 8)
-    m.parts.append((G.outline_shell(whole, 0.08), "Ink"))
-    whole.free()
-    # EXIT in big glowing 3D letters standing on the arch's top, read from the floor (+z)
-    word = G.text_mesh("EXIT", 1.5, 0.4, resolution=1)
-    G.move(word, (0, 4.2 + 2.7 + 0.35, ARCH_Z))
-    m.add(word, "glow_white", 0.07)
-    # posts round the lounge (not on the bridge side)
-    for k in range(14):
-        a = math.radians(k / 14 * 360 + 12)
-        if math.cos(a) > 0.6:                   # (not by the bridge)
-            continue
-        post = G.cylinder(0.16, 0.0, 1.0, 8)
-        G.move(post, (math.sin(a) * 5.6, 0, math.cos(a) * 5.6))
-        m.add(post, "white", 0.04)
-        ball = G.sphere(0.3, 0.3, 0.3, 8, 5)
-        G.move(ball, (math.sin(a) * 5.6, 1.2, math.cos(a) * 5.6))
-        m.add(ball, ("glow_pink", "glow_cyan", "glow_lemon")[k % 3], 0.04)
-    # the lounge (all but the bridge) built standing on y 0: down to LOUNGE_Y
-    for i in range(first, len(m.parts)):
-        if not bridge_from <= i < bridge_to:
-            G.move(m.parts[i][0], (0, LOUNGE_Y, 0))
-
-
-def build_backstage(col):
-    m = G.Model("Arena_Backstage")
-    backstage(m)
-    obj = m.build(col)
-    gap = math.asin((BRIDGE_W / 2 + 0.45) / 6.05)
-    pa, pb = rail_posts()
-    rails = [G.box(0.26, 1.03, pb - pa + 0.84, (sx * (BRIDGE_W / 2 - 0.1), BRIDGE_Y + 0.515, (pa + pb) / 2))
-             for sx in (-1, 1)]
-    G.collider("Arena_Backstage", G.join([G.cylinder(6.0, LOUNGE_Y - 0.5, LOUNGE_Y, 16),
-                                          G.box(BRIDGE_W, 0.5, BRIDGE_TO - BRIDGE_FROM,
-                                                (0, BRIDGE_Y - 0.25, (BRIDGE_FROM + BRIDGE_TO) / 2)),
-                                          # the candy ring (a tube 0.3 thick round the edge, open at the bridge)
-                                          G.arc_wall(5.75, 6.35, LOUNGE_Y - 0.3, LOUNGE_Y + 0.3,
-                                                     math.pi / 2 + gap, math.pi / 2 + gap + math.tau - 2 * gap, 20)]
-                                         + rails), obj, col)
-    return obj
 
 
 # --- decor ------------------------------------------------------------------------------------------------------------
@@ -370,7 +265,7 @@ def _truss(m):
 def build_decor(col):
     rng = random.Random(31)
     m = G.Model("Arena_Decor")
-    # speaker towers facing the floor (none towards the backstage's bridge)
+    # speaker towers facing the floor
     for a in TOWERS:
         t = G.Model("_tmp")
         speaker_tower(t, rng)
@@ -438,8 +333,9 @@ def key_lit(m, uv_cell=(0.0, 0.0, 1.0)):
     m.add(keycap(KEY_HALF, KEY_HALF, 0, 0, "", levels=lv, uv_cell=uv_cell), "Keycaps")
 
 
-# seen only from inside: the build's hidden-face cleanup (which looks from outside) would strip them
-SEEN_FROM_INSIDE = ("Arena_Tube",)
+# seen from inside (the tube only from there): the build's hidden-face cleanup (which looks from outside) would strip
+# their inner faces
+SEEN_FROM_INSIDE = ("Arena_Tube", "Arena_Spiral", "Arena_WallDanger", "Arena_WallAim")
 
 
 def build_tube(col):
@@ -466,6 +362,148 @@ def build_key_lit(col):
     m = G.Model("Arena_KeyLit")
     key_lit(m)
     return m.build(col)
+
+
+STAGE_R = 4.0         # the panda's stage: its top's radius (the panda's feet are about 2.2 m apart)
+
+
+def stage(m):
+    """The panda's stage: a round pink top (its top at y 0.03, a hair over the keys') with a glowing rim, tapering
+    underneath to a point like a spinning top, seen from below when the keys round it have fallen."""
+    r = STAGE_R
+    body = G.lathe([(0.0, 0.03), (r - 0.15, 0.03), (r, -0.08), (r, -0.45), (r - 0.6, -0.8), (1.2, -2.6),
+                    (0.0, -2.9)], 48)
+    m.add(body, "pink", 0.08)
+    ring = G.torus(r + 0.05, 0.1, 64, 6)
+    G.move(ring, (0, -0.25, 0))
+    m.add(ring, "glow_lemon")
+    dots = G.torus(r * 0.62, 0.06, 48, 5)
+    G.move(dots, (0, 0.06, 0))
+    m.add(dots, "glow_white")
+
+
+def build_stage(col):
+    m = G.Model("Arena_Stage")
+    stage(m)
+    return m.build(col)
+
+
+def respawn(m):
+    """The respawn cloud: a round cloud with a flat white top (at y 0) to stand on, puffs all round its rim and
+    under it."""
+    r = RESPAWN["r"]
+    rng = random.Random(9)
+    top = G.cylinder(r, -0.7, 0.0, 32)
+    m.add(top, "white", 0.06)
+    for k in range(10):
+        yaw = 360 * k / 10
+        t = G.Model("_puff")
+        cloud_puff(t, 0, 0, 0, 1.25, rng, 2)
+        for bm, mat in t.parts:
+            G.move(bm, (0, -0.55, r), rot=(0, 90, 0))      # (its length round the rim)
+            G.move(bm, (0, 0, 0), rot=(0, yaw, 0))
+            m.parts.append((bm, mat))
+    cloud_puff(m, 0, -1.7, 0, 2.6, rng, 3)
+
+
+def build_respawn(col):
+    m = G.Model("Arena_Respawn")
+    respawn(m)
+    obj = m.build(col)
+    G.collider("Arena_Respawn", G.cylinder(RESPAWN["r"], -0.7, 0.0, 16), obj, col)
+    return obj
+
+
+SPIRAL = {"r0": 4.4, "r1": 2.2, "h": 9.0, "turns": 3.0, "w": 1.0, "tile": 2.5, "rings": (4.9, 4.0)}
+
+
+def _ribbon(pts, widths, tile):
+    """A ribbon standing along a path (points (x, y, z) round the y axis), each point's width up and down, as two
+    layers (one facing out from the axis, one in, so it shows from both sides): u along it (one texture tile every
+    `tile` metres), v across."""
+    out = []
+    along = [0.0]
+    for i in range(1, len(pts)):
+        along.append(along[-1] + math.dist(pts[i - 1], pts[i]))
+    for inward in (False, True):
+        bm = G.new()
+        uv = bm.loops.layers.uv.active
+        lo = [bm.verts.new((x, y - w / 2, z)) for (x, y, z), w in zip(pts, widths)]
+        hi = [bm.verts.new((x, y + w / 2, z)) for (x, y, z), w in zip(pts, widths)]
+        for i in range(len(pts) - 1):
+            f = bm.faces.new((lo[i], lo[i + 1], hi[i + 1], hi[i]))
+            f.normal_update()
+            c = f.calc_center_median()
+            if (c.x * f.normal.x + c.z * f.normal.z > 0) == inward:
+                f.normal_flip()
+            for l in f.loops:
+                k = i if l.vert in (lo[i], hi[i]) else i + 1
+                l[uv].uv = (along[k] / tile, 0.0 if l.vert in (lo[i], lo[i + 1]) else 1.0)
+        bm.normal_update()
+        out.append(bm)
+    return out
+
+
+def spiral(m):
+    """The disco spin's spiral: a thin warm white line of light winding up round the panda, in a ribbon of glitter
+    glowing round it, narrowing as it rises; two rings of light round its foot, flat on the floor."""
+    S = SPIRAL
+    n = 220
+    pts, widths = [], []
+    for i in range(n + 1):
+        t = i / n
+        a = t * S["turns"] * math.tau
+        r = S["r0"] + (S["r1"] - S["r0"]) * t
+        pts.append((math.sin(a) * r, 0.25 + t * S["h"], math.cos(a) * r))
+        widths.append(S["w"] * (1 - 0.45 * t))
+    for bm in _ribbon(pts, widths, S["tile"]):
+        m.add(bm, "Spiral")
+    m.add(G.round_tube(pts, 0.05, 6), "glow_warm")
+    for r in S["rings"]:
+        # a band of glitter lying on the floor round it (u round it, a whole number of tiles), a line of light in it
+        tiles = max(1, round(math.tau * r / S["tile"]))
+        band = G.new()
+        uv = band.loops.layers.uv.active
+        seg = 64
+        vs = [(band.verts.new((math.sin(a) * (r - 0.45), 0.04, math.cos(a) * (r - 0.45))),
+               band.verts.new((math.sin(a) * (r + 0.45), 0.04, math.cos(a) * (r + 0.45))))
+              for a in (math.tau * k / seg for k in range(seg))]
+        for k in range(seg):
+            (a0, b0), (a1, b1) = vs[k], vs[(k + 1) % seg]
+            f = band.faces.new((a0, a1, b1, b0))
+            f.normal_update()
+            if f.normal.y < 0:
+                f.normal_flip()
+            for l in f.loops:
+                u = (k + (1 if l.vert in (a1, b1) else 0)) / seg * tiles
+                l[uv].uv = (u, 0.0 if l.vert in (a0, a1) else 1.0)
+        band.normal_update()
+        m.add(band, "Spiral")
+        ring = G.torus(r, 0.05, 64, 6)
+        G.move(ring, (0, 0.06, 0))
+        m.add(ring, "glow_warm")
+
+
+def build_spiral(col):
+    m = G.Model("Arena_Spiral")
+    spiral(m)
+    return m.build(col)
+
+
+def mark_wall(m, mat):
+    """A see-through wall of light round a mark on the floor: an open cylinder (radius 1, 1 m tall) standing on the
+    origin, brightest at the floor, fading out upwards, seen from inside and out."""
+    for bm in beam_cone(1.0, 1.0, 0.0, 1.0, 0.0, 1.0, seg=40):
+        m.add(bm, mat)
+
+
+def build_mark_walls(col):
+    out = []
+    for name, mat in (("Arena_WallDanger", "WallDanger"), ("Arena_WallAim", "WallAim")):
+        m = G.Model(name)
+        mark_wall(m, mat)
+        out.append(m.build(col))
+    return out
 
 
 def disco_tiles(m, b, rng):
@@ -505,14 +543,14 @@ def arena_clouds():
     """The clouds round the floor: (x, y, z, size, seed, balls) each, like the lobby's sky clouds - all round it, well
     out past the speaker towers and trusses (24 - 46 m past the floor's edge), never below the floor (the player can't
     see under it): each cloud's bottom from level with the floor to 14 m over it, inside the scene's square and clear
-    of the backstage's side."""
+    of the respawn cloud's side."""
     rng = random.Random(77)
     out = []
     for _ in range(2000):
         if len(out) == 28:
             break
         a = rng.uniform(0, 360)
-        if abs(((a - BRIDGE) + 180) % 360 - 180) < 25:
+        if abs(((a - RESPAWN_DIR) + 180) % 360 - 180) < 25:
             continue
         size = rng.uniform(4, 7)
         x, z = ring_pt(a, rng.uniform(24, 46))
@@ -537,6 +575,7 @@ def build_clouds(col):
 
 
 def build_all(col):
-    return (build_wedges(col) + [build_floor(col), build_pad(col), build_key_lit(col), build_backstage(col),
-                                 build_decor(col), build_disco(col), build_clouds(col), build_tube(col)]
+    return (build_tiles(col) + [build_pad(col), build_key_lit(col), build_respawn(col),
+                                build_decor(col), build_disco(col), build_clouds(col), build_tube(col),
+                                build_stage(col), build_spiral(col)] + build_mark_walls(col)
             + build_floaties(col))

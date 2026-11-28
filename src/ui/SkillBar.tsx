@@ -6,11 +6,13 @@ import { useInteraction } from './interaction'
 // The players' skills at the bottom of the screen during the fight, a slot each: its icon (both icons share one
 // picture, each slot showing its half), its key in a badge in the corner, and while it cools down a see-through dark
 // mask over the icon whose top slides down as it gets ready, with the seconds left big in the middle on a navy disc
-// (readable over the bright icon). Like the icons (stickers in thick navy ink), each slot has a thick navy outline, red
-// while aiming it. Filled in by src/client/skills.ts.
+// (readable over the bright icon). Like the icons (stickers in thick navy ink), each slot has a thick navy outline, warm
+// white while aiming it. They slide up into place as the fight starts (with the boss's panel coming down:
+// src/ui/FightHud.tsx) and back down after. Filled in by src/client/skills.ts (the slide: src/client/fightHud.ts).
 
 export interface State {
   hidden: boolean
+  bottom: number
   frame1: { r: number; g: number; b: number; a: number }
   shade1: number
   cooldown1: string
@@ -21,6 +23,7 @@ export interface State {
 
 export const state: State = {
   hidden: true,
+  bottom: 36,
   frame1: { r: 0.14, g: 0.08, b: 0.32, a: 1 },
   shade1: 0,
   cooldown1: '',
@@ -91,7 +94,7 @@ export function SkillBar() {
     <UiEntity
       uiTransform={{
         positionType: 'absolute',
-        position: { bottom: 36 },
+        position: { bottom: state.bottom },
         width: '100%',
         height: 100,
         justifyContent: 'center'

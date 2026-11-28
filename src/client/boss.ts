@@ -4,10 +4,11 @@ import {
 } from '@dcl/sdk/ecs'
 import { Color3, Color4, Quaternion, Vector3 } from '@dcl/sdk/math'
 
-import { BOSS, SHIELD, startPose } from '../shared/fight'
+import { BOSS, CHASE, SHIELD, startPose } from '../shared/fight'
 import { ARENA } from '../shared/layout'
 import { Phase, isCombat } from '../shared/schemas'
 import { arenaLoaded } from './arena'
+import { attackLook } from './attackFx'
 import { after, confettiBurst, stopVictoryShower, victoryShower } from './fx'
 import { currentPlace } from './places'
 import { amps, boss, bossPose, party, serverNow } from './state'
@@ -15,17 +16,24 @@ import { amps, boss, bossPose, party, serverNow } from './state'
 /**
  * Megapaw from moment to moment, drawn by every client from the synced fight. The panda is one rigged model
  * (asset_pipeline/models/boss_rig.py) and its moves are clips in it, played here. It stands where the server has it
- * (glided there smoothly), facing the way it does, and stomps after the player it chases with its Walk; standing, it
- * dances; dizzy it sinks,
- * slumps and wobbles; beaten it spins its head, flings up its arms, swells and bursts into confetti. Headphones-on puts a bubble
- * shield round it with three heart amps floating round the floor.
+ * (glided there smoothly), facing the way it does, and stomps after the player it chases with its Walk (played as fast
+ * as it goes: its feet keep up with the floor); standing, it dances; attacking, it does the attack's move
+ * (src/client/attackFx.ts attackLook: its glitter dance, its spin, each slam from its start, gone while it glitches
+ * and then at once where it is back, never gliding there); dizzy it sinks, slumps and wobbles; beaten it spins its
+ * head, flings up its arms, swells and bursts into confetti. Headphones-on puts a bubble shield round it with three
+ * heart amps floating round the floor.
  *
  * The pieces are the composite's (asset_pipeline/scene.py: arena:Boss, the panda on it, arena:Amp i).
  */
 
 const TEX = 'assets/scene/models/textures/'
 /** the clips that make up its moment-to-moment look (one plays at a time) */
-const MOVES = ['Dance', 'Walk', 'Dizzy', 'Defeat']
+const MOVES = ['Dance', 'Walk', 'Dizzy', 'Defeat', 'Shuffle', 'Spin', 'Slam', 'SlamWide']
+/** the moves played once (the others loop) */
+const ONCE = ['Defeat', 'Slam', 'SlamWide']
+/** the Walk clip's speed: it takes a step (asset_pipeline/models/boss_rig.py: 2.2 m at full size) every two beats at
+ * 128 BPM; played so its steps cover the ground at the chase's speed */
+const WALK_SPEED = (CHASE.speed * ((2 * 60) / 128)) / (2.2 * BOSS.scale)
 /** how fast the drawn boss catches up with the synced pose (per second) */
 const FOLLOW = 5
 
@@ -37,6 +45,8 @@ let lastRun = -1
 let lastPhase = -1
 let height = BOSS.y
 let move = ''
+/** the slam wave playing (each starts the clip again) */
+let slamWave = -1
 /** the boss as drawn (glided after the synced pose); snapped there on a new party */
 const drawn = startPose()
 let snap = true
@@ -58,11 +68,24 @@ function parts(): Parts | null {
   }
   Animator.createOrReplace(model, {
     states: [
-      ...MOVES.map((clip) => ({ clip, playing: false, loop: clip !== 'Defeat', speed: 1, weight: 1 }))
+      ...MOVES.map((clip) => ({
+        clip, playing: false, loop: !ONCE.includes(clip), speed: clip === 'Walk' ? WALK_SPEED : 1, weight: 1
+      }))
     ]
   })
   P = { root, model, amps: ampEnts as Entity[] }
   return P
+}
+
+/** Every move stopped (a once-only move then plays again from its start: stopped for a frame and started again,
+ * both are changes the renderer sees; setting it to start again while it plays is no change, and was missed). */
+function stopAll(p: Parts) {
+  move = ''
+  for (const name of MOVES) {
+    const st = Animator.getClip(p.model, name)
+    st.playing = false
+    st.shouldReset = false
+  }
 }
 
 /** Play one of the moves (the others stop); nothing changes if it already plays. */
@@ -110,9 +133,11 @@ function resetBoss(p: Parts) {
   snap = true
 }
 
-/** Where the boss stands and faces: glided after the synced pose (snapped there after a reset). */
-function placeBoss(p: Parts, dt: number) {
-  const s = bossPose()
+/** Where the boss stands and faces: glided after the synced pose (snapped there after a reset, while it is hidden, or
+ * to `at`: where the attack has it), turned on by `spin` degrees (its ballerina spin). */
+function placeBoss(p: Parts, dt: number, spin: number, at: { x: number; z: number; face: number } | null) {
+  if (at) snap = true
+  const s = at ?? bossPose()
   const k = snap ? 1 : 1 - Math.exp(-dt * FOLLOW)
   snap = false
   drawn.x += (s.x - drawn.x) * k
@@ -122,7 +147,7 @@ function placeBoss(p: Parts, dt: number) {
   t.position = Vector3.create(drawn.x, height, drawn.z)
   t.scale = Vector3.create(BOSS.scale, BOSS.scale, BOSS.scale)          // (the shield on it with it)
   // the model's face looks down its -z: turned so that is the way it faces
-  t.rotation = Quaternion.fromEulerDegrees(0, drawn.face + 180, 0)
+  t.rotation = Quaternion.fromEulerDegrees(0, drawn.face + 180 + spin, 0)
 }
 
 /** Beaten: it spins its head, flings up its arms, swells, and bursts into confetti. */
@@ -193,16 +218,29 @@ export function setupBoss() {
     }
     drawAmps(p, dt)
     const sh = shieldOf(p.root)
-    show(sh, !!b?.shielded && isCombat(ph) && !dying)
+    const look = attackLook()
+    // (the bubble goes with the panda: not left standing where it glitched away)
+    show(sh, !!b && (b.shielded || b.immune) && isCombat(ph) && !dying && !look.hidden)
     if (dying) return
-
     const dizzy = !!b && b.dizzyUntil > now
     const target = dizzy ? BOSS.y - BOSS.staggerDrop : BOSS.y
     height += (target - height) * (1 - Math.exp(-dt * 4))
-    placeBoss(p, dt)
-
-    // dizzy it slumps; walking it stomps, standing it dances
+    if (look.hidden) snap = true
+    placeBoss(p, dt, look.spin, look.at)
+    show(p.model, !look.hidden)
+    // dizzy it slumps; attacking it does the attack's move (each slam from its start: stopped a frame first); walking
+    // it stomps, standing it dances
     if (dizzy) play(p, 'Dizzy')
-    else play(p, isCombat(ph) && bossPose().walking ? 'Walk' : 'Dance')
+    else if (look.clip) {
+      if (ONCE.includes(look.clip) && look.wave !== slamWave) {
+        slamWave = look.wave
+        stopAll(p)
+        return
+      }
+      play(p, look.clip)
+    } else {
+      slamWave = -1
+      play(p, isCombat(ph) && bossPose().walking ? 'Walk' : 'Dance')
+    }
   })
 }

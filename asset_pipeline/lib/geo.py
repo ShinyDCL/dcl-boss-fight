@@ -6,7 +6,6 @@ parts and joins them, and can add the comic outline: an inverted hull (the mesh 
 inside out), drawn in flat navy, so every silhouette gets a thick ink line like the reference illustrations.
 """
 import math
-import os
 
 import bmesh
 import bpy
@@ -698,41 +697,6 @@ def to_object(bm, name, materials, collection, smooth=True):
     if SOFT in me.attributes:
         me.attributes.remove(me.attributes[SOFT])
     return obj
-
-
-FONT = r"C:\Windows\Fonts\ARLRDBD.TTF"     # Arial Rounded MT Bold: chunky, rounded letters (built-in font if absent)
-
-
-def text_mesh(text, height, depth, resolution=3):
-    """3D letters: `text` in the xy plane, its capitals about `height` tall, standing on y 0, centred on x, `depth` thick
-    (z from -depth / 2 to depth / 2), reading left to right seen from +z. resolution: points per curve segment of the
-    glyphs (low: few triangles)."""
-    cu = bpy.data.curves.new("_text", "FONT")
-    cu.body = text
-    if os.path.exists(FONT):
-        cu.font = bpy.data.fonts.load(FONT, check_existing=True)
-    cu.size = height / 0.72                      # a font's capitals are about 0.72 of its size
-    cu.extrude = depth / 2
-    cu.align_x = "CENTER"
-    cu.align_y = "BOTTOM_BASELINE"
-    cu.resolution_u = resolution
-    ob = bpy.data.objects.new("_text", cu)
-    bpy.context.scene.collection.objects.link(ob)
-    me = bpy.data.meshes.new_from_object(ob.evaluated_get(bpy.context.evaluated_depsgraph_get()))
-    bpy.data.objects.remove(ob)
-    bpy.data.curves.remove(cu)
-    bm = bmesh.new()
-    bm.from_mesh(me)
-    bpy.data.meshes.remove(me)
-    bm.loops.layers.uv.verify()
-    # Blender's text lies in its xy plane reading along +x; here x runs the other way for a viewer at +z (the
-    # Decentraland frame is left-handed): mirror x
-    for v in bm.verts:
-        v.co.x = -v.co.x
-    bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-5)
-    bmesh.ops.triangulate(bm, faces=[f for f in bm.faces if len(f.verts) > 4])
-    fix(bm)
-    return bm
 
 
 def soft_all(bm):

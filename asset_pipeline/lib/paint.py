@@ -9,6 +9,9 @@ from tex import (BLUSH, BUBBLE, CREAM, CYAN, INK, INK2, LAV, LEMON, LILAC, MINT,
 
 PBLACK = hexc("231a36")      # the panda's black: a deep plum, so it reads as black next to the navy ink
 BERRY = hexc("c2187a")
+DANGER = hexc("ff3b6b")      # the boss's danger red, a pinkish red (its horde; src/client/attackFx.ts DANGER)
+KEY_RED = hexc("f0205a")     # the horde's keycaps: the danger red a little deeper (lit by the sun, it pales)
+WARM = hexc("fff0d2")        # warm white (the disco spin's glitter, the players' own aiming circles)
 
 
 # --- flat swatches (one 256 px atlas, 16 px cells) --------------------------------------------------------------------
@@ -20,7 +23,7 @@ SWATCHES = {
     # glowing (the Glow material)
     "glow_pink": PINK, "glow_cyan": CYAN, "glow_lemon": LEMON, "glow_white": WHITE,
     # new colours go at the end: a cell's place is in every model's UVs (inserting one would change them all)
-    "berry": BERRY,
+    "berry": BERRY, "glow_warm": WARM,
 }
 SW_SIZE, SW_CELL = 256, 16
 
@@ -215,13 +218,19 @@ def model_textures():
         "aura": aura(),
         "keycaps": keycaps(),
         "swirl_bw": swirl(512, (PBLACK, WHITE, WHITE), ink=PBLACK),
+        # the disco spin's spiral of glitter; the walls of light round the warnings on the floor (red) and the players'
+        # aiming circles (warm white); the horde's angry keycaps
+        "spiral": spiral_band(),
+        "wall_danger": wall_glow(DANGER),
+        "wall_aim": wall_glow(WARM),
+        "key_angry": key_angry(),
     }
 
 
 # --- the arena's keycaps: dark slate caps with white legends, like a real keyboard ---------------------------------
 # The legends come from lib/legends.png (rendered by asset_pipeline/legends.py): LEGEND_GRID x LEGEND_GRID cells in
 # the order of KEY_LEGENDS.
-KEY_LEGENDS = list("ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789") + ["UP", ""]
+KEY_LEGENDS = list("ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789") + ["UP", "", ">:("]
 LEGEND_GRID = 8
 KEY_BODY = hexc("2b313c")
 KEY_TEXT = hexc("ffffff")
@@ -300,7 +309,98 @@ def scene_textures():
         # the aiming circle and the shockwave ring side by side (src/client/skillFx.ts UV: which is where)
         "fx_rings.png": np.concatenate([target_ring(), shock_ring()], axis=1),
         "ui_skills.png": skill_icons(),
+        "fx_glint.png": glint(),
+        "ui_hud.png": hud_icons(),
+        "ui_vignette.png": vignette(),
+        "fx_fire.png": fire(),
     }
+
+
+def key_angry(size=256):
+    """The horde's keycaps (one cell: the whole image): the danger red, a touch lighter towards the middle, an angry
+    face typed on it in white (>:( turned on its side: brows, eyes, a frown; legends.py), its corner plain red (the
+    keys' sides)."""
+    img = canvas(size, size, KEY_RED)
+    x, y = coords(size, size, -1, 1, -1, 1)
+    shade = (0.92 + 0.12 * np.clip(1 - np.hypot(x, y) * 0.8, 0, 1))[..., None]
+    img[..., :3] = np.clip(img[..., :3] * shade, 0, 1)
+    blend(img, legend_at(KEY_LEGENDS.index(">:("), size), WHITE)
+    return img
+
+
+def spiral_band(w=512, h=128, seed=11):
+    """The disco spin's spiral of glitter, along its ribbon (u along it, repeating; v across): a bright warm white line
+    down its middle in a soft glow, glitter twinkles and specks scattered round it, thickest near the line; whiter
+    where brightest. Alpha carries it (blended)."""
+    rng = np.random.default_rng(seed)
+    img = canvas(w, h, WARM, 1.0)
+    x, y = coords(w, h, 0, 1, -1, 1)
+    a = np.exp(-(y / 0.06) ** 2) + np.exp(-(y / 0.3) ** 2) * 0.28
+    for n, r0, r1 in ((70, 2.5, 7.0), (320, 0.6, 1.6)):
+        for _ in range(n):
+            cx, cy, r = rng.uniform(0, 1), float(np.clip(rng.normal(0, 0.36), -0.85, 0.85)), rng.uniform(r0, r1)
+            dx = np.abs((x - cx + 0.5) % 1 - 0.5) * w / r       # (in the twinkle's own size, either way)
+            dy = np.abs(y - cy) * h / 2 / r
+            tw = np.exp(-(dx ** 2 + dy ** 2) * 1.5) + np.exp(-dx * 1.2 - dy * 9) + np.exp(-dy * 1.2 - dx * 9)
+            a = np.maximum(a, np.clip(tw, 0, 1) * rng.uniform(0.6, 1.0))
+    a *= np.clip((1 - np.abs(y)) / 0.12, 0, 1)
+    img[..., 3] = np.clip(a, 0, 1)
+    k = np.clip(a - 0.6, 0, 0.4)[..., None] / 0.4
+    img[..., :3] = img[..., :3] * (1 - k) + WHITE * k
+    return img
+
+
+def wall_glow(color, w=128, h=128, seed=5):
+    """A see-through wall of light standing round a mark on the floor (u round it, v up): `color`, strongest at the
+    floor and fading out upwards, a few brighter streaks running up it. Alpha carries it (blended)."""
+    rng = np.random.default_rng(seed)
+    img = canvas(w, h, color, 1.0)
+    x, y = coords(w, h, 0, 1, 0, 1)                  # y: 0 at the top of the image (the wall's top)
+    streak = np.zeros_like(x)
+    for _ in range(10):
+        c, wd = rng.uniform(0, 1), rng.uniform(0.01, 0.03)
+        streak = np.maximum(streak, np.exp(-((np.abs((x - c + 0.5) % 1 - 0.5)) / wd) ** 2))
+    img[..., 3] = np.clip((0.5 + 0.5 * streak) * y ** 1.7 * 0.8, 0, 1)
+    img[:2, :, 3] = 0.0
+    return img
+
+
+def vignette(w=256, h=144):
+    """A frame round the screen's edge (the UI tints it: red as a player is hit, grey while they are out): white,
+    clear over the middle, thickening out to the edges, most in the corners."""
+    img = canvas(w, h, WHITE, 0.0)
+    x, y = coords(w, h, -1, 1, -1, 1)
+    d = (np.abs(x) ** 3 + np.abs(y) ** 3) ** (1 / 3)
+    img[..., 3] = np.clip((d - 0.62) / 0.4, 0, 1) ** 1.4
+    return img
+
+
+def fire(w=256, h=256, seed=21):
+    """The boss's walls of fire (u along a wall, repeating; v up, repeating: the scene scrolls it up so the flames
+    lick upwards): tongues of flame rising from a white-hot base through lemon to hot pink and the danger red,
+    licking up unevenly and fading out at their tips. Alpha carries it (blended)."""
+    rng = np.random.default_rng(seed)
+    img = canvas(w, h, WHITE, 1.0)
+    x, y = coords(w, h, 0, 1, 0, 1)                  # y: 0 at the top
+    # the flames' height along the wall: a few waves (whole numbers round the tile, so it repeats), plus tongues
+    top = np.full_like(x, 0.55)
+    for k, amp in ((2, 0.08), (3, 0.07), (5, 0.06), (8, 0.05), (13, 0.035)):
+        top += amp * np.sin(math.tau * (k * x + rng.uniform(0, 1)))
+    # (the noise up the wall repeats too: the scene scrolls it)
+    wob = sum(amp * np.sin(math.tau * (k * y + rng.uniform(0, 1)) + math.tau * kx * x)
+              for k, kx, amp in ((2, 1, 0.05), (3, 2, 0.04), (5, 3, 0.03)))
+    h_up = np.maximum(1 - y + wob * y, 0.0)           # height over the bottom (the base itself steady)
+    f = np.clip(h_up / np.maximum(top, 0.2), 0, 1.4)  # 0 at the base, 1 at the tip
+    heat = np.clip(1 - f, 0, 1)
+    cols = [(0.0, DANGER), (0.35, PINK), (0.65, LEMON), (0.85, WHITE), (1.0, WHITE)]
+    rgb = np.zeros(x.shape + (3,), np.float32)
+    for (t0, c0), (t1, c1) in zip(cols, cols[1:]):
+        k = np.clip((heat - t0) / (t1 - t0), 0, 1)[..., None]
+        inside = ((heat >= t0) & (heat <= t1))[..., None]
+        rgb = np.where(inside, np.asarray(c0) * (1 - k) + np.asarray(c1) * k, rgb)
+    img[..., :3] = rgb
+    img[..., 3] = np.clip((1.15 - f) / 0.35, 0, 1)
+    return img
 
 
 def shock_ring(size=256):
@@ -395,6 +495,49 @@ def confetti(size=128):
     return img
 
 
+
+
+def glint(size=512):
+    """The glitter strike's star: a sharp four-point glint (long thin rays across, the level one longest, two faint
+    short ones on the diagonals, a white-hot core) with a thin ring round it, white on clear (the scene tints it)."""
+    img = canvas(size, size, WHITE, 0.0)
+    x, y = coords(size, size, -1, 1, -1, 1)
+    ax, ay = np.abs(x), np.abs(y)
+    r = np.hypot(x, y)
+    core = np.exp(-(r / 0.09) ** 2) * 1.4 + np.exp(-(r / 0.25) ** 2) * 0.45
+    rays = np.exp(-ax * 3.2 - ay * 36) + np.exp(-ay * 4.5 - ax * 36) * 0.9
+    u, v = (x + y) / math.sqrt(2), (x - y) / math.sqrt(2)
+    diag = (np.exp(-np.abs(u) * 9 - np.abs(v) * 80) + np.exp(-np.abs(v) * 9 - np.abs(u) * 80)) * 0.45
+    ring = np.exp(-((r - 0.52) / 0.012) ** 2) * 0.7 * np.clip(1 - r, 0, 1) * 2
+    a = np.clip(core + rays + diag + ring, 0, 1)
+    a *= np.clip((1 - r) / 0.08, 0, 1)                 # nothing reaching the edge
+    img[..., 3] = a
+    return img
+
+
+def hud_icons(size=128):
+    """The fight's little HUD icons side by side, each a size square on clear, stickers in thick navy ink like the
+    skills' icons: a full heart (pink, a white glint), an empty heart (a dark hollow)."""
+    out = canvas(size * 2, size, WHITE, 0.0)
+    x, y = coords(size, size, -1.15, 1.15, -1.15, 1.15)
+    px = 3 / size
+
+    def sticker(img, sdf, fill, alpha=1.0, ink=0.09):
+        blend(img, cover(sdf(x - 0.06, y - 0.07) - ink, px * 3) * 0.35, INK, 1)
+        blend(img, cover(sdf(x, y) - ink, px), INK, 1)
+        blend(img, cover(sdf(x, y), px) * alpha, fill)
+
+    def cell():
+        return canvas(size, size, WHITE, 0.0)
+
+    img = cell()
+    sticker(img, lambda a, b: sd_heart(a, b, 0, -0.06, 1.5), PINK)
+    blend(img, cover(sd_circle(x, y, -0.34, -0.36, 0.13), px), WHITE)
+    out[:, :size] = img
+    img = cell()
+    sticker(img, lambda a, b: sd_heart(a, b, 0, -0.06, 1.5), hexc("3a2c5c"), 0.85)
+    out[:, size:2 * size] = img
+    return out
 
 
 def glitter(size=256):

@@ -27,11 +27,10 @@ const FLOOR = ARENA.y + 0.07
 const FLAT = Quaternion.fromEulerDegrees(90, 0, 0)
 const PINK = Color3.create(1, 0.35, 0.75)
 const LILAC = Color3.create(0.7, 0.45, 1)
-const RED = Color3.create(1, 0.25, 0.35)
 const BLUE = Color3.create(0.3, 0.65, 1)
 const PLAIN = Color3.create(1, 1, 1)
-/** the circle's colour, aiming and cast, for every skill */
-export const AIM = RED
+/** the circle's colour, aiming and cast, for every skill: warm white (red is the boss's danger colour) */
+export const AIM = Color3.create(1, 0.93, 0.8)
 
 /**
  * Where each picture is in its file, as a plane's corners (u, v: 0..1, v up), both its faces: two files hold two

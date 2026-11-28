@@ -3,16 +3,17 @@ import { syncEntity } from '@dcl/sdk/network'
 
 import { ARENA } from '../shared/layout'
 import {
-  CHASE, HP, SHIELD, SKILLS, TEXT, ampPositions, bossHpFor, skillHitsBoss, startPose
+  CHASE, DIZZY_DAMAGE, HP, SHIELD, SKILLS, TEXT, ampPositions, bossHpFor, skillHitsBoss, startPose
 } from '../shared/fight'
 import { room } from '../shared/messages'
 import { Amps, Boss, BossPose, Member, SYNC } from '../shared/schemas'
+import { killInCircle } from './horde'
 
 /**
- * The boss on the server: its health, its shield and the heart amps holding it up, what each skill
- * hit, and its chase
- * (shared/fight.ts CHASE: who it stomps after, where it stands). The party (server.ts) decides when the fight starts
- * and ends; this keeps the boss's side of it.
+ * The boss on the server: its health, its shield and the heart amps holding it up, what each skill hit (the horde's
+ * keycaps too: server/horde.ts), and its chase (shared/fight.ts CHASE: who it stomps after, where it stands; it
+ * stands still while it attacks: server/attacks.ts). The party (server.ts) decides when the fight starts and ends;
+ * this keeps the boss's side of it.
  */
 
 let bossEnt: Entity
@@ -27,8 +28,6 @@ let syncedAt = 0
 /** skills cast, not yet landed: which (SKILLS index), where, when they land, by whom (their member and address) */
 type Cast = { kind: number; x: number; z: number; at: number; member: Entity; from: string }
 let casts: Cast[] = []
-/** health healed behind the shield, not yet whole */
-let healCarry = 0
 let shieldUpAt = 0
 let shieldDownAt = 0
 
@@ -40,7 +39,7 @@ export function announce(text: string, sub = '', tone = 0) {
 
 export function initBoss() {
   bossEnt = engine.addEntity()
-  Boss.create(bossEnt, { hp: bossHpFor(1), maxHp: bossHpFor(1), shielded: false, dizzyUntil: 0 })
+  Boss.create(bossEnt, { hp: bossHpFor(1), maxHp: bossHpFor(1), shielded: false, immune: false, dizzyUntil: 0 })
   syncEntity(bossEnt, [Boss.componentId], SYNC.boss)
   ampsEnt = engine.addEntity()
   Amps.create(ampsEnt, { active: false, hp: [0, 0, 0], maxHp: 1, pts: [] })
@@ -77,15 +76,40 @@ export function stopChase() {
   syncPose(0)
 }
 
+/** Where it stands and faces now. */
+export function bossPose() {
+  return pose
+}
+
+/** Put it at (x, z) facing `face` at once (the glitch: it is back at one of its copies). */
+export function moveBoss(x: number, z: number, face: number) {
+  pose.x = x
+  pose.z = z
+  pose.face = face
+  syncPose(0)
+}
+
+/** Turn it to face `face` (degrees, 0 towards +z) at once (the slam: a paw towards its target). */
+export function faceBoss(face: number) {
+  pose.face = ((face % 360) + 360) % 360
+  syncPose(0)
+}
+
 /**
- * The chase's tick: every so often a new player to stomp after, at random (`players`: the party's addresses), then
- * turn to them and stomp closer (`positionOf`: where the server sees a player, or null). Dizzy, it stands.
+ * The chase's tick: every so often a new player to stomp after, at random (`players`: the party's addresses still
+ * in), then turn to them and stomp closer (`positionOf`: where the server sees a player, or null). Dizzy, or `still`
+ * (attacking), it stands.
  */
 export function tickChase(
-  dt: number, now: number, players: string[], positionOf: (a: string) => { x: number; z: number } | null
+  dt: number, now: number, players: string[], positionOf: (a: string) => { x: number; z: number } | null, still: boolean
 ) {
   const wasWalking = walking
   const lastTarget = target
+  if (still) {
+    walking = false
+    if (walking !== wasWalking || now - syncedAt >= CHASE.syncMs * 5) syncPose(now)
+    return
+  }
   if (!players.includes(target) || now >= pickAt) {
     const others = players.filter((a) => a !== target)
     const from = others.length ? others : players
@@ -123,9 +147,9 @@ export function resetBoss(n: number) {
   b.maxHp = bossHpFor(n)
   b.hp = b.maxHp
   b.shielded = false
+  b.immune = false
   b.dizzyUntil = 0
   Amps.getMutable(ampsEnt).active = false
-  healCarry = 0
   shieldUpAt = 0
   shieldDownAt = 0
   casts = []
@@ -153,8 +177,13 @@ export function shielded() {
   return Boss.get(bossEnt).shielded
 }
 
-function dizzy(now: number) {
+export function dizzy(now: number) {
   return Boss.get(bossEnt).dizzyUntil > now
+}
+
+/** Immune while its horde is out. */
+export function setImmune(on: boolean) {
+  Boss.getMutable(bossEnt).immune = on
 }
 
 /** Headphones on: the shield goes up, three amps appear round the floor (`say`: announce it). */
@@ -166,7 +195,6 @@ export function shieldUp(n: number, now: number, say = true) {
   a.hp = [hp, hp, hp]
   a.pts = ampPositions(Math.floor(Math.random() * 360))
   Boss.getMutable(bossEnt).shielded = true
-  healCarry = 0
   shieldUpAt = now
   if (say) announce(TEXT.shield[0], TEXT.shield[1], 2)
   log('shield up')
@@ -189,20 +217,12 @@ export function shieldDue(now: number) {
   return !shielded() && now - Math.max(shieldDownAt, shieldUpAt) > SHIELD.againMs
 }
 
-/** The shield's tick: the boss heals behind it; it falls when every amp is popped, or bursts after a while. */
-export function tickShield(dt: number, now: number) {
+/** The shield's tick: it falls when every amp is popped (the boss dizzy), or bursts after a while (not dizzy). */
+export function tickShield(now: number) {
   if (!shielded()) return
   const a = Amps.get(ampsEnt)
   if (a.hp.every((v) => v <= 0)) return shieldDown(now, true)
-  if (now - shieldUpAt > SHIELD.holdMs) return shieldDown(now, false)
-  const b = Boss.get(bossEnt)
-  healCarry += b.maxHp * SHIELD.healPerSec * dt
-  if (healCarry >= 1) {
-    const add = Math.floor(healCarry)
-    healCarry -= add
-    const bm = Boss.getMutable(bossEnt)
-    bm.hp = Math.min(bm.maxHp, bm.hp + add)
-  }
+  if (now - shieldUpAt > SHIELD.holdMs) shieldDown(now, false)
 }
 
 /** The boss takes up to `amount` (no more than it has left), credited to the member; what it took. */
@@ -233,7 +253,8 @@ function hurtAmp(hp: number[], i: number, d: number) {
   return took
 }
 
-/** The skills landing now: the boss (unless shielded) and any heart amp in the circle hurt; the caster told what. */
+/** The skills landing now: the boss (unless shielded or immune; double while dizzy), any heart amp and any of the
+ * horde in the circle hurt; the caster told what. */
 export function tickSkills(now: number) {
   const due = casts.filter((c) => c.at <= now)
   if (!due.length) return
@@ -251,19 +272,22 @@ export function tickSkills(now: number) {
       }
       Amps.getMutable(ampsEnt).hp = hp
     }
+    const kills = killInCircle(c.x, c.z, skill.radius)
     if (skillHitsBoss(skill, c.x, c.z, pose)) {
-      if (shielded()) hit = 2
+      const b = Boss.get(bossEnt)
+      if (b.shielded || b.immune) hit = 2
       else {
         hit = 1
-        dmg += hurtBoss(c.member, skill.damage)
+        dmg += hurtBoss(c.member, skill.damage * (dizzy(now) ? DIZZY_DAMAGE : 1))
       }
     }
-    void room.send('skillLand', { kind: c.kind, x: c.x, z: c.z, hit, dmg }, { to: [c.from] })
+    void room.send('skillLand', { kind: c.kind, x: c.x, z: c.z, hit, dmg, kills }, { to: [c.from] })
   }
 }
 
 /** Drop the shield without a word (the fight ended). */
 export function clearShield() {
   Boss.getMutable(bossEnt).shielded = false
+  Boss.getMutable(bossEnt).immune = false
   Amps.getMutable(ampsEnt).active = false
 }

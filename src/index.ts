@@ -4,13 +4,18 @@ import './shared/schemas'
 
 import { isServer } from '@dcl/sdk/network'
 
+import { setupAttackFx } from './client/attackFx'
 import { setupBoss } from './client/boss'
 import { setupDrop } from './client/drop'
 import { setupFightHud } from './client/fightHud'
+import { setupFloor } from './client/floor'
 import { setupFx } from './client/fx'
+import { setupHearts } from './client/hearts'
+import { setupHorde } from './client/horde'
 import { setupKeys } from './client/keys'
 import { setupMotion } from './client/motion'
 import { setupPartyHud } from './client/partyHud'
+import { setupPartyPanel } from './client/partyPanel'
 import { setupPiano } from './client/piano'
 import { setupPlaces } from './client/places'
 import { setupSkillFx } from './client/skillFx'
@@ -43,7 +48,12 @@ export function main() {
   setupBoss()
   setupSkills()
   setupSkillFx()
+  setupFloor()
+  setupAttackFx()
+  setupHearts()
+  setupHorde()
   setupUi()
   setupPartyHud()
   setupFightHud()
+  setupPartyPanel()
 }

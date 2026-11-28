@@ -1,6 +1,6 @@
 import {
-  engine, Entity, InputAction, inputSystem, Material, MaterialTransparencyMode, MeshRenderer, PointerEventType,
-  PointerLock, PrimaryPointerInfo, Transform
+  engine, Entity, GltfContainer, InputAction, inputSystem, Material, MaterialTransparencyMode, MeshRenderer,
+  PointerEventType, PointerLock, PrimaryPointerInfo, Transform
 } from '@dcl/sdk/ecs'
 import { Color4, Quaternion, Vector3 } from '@dcl/sdk/math'
 
@@ -10,20 +10,24 @@ import { room } from '../shared/messages'
 import { isCombat } from '../shared/schemas'
 import { state as bar } from '../ui/SkillBar'
 import { dropping } from './drop'
+import { amOut } from './hearts'
 import { floatText } from './fx'
 import { currentPlace } from './places'
 import { AIM, UV, skillFx } from './skillFx'
-import { inParty, local, partyPhase } from './state'
+import { boss, inParty, local, partyPhase } from './state'
 
 /**
- * The players' skills (shared/fight.ts SKILLS), each on its number key: press it and a red circle lies on
- * the floor where you look (up to its range from you); click to cast it there (its key again, or right-click: never
+ * The players' skills (shared/fight.ts SKILLS), each on its number key: press it and a warm white circle lies on
+ * the floor where you look (up to its range from you), in a see-through warm white wall of light (Arena_WallAim); click to cast it there (its key again, or right-click: never
  * mind; the other skill's key: aim that one instead). It lands with its effects (src/client/skillFx.ts) - the server
  * decides what it hit, shown to whoever cast it; other players' skills show the same way. Their slots at the bottom of
  * the screen (src/ui/SkillBar.tsx: their icons) show them cooling down.
  */
 
 const TEX = 'assets/scene/models/textures/fx_rings.png'
+const WALL = 'assets/scene/models/Arena_WallAim.glb'
+/** the wall of light's height round the aiming circle */
+const WALL_H = 0.9
 const FLOOR = ARENA.y + 0.07
 const HIDDEN = Vector3.create(ARENA.x, ARENA.y - 30, ARENA.z)
 /** the slots' outline when not aimed: the navy ink of the game's stickers */
@@ -36,6 +40,7 @@ const SLOT_PX = 90
 let aiming = -1
 const cooldown = SKILLS.map(() => 0)
 let aimCircle: Entity | null = null
+let aimWall: Entity | null = null
 const target = Vector3.create(ARENA.x, FLOOR, ARENA.z)
 
 /** The aiming circle: made up front, hidden, so its picture has loaded by the time it shows (a fresh one would show as
@@ -53,12 +58,23 @@ function makeCircle() {
   return e
 }
 
+/** The aiming circle's wall of light (radius 1, 1 m tall: scaled to the circle), made up front like the circle. */
+function makeWall() {
+  const e = engine.addEntity()
+  Transform.create(e, { position: HIDDEN })
+  GltfContainer.create(e, { src: WALL, visibleMeshesCollisionMask: 0, invisibleMeshesCollisionMask: 0 })
+  return e
+}
+
 function showCircle(kind: number, x: number, z: number) {
-  if (!aimCircle) return
+  if (!aimCircle || !aimWall) return
   const t = Transform.getMutable(aimCircle)
   t.position = Vector3.create(x, FLOOR, z)
-  const d = SKILLS[kind].radius * 2
-  t.scale = Vector3.create(d, d, 1)
+  const r = SKILLS[kind].radius
+  t.scale = Vector3.create(r * 2, r * 2, 1)
+  const w = Transform.getMutable(aimWall)
+  w.position = Vector3.create(x, ARENA.y + 0.02, z)
+  w.scale = Vector3.create(r, WALL_H, r)
 }
 
 /** Where the circle goes: where the view's middle meets the floor, no further from the player than the range. */
@@ -92,7 +108,7 @@ function aimPoint(range: number) {
 }
 
 function inFight() {
-  return currentPlace() === 'arena' && inParty() && isCombat(partyPhase()) && !dropping()
+  return currentPlace() === 'arena' && inParty() && isCombat(partyPhase()) && !dropping() && !amOut()
 }
 
 function canCast() {
@@ -104,6 +120,7 @@ function canCast() {
 function stopAiming() {
   aiming = -1
   if (aimCircle) Transform.getMutable(aimCircle).position = HIDDEN
+  if (aimWall) Transform.getMutable(aimWall).position = HIDDEN
 }
 
 function cast(kind: number) {
@@ -122,12 +139,13 @@ function listen() {
     // (its look plays on its own: skillFx; this is only what it did - nothing when it missed)
     if (currentPlace() !== 'arena') return
     const up = Vector3.create(d.x, ARENA.y + 4, d.z)
-    if (d.hit === 2) floatText(up, 'SHIELDED', Color4.create(0.75, 0.6, 1, 1), 4)
+    if (d.kills > 0) floatText(Vector3.create(d.x, ARENA.y + 2.5, d.z), d.kills + ' DOWN', Color4.create(1, 0.88, 0.3, 1), 5)
+    if (d.hit === 2) floatText(up, boss()?.immune ? 'IMMUNE' : 'SHIELDED', Color4.create(0.75, 0.6, 1, 1), 4)
     else if (d.dmg > 0) floatText(up, String(d.dmg), d.kind ? Color4.create(0.5, 0.8, 1, 1) : Color4.create(1, 0.45, 0.5, 1), 7)
   })
 }
 
-/** The slots: a mask over the icon sliding down while it cools (the seconds left on it), the frame red while
+/** The slots: a mask over the icon sliding down while it cools (the seconds left on it), the frame warm white while
  * aimed. */
 function drawBar() {
   bar.hidden = !inFight()
@@ -149,6 +167,7 @@ function drawBar() {
 
 export function setupSkills() {
   aimCircle = makeCircle()
+  aimWall = makeWall()
   listen()
   engine.addSystem(function skillsSystem(dt: number) {
     for (let k = 0; k < cooldown.length; k++) cooldown[k] = Math.max(0, cooldown[k] - dt)

@@ -3,23 +3,30 @@ import ReactEcs, { Label, UiEntity } from '@dcl/sdk/react-ecs'
 
 import { useInteraction } from './interaction'
 
-// The fight's HUD at the top of the screen: the boss's name, its health bar (pink, lilac while shielded), the phase
-// and the time left. Filled in by src/client/fightHud.ts.
+// The fight's HUD at the top of the screen, a white sticker in thick navy ink like the skill slots: the boss's name,
+// its three phases as numbered pips (done pink, now lemon, still to come white), and its health bar (pink, lilac while
+// shielded or immune) split into the three phases' sections (it goes into phase 2 at the first line, phase 3 at the
+// second). It slides down into place as the fight starts (with the skill slots coming up: src/ui/SkillBar.tsx) and
+// back up after. Filled in by src/client/fightHud.ts (the driver: the slide, the fill, the pips).
 
 export interface State {
   hidden: boolean
+  top: number
   fillPx: number
   fillColor: { r: number; g: number; b: number; a: number }
-  phase: string
-  timeLeft: string
+  pip1: { r: number; g: number; b: number; a: number }
+  pip2: { r: number; g: number; b: number; a: number }
+  pip3: { r: number; g: number; b: number; a: number }
 }
 
 export const state: State = {
   hidden: true,
-  fillPx: 600,
+  top: 24,
+  fillPx: 628,
   fillColor: { r: 1, g: 0.42, b: 0.74, a: 1 },
-  phase: 'PHASE 1',
-  timeLeft: '4:00'
+  pip1: { r: 1, g: 0.88, b: 0.3, a: 1 },
+  pip2: { r: 1, g: 1, b: 1, a: 1 },
+  pip3: { r: 1, g: 1, b: 1, a: 1 }
 }
 
 export function FightHud() {
@@ -27,17 +34,16 @@ export function FightHud() {
     {
       base: {
         uiTransform: {
-          width: 660,
-          height: 116,
-          margin: { top: 28 },
+          width: 680,
+          height: 104,
           flexDirection: 'column',
           alignItems: 'center',
           justifyContent: 'center',
-          borderRadius: 22,
-          borderWidth: 3,
-          borderColor: { r: 1, g: 0.45, b: 0.78, a: 1 }
+          borderRadius: 24,
+          borderWidth: 5,
+          borderColor: { r: 0.14, g: 0.08, b: 0.32, a: 1 }
         },
-        uiBackground: { color: { r: 0.16, g: 0.08, b: 0.26, a: 0.85 } }
+        uiBackground: { color: { r: 1, g: 1, b: 1, a: 1 } }
       },
       active: { uiTransform: { display: 'none' } }
     },
@@ -47,46 +53,92 @@ export function FightHud() {
     <UiEntity
       uiTransform={{
         positionType: 'absolute',
+        position: { top: state.top },
         width: '100%',
-        height: '100%',
-        flexDirection: 'column',
-        alignItems: 'center',
-        justifyContent: 'flex-start'
+        height: 104,
+        justifyContent: 'center'
       }}
     >
       <UiEntity {...panel}>
-        <UiEntity uiTransform={{ width: 600, height: 34, flexDirection: 'row', justifyContent: 'space-between' }}>
+        <UiEntity uiTransform={{ width: 636, height: 36, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
           <Label
-            uiTransform={{ width: 300, height: 34 }}
+            uiTransform={{ width: 300, height: 36 }}
             value="<b>MEGAPAW</b>"
-            fontSize={24}
+            fontSize={30}
             textAlign="middle-left"
             textWrap="nowrap"
-            color={{ r: 1, g: 1, b: 1, a: 1 }}
+            color={{ r: 0.14, g: 0.08, b: 0.32, a: 1 }}
           />
-          <Label
-            uiTransform={{ width: 300, height: 34 }}
-            value={`${state.phase}`}
-            fontSize={18}
-            textAlign="middle-right"
-            textWrap="nowrap"
-            color={{ r: 1, g: 0.8, b: 0.93, a: 1 }}
-          />
+          <UiEntity uiTransform={{ width: 160, height: 32, flexDirection: 'row', justifyContent: 'flex-end', alignItems: 'center' }}>
+            <UiEntity
+              uiTransform={{
+                width: 44,
+                height: 30,
+                margin: { left: 6 },
+                borderRadius: 10,
+                borderWidth: 3,
+                borderColor: { r: 0.14, g: 0.08, b: 0.32, a: 1 },
+                justifyContent: 'center',
+                alignItems: 'center'
+              }}
+              uiBackground={{ color: state.pip1 }}
+            >
+              <Label uiTransform={{ width: 38, height: 24 }} value="<b>1</b>" fontSize={18} color={{ r: 0.14, g: 0.08, b: 0.32, a: 1 }} />
+            </UiEntity>
+            <UiEntity
+              uiTransform={{
+                width: 44,
+                height: 30,
+                margin: { left: 6 },
+                borderRadius: 10,
+                borderWidth: 3,
+                borderColor: { r: 0.14, g: 0.08, b: 0.32, a: 1 },
+                justifyContent: 'center',
+                alignItems: 'center'
+              }}
+              uiBackground={{ color: state.pip2 }}
+            >
+              <Label uiTransform={{ width: 38, height: 24 }} value="<b>2</b>" fontSize={18} color={{ r: 0.14, g: 0.08, b: 0.32, a: 1 }} />
+            </UiEntity>
+            <UiEntity
+              uiTransform={{
+                width: 44,
+                height: 30,
+                margin: { left: 6 },
+                borderRadius: 10,
+                borderWidth: 3,
+                borderColor: { r: 0.14, g: 0.08, b: 0.32, a: 1 },
+                justifyContent: 'center',
+                alignItems: 'center'
+              }}
+              uiBackground={{ color: state.pip3 }}
+            >
+              <Label uiTransform={{ width: 38, height: 24 }} value="<b>3</b>" fontSize={18} color={{ r: 0.14, g: 0.08, b: 0.32, a: 1 }} />
+            </UiEntity>
+          </UiEntity>
         </UiEntity>
         <UiEntity
-          uiTransform={{ width: 600, height: 22, margin: { top: 6 }, borderRadius: 11, overflow: 'hidden' }}
-          uiBackground={{ color: { r: 0.3, g: 0.2, b: 0.4, a: 1 } }}
+          uiTransform={{
+            width: 636,
+            height: 34,
+            margin: { top: 8 },
+            borderRadius: 17,
+            borderWidth: 4,
+            borderColor: { r: 0.14, g: 0.08, b: 0.32, a: 1 },
+            overflow: 'hidden'
+          }}
+          uiBackground={{ color: { r: 0.93, g: 0.9, b: 1, a: 1 } }}
         >
-          <UiEntity uiTransform={{ width: state.fillPx, height: 22, borderRadius: 11 }} uiBackground={{ color: state.fillColor }} />
+          <UiEntity uiTransform={{ width: state.fillPx, height: '100%' }} uiBackground={{ color: state.fillColor }} />
+          <UiEntity
+            uiTransform={{ positionType: 'absolute', position: { left: 207, top: 0 }, width: 5, height: '100%' }}
+            uiBackground={{ color: { r: 0.14, g: 0.08, b: 0.32, a: 1 } }}
+          />
+          <UiEntity
+            uiTransform={{ positionType: 'absolute', position: { left: 416, top: 0 }, width: 5, height: '100%' }}
+            uiBackground={{ color: { r: 0.14, g: 0.08, b: 0.32, a: 1 } }}
+          />
         </UiEntity>
-        <Label
-          uiTransform={{ width: 600, height: 30, margin: { top: 4 } }}
-          value={`${state.timeLeft}`}
-          fontSize={18}
-          textAlign="middle-center"
-          textWrap="nowrap"
-          color={{ r: 1, g: 0.92, b: 0.6, a: 1 }}
-        />
       </UiEntity>
     </UiEntity>
   )

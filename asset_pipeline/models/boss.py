@@ -18,6 +18,9 @@ frame: origin at the centre of its hit sphere, FEET below it on the floor.
 - Boss_Amp: a floating heart amp (origin at its centre): three of them hold up the panda's headphones-on shield
 - Boss_Aura: a glowing wall of light standing round it on the floor (origin at its centre, on the floor), seen
   from inside and out: the scene shows it and turns it on the boss's entrance
+- Boss_Minion: one of the horde the panda calls: three red keycaps as big as the floor's huddled together, each with
+  an angry face typed on its top (>:( on its side), on little black feet (origin on the floor at the trio's middle,
+  its front at -z)
 
 Keep FEET, HEAD, TAIL, CORE and SHOULDER in step with src/shared/fight.ts and src/client/boss.ts (and ../scene.py).
 """
@@ -28,7 +31,7 @@ import bmesh
 from mathutils import Matrix, Vector
 
 import geo as G
-from arena import beam_cone, disco_tiles
+from arena import KEY_HALF, KEY_LEVELS, beam_cone, disco_tiles, keycap
 from lobby_props import HR, decal, smile_arc
 from shapes import BLACK, mirror_u, on_surface, sticker_quad
 
@@ -401,6 +404,30 @@ def build_aura(col):
 RIGGED = ("Boss",)
 
 
+MINION_KEYS = ((0.0, -0.93), (-0.81, 0.47), (0.81, 0.47))   # the trio's keys (x, z): one in front, two behind
+MINION_LIFT = 0.16    # their bottoms this far over the floor (on their feet)
+
+
+def minion(m):
+    """One of the horde: three keycaps as big as the floor's (KEY_HALF; arena.py), huddled in a triangle, the danger
+    red with an angry face typed on each top (the KeyAngry picture, its top towards +z: read from the front, -z, it
+    stands upright), each on two little black feet."""
+    top = -KEY_LEVELS[0][1]
+    for x, z in MINION_KEYS:
+        m.add(keycap(KEY_HALF, KEY_HALF, x, z, "", y0=top + MINION_LIFT, bottom=True, uv_cell=(0.0, 0.0, 1.0)),
+              "KeyAngry", 0.05)
+        for sx in (-1, 1):
+            foot = G.sphere(0.2, 0.13, 0.24, 12, 6)
+            G.move(foot, (x + sx * 0.4, 0.13, z))
+            m.add(foot, BLACK)
+
+
+def build_minion(col):
+    m = G.Model("Boss_Minion")
+    minion(m)
+    return m.build(col)
+
+
 def build_all(col):
     import boss_rig
-    return [boss_rig.build_megapaw(col), build_amp(col), build_aura(col)]
+    return [boss_rig.build_megapaw(col), build_amp(col), build_aura(col), build_minion(col)]

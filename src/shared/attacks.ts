@@ -1,0 +1,449 @@
+import { ARENA, KEYS, PADS } from './layout'
+import { BOSS, CHASE } from './fight'
+
+/**
+ * The boss's attacks on the players, shared by the server (which picks them, their targets and when) and every client
+ * (which draws them and tests its own player against them): pure functions of the attack (BossAttack: its kind, when
+ * it began, a seed and its points) and the time since it began, so everyone sees the same thing at the same moment.
+ * Red is the danger colour: every warning on the floor is red.
+ *
+ * - GLITTER: the panda shuffles while glitter stars burst in waves all over the floor (at the players and round it):
+ *   each a red circle on the floor first, staying while the star bursts there
+ * - DISCO: the panda spins on one leg like a chunky ballerina in a warm white spiral of glitter, throwing disco balls
+ *   all over the floor that land on red circles and bounce on four times
+ * - GLITCH: the panda glitches into three copies round the floor, standing still, each turned its own way and
+ *   flickering; they burst, and it is back at one of them; again, two or three times
+ * - COLLAPSE: the keyboard falls apart in groups of 3 x 3 keys (red and shaking first) in one of seven patterns, and
+ *   is put back together; the panda stands on a little stage meanwhile. Falling through costs a heart
+ * - BARS: long red and white walls (1.5 m: a running or double jump clears them) sweep straight over the floor from
+ *   its sides
+ * - SLAM: the panda raises its paws and slams them down, its arms stretching far out in front of it or out to its
+ *   sides (red circles where they land), turning between slams, fast, again and again, throwing whoever is there up
+ * A hit costs a heart (src/client/hearts.ts); see HEARTS.
+ */
+
+export enum Atk {
+  NONE = 0,
+  GLITTER = 1,
+  DISCO = 2,
+  GLITCH = 3,
+  COLLAPSE = 4,
+  BARS = 5,
+  SLAM = 6
+}
+
+/** The players' hearts: how many, how long a player hit can't be hit again, how long a player out of hearts is out. */
+export const HEARTS = { max: 3, safeMs: 1500, outMs: 8000 }
+
+/** The attacks each phase picks from (phase index 0..2), the pause after one before the next, the first one's delay. */
+export const ATTACKS = {
+  pool: [
+    [Atk.GLITTER, Atk.DISCO, Atk.BARS, Atk.SLAM],
+    [Atk.GLITTER, Atk.DISCO, Atk.BARS, Atk.SLAM, Atk.GLITCH, Atk.COLLAPSE],
+    [Atk.GLITTER, Atk.DISCO, Atk.BARS, Atk.SLAM, Atk.GLITCH, Atk.COLLAPSE]
+  ],
+  gapMs: [3200, 2600, 2200],
+  firstMs: 2500
+}
+
+/** Every attack's numbers (ms, metres). */
+export const ATK = {
+  /** waves of strikes `gap` apart from `first`: each a red circle for `warn`, then the star (hits for `hit`); one at
+   * every player and `extra` round the floor; the server sends each wave `lead` before its circles show (so they show
+   * from their start everywhere) */
+  glitter: { first: 1200, gap: 560, warn: 750, hit: 160, radius: 2.2, waves: [8, 10, 12], extra: 10, tail: 500, lead: 1100 },
+  /** the panda starts spinning `spin` before the first ball; balls thrown `gap` apart from `first`, flying `flight`
+   * to their first landing, then hopping on along their way (`hops`: each its time and length); each landing hits
+   * round it for `hit` either side; red circles `warn` ahead */
+  disco: {
+    spin: 400, first: 700, gap: 280, flight: 1100, hops: [[560, 7], [500, 6], [440, 5], [380, 4]], radius: 2.3,
+    hit: 120, warn: 800, balls: [14, 18, 22], tail: 600, ballR: 1.1
+  },
+  /** `rounds` of: the panda flickers `flicker`, then three copies stand till `burst`, when they burst (hitting
+   * `radius` round each for `hit`); it is back at the real one; the next round `total` after */
+  glitch: { flicker: 600, burst: 2300, hit: 160, radius: 5, total: 3100, apart: 11, rounds: [2, 2, 3] },
+  /** each group's red warning lasts `warn` before it falls; it takes `fall` to drop away, `rise` to come back */
+  collapse: { warn: 900, fall: 750, rise: 600, tail: 400, patterns: 7 },
+  /** walls `gap` apart, each sweeping at `speed` from `past` beyond the floor's edge where it comes in to as far
+   * beyond the other, `h` tall (asset_pipeline/models/arena.py BAR), `thick` deep */
+  bars: { gap: 1500, speed: 10, past: 8, thick: 0.7, h: 1.5, count: [3, 4, 5] },
+  /** waves `wave` apart: the paws rise `rise`, slam down in `down`, hit for `hit`, stay, and come back up
+   * (asset_pipeline/models/boss_rig.py SLAM_MS); the server sends each wave's paws `lead` before it starts (so their
+   * circles show from its start everywhere) */
+  slam: { wave: 1150, rise: 330, down: 100, hit: 200, radius: 3.2, waves: [6, 7, 8], tail: 200, lead: 400 }
+}
+
+/** The tiles the floor falls apart in: TILE x TILE keys each, TC across (west to east) and TR deep (south to north). */
+const TILE = 3
+export const TC = KEYS.nx / TILE
+export const TR = KEYS.nz / TILE
+const TILE_M = TILE * KEYS.pitch
+
+/** Where the paws land in each slam, at full size: this far in front of the panda's centre, this far either side of
+ * it (asset_pipeline/models/boss_rig.py SLAM_ARMS: its Slam and SlamWide clips, held down); its index is the slam's
+ * `way` (its clip: SLAM_CLIPS) */
+const SLAM_PAWS = [{ fwd: 17.1, side: 5.1 }, { fwd: 7.3, side: 14 }]
+export const SLAM_CLIPS = ['Slam', 'SlamWide']
+
+/** A seeded random number source (the same numbers on every client for the same seed). */
+export function rng(seed: number) {
+  let a = seed >>> 0
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0
+    let t = a
+    t = Math.imul(t ^ (t >>> 15), t | 1)
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61)
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296
+  }
+}
+
+/** An attack as synced: its id, kind, when it began (server ms), its seed, its variant (n: the phase, 0..2, or the
+ * collapse's pattern) and its points (each kind's own: see below). */
+export type Attack = { id: number; kind: number; at: number; seed: number; n: number; pts: number[] }
+
+/** The floor's half extents (metres from its centre). */
+export const FLOOR = { hx: (KEYS.nx * KEYS.pitch) / 2, hz: (KEYS.nz * KEYS.pitch) / 2 }
+
+/** A point kept on the floor, `m` in from its edges. */
+export function onFloor(x: number, z: number, m = 2) {
+  return {
+    x: Math.max(ARENA.x - FLOOR.hx + m, Math.min(ARENA.x + FLOOR.hx - m, x)),
+    z: Math.max(ARENA.z - FLOOR.hz + m, Math.min(ARENA.z + FLOOR.hz - m, z))
+  }
+}
+
+// --- glitter ------------------------------------------------------------------------------------------------------
+
+/** The strikes so far (x, z, wave), from the attack's points. */
+export function glitterStrikes(a: Attack) {
+  const out: { x: number; z: number; wave: number }[] = []
+  for (let i = 0; i + 2 < a.pts.length; i += 3) out.push({ x: a.pts[i], z: a.pts[i + 1], wave: a.pts[i + 2] })
+  return out
+}
+
+/** When wave k's warnings start (ms after the attack began); its stars burst ATK.glitter.warn later. */
+export function glitterWarnAt(k: number) {
+  return ATK.glitter.first + k * ATK.glitter.gap
+}
+
+// --- disco --------------------------------------------------------------------------------------------------------
+
+/** Ball k's landings: where and when (ms after the attack began). Its points: x, z (first landing), the way it hops
+ * (degrees, 0 towards +z) for every ball. */
+export function discoLandings(a: Attack, k: number) {
+  const d = ATK.disco
+  const x0 = a.pts[k * 3]
+  const z0 = a.pts[k * 3 + 1]
+  const dir = (a.pts[k * 3 + 2] * Math.PI) / 180
+  let t = d.first + k * d.gap + d.flight
+  let x = x0
+  let z = z0
+  const out = [{ x, z, t }]
+  for (const [ms, len] of d.hops) {
+    t += ms
+    const p = onFloor(x + Math.sin(dir) * len, z + Math.cos(dir) * len, 1)
+    x = p.x
+    z = p.z
+    out.push({ x, z, t })
+  }
+  return out
+}
+
+export const discoBalls = (a: Attack) => Math.floor(a.pts.length / 3)
+
+// --- glitch -------------------------------------------------------------------------------------------------------
+
+/** Round k's three copies: where they stand and which way each faces (all different), and which one is the panda.
+ * Its points: x, z of each copy, for every round. */
+export function glitchCopies(a: Attack, k: number) {
+  const r = rng(a.seed + k * 101)
+  const out: { x: number; z: number; face: number }[] = []
+  for (let i = 0; i < 3; i++) {
+    out.push({ x: a.pts[k * 6 + i * 2], z: a.pts[k * 6 + i * 2 + 1], face: (i * 120 + r() * 80) % 360 })
+  }
+  return { copies: out, real: Math.floor(r() * 3) }
+}
+
+export const glitchRounds = (a: Attack) => Math.floor(a.pts.length / 6)
+
+/** Which glitch round is on at t, and how far into it. */
+export function glitchRound(a: Attack, t: number) {
+  const k = Math.max(0, Math.min(glitchRounds(a) - 1, Math.floor(t / ATK.glitch.total)))
+  return { k, t: t - k * ATK.glitch.total }
+}
+
+// --- collapse -----------------------------------------------------------------------------------------------------
+
+/** Tile (c, r)'s centre (world x, z). */
+export function tileCentre(c: number, r: number) {
+  return { x: ARENA.x + (c - TC / 2 + 0.5) * TILE_M, z: ARENA.z + (r - TR / 2 + 0.5) * TILE_M }
+}
+
+/** The tile under world (x, z), or null off the floor. */
+export function tileAt(x: number, z: number) {
+  const c = Math.floor((x - ARENA.x) / TILE_M + TC / 2)
+  const r = Math.floor((z - ARENA.z) / TILE_M + TR / 2)
+  if (c < 0 || r < 0 || c >= TC || r >= TR) return null
+  return { c, r }
+}
+
+/** The tiles with a jump pad in their middle (asset_pipeline/models/arena_layout.py pad_spots): the pad falls with
+ * its tile (src/client/floor.ts); nobody is put back onto one. */
+const padTiles = new Set<number>()
+for (const [px, pz] of PADS.at) {
+  for (const [dx, dz] of [[-1, -1], [-1, 1], [1, -1], [1, 1], [0, 0]]) {
+    const t = tileAt(ARENA.x + px + dx * PADS.radius, ARENA.z + pz + dz * PADS.radius)
+    if (t) padTiles.add(t.r * TC + t.c)
+  }
+}
+export const underPad = (c: number, r: number) => padTiles.has(r * TC + c)
+
+/**
+ * When tile (c, r) turns red (ms after the attack began; it falls ATK.collapse.warn later) and when it comes back
+ * up, in the attack's pattern (a.n), or null if it stays. The patterns:
+ * 0 a diagonal wave crumbling across from one corner, the floor put back together behind it
+ * 1 a checkerboard: one colour falls, comes back, then the other
+ * 2 a ring closing in from the edges
+ * 3 a spiral: a sweep turning round the middle, further round the further out
+ * 4 rows falling one by one from one side, each back a moment later
+ * 5 random holes
+ * 6 a cross through the middle, splitting the floor in four
+ */
+export function tileTimes(a: Attack, c: number, r: number): { warn: number; back: number } | null {
+  const C = ATK.collapse
+  const s = a.seed
+  const down = (warn: number, stay: number) => ({ warn, back: warn + C.warn + C.fall + stay })
+  switch (a.n) {
+    case 0: {
+      const fc = s & 1 ? c : TC - 1 - c
+      const fr = s & 2 ? r : TR - 1 - r
+      return down(500 + (fc + fr) * 300, 700)
+    }
+    case 1: {
+      const odd = (c + r + s) % 2 === 1
+      return odd ? down(500, 2000) : down(3900, 2000)
+    }
+    case 2: {
+      const ring = Math.min(c, r, TC - 1 - c, TR - 1 - r)
+      return ring > 2 ? null : { warn: 500 + ring * 900, back: 6400 }
+    }
+    case 3: {
+      const p = tileCentre(c, r)
+      const dx = (p.x - ARENA.x) / FLOOR.hx
+      const dz = (p.z - ARENA.z) / FLOOR.hz
+      const rad = Math.hypot(dx, dz)
+      if (rad < 0.3) return null
+      const ang = (Math.atan2(dx, dz) / (2 * Math.PI) + 1 + (s % 4) / 4) % 1
+      return down(500 + ((ang + rad * 0.5) % 1) * 3400, 700)
+    }
+    case 4: {
+      // (one row red at a time: the next turns red as this one falls)
+      const k = s & 1 ? r : TR - 1 - r
+      return down(400 + k * (C.warn + 50), 800)
+    }
+    case 5: {
+      const q = rng(s * 977 + r * TC + c)
+      return q() < 0.38 ? down(500 + q() * 2200, 2400) : null
+    }
+    case 6: {
+      const midC = c === TC / 2 - 1 || c === TC / 2
+      const midR = r === TR / 2 - 1 || r === TR / 2
+      return midC || midR ? down(500, 3500) : null
+    }
+  }
+  return null
+}
+
+/** How long a collapse lasts, every tile back and settled. */
+function collapseLength(a: Attack) {
+  let end = 0
+  for (let c = 0; c < TC; c++) {
+    for (let r = 0; r < TR; r++) {
+      const t = tileTimes(a, c, r)
+      if (t) end = Math.max(end, t.back + ATK.collapse.rise)
+    }
+  }
+  return end + ATK.collapse.tail
+}
+
+/** Tile (c, r)'s state at t: 'up', 'warn' (red, shaking), 'down' (fallen: nothing to stand on) or 'rising'. */
+export function tileState(a: Attack, c: number, r: number, t: number) {
+  const tt = tileTimes(a, c, r)
+  if (!tt || t < tt.warn) return 'up'
+  if (t < tt.warn + ATK.collapse.warn) return 'warn'
+  if (t < tt.back) return 'down'
+  if (t < tt.back + ATK.collapse.rise) return 'rising'
+  return 'up'
+}
+
+// --- bars ---------------------------------------------------------------------------------------------------------
+
+/** Wall k: the way it sweeps (degrees, 0 towards +z: 0, 90, 180 or 270, straight across), when it starts. Its points:
+ * the angle, for every wall. */
+export function bar(a: Attack, k: number) {
+  return { angle: a.pts[k], moveAt: k * ATK.bars.gap }
+}
+
+export const barCount = (a: Attack) => a.pts.length
+
+/** How far from the floor's middle a bar sweeping along `angle` comes onto the floor (its edge, or corner). */
+function barEdge(angle: number) {
+  const r = (angle * Math.PI) / 180
+  return Math.abs(Math.sin(r)) * FLOOR.hx + Math.abs(Math.cos(r)) * FLOOR.hz
+}
+
+/** How far bar k has gone at t: its distance along its way from the floor's middle (from -reach to reach, `reach`
+ * just past the floor's edge that way). */
+export function barPos(a: Attack, k: number, t: number) {
+  const b = bar(a, k)
+  return -(barEdge(b.angle) + ATK.bars.past) + (ATK.bars.speed * Math.max(0, t - b.moveAt)) / 1000
+}
+
+/** Whether bar k is still on its way at t (not yet past the far side). */
+export function barOn(a: Attack, k: number, t: number) {
+  return barPos(a, k, t) <= barEdge(bar(a, k).angle) + ATK.bars.past
+}
+
+function barsLength(a: Attack) {
+  let end = 0
+  for (let k = 0; k < barCount(a); k++) {
+    const b = bar(a, k)
+    end = Math.max(end, b.moveAt + (2 * (barEdge(b.angle) + ATK.bars.past) * 1000) / ATK.bars.speed)
+  }
+  return end + 300
+}
+
+/** How far along wall k's sweep a point is (from the floor's middle). */
+function barAlong(angleDeg: number, x: number, z: number) {
+  const a = (angleDeg * Math.PI) / 180
+  return (x - ARENA.x) * Math.sin(a) + (z - ARENA.z) * Math.cos(a)
+}
+
+// --- slam ---------------------------------------------------------------------------------------------------------
+
+/** Wave k's two paw spots (x, z each) and which slam it is (`way`: SLAM_CLIPS), from the attack's points (appended
+ * as each wave starts: the two spots, then the way). */
+export function slamPaws(a: Attack, k: number) {
+  if (a.pts.length < (k + 1) * 5) return null
+  const p = a.pts.slice(k * 5, k * 5 + 5)
+  return { paws: [{ x: p[0], z: p[1] }, { x: p[2], z: p[3] }], way: p[4] }
+}
+
+/** How far round from straight ahead each of slam `way`'s paws lands (degrees). */
+export function pawAngle(way: number) {
+  return (Math.atan2(SLAM_PAWS[way].side, SLAM_PAWS[way].fwd) * 180) / Math.PI
+}
+
+/** Where the paws land in slam `way` for the panda at (x, z) facing `face`. */
+export function pawSpots(x: number, z: number, face: number, way: number) {
+  const f = (face * Math.PI) / 180
+  const fwd = SLAM_PAWS[way].fwd * BOSS.scale
+  const side = SLAM_PAWS[way].side * BOSS.scale
+  const out: number[] = []
+  for (const s of [-1, 1]) {
+    out.push(x + Math.sin(f) * fwd + Math.cos(f) * side * s, z + Math.cos(f) * fwd - Math.sin(f) * side * s)
+  }
+  return out
+}
+
+// --- all ----------------------------------------------------------------------------------------------------------
+
+/** How long attack `a` lasts (ms). */
+export function attackLength(a: Attack) {
+  const ph = Math.max(0, Math.min(2, a.n))
+  switch (a.kind) {
+    case Atk.GLITTER:
+      return glitterWarnAt(ATK.glitter.waves[ph] - 1) + ATK.glitter.warn + ATK.glitter.tail
+    case Atk.DISCO: {
+      const last = discoBalls(a) - 1
+      const hops = ATK.disco.hops.reduce((s, h) => s + h[0], 0)
+      return ATK.disco.first + last * ATK.disco.gap + ATK.disco.flight + hops + ATK.disco.tail
+    }
+    case Atk.GLITCH:
+      return glitchRounds(a) * ATK.glitch.total
+    case Atk.COLLAPSE:
+      return collapseLength(a)
+    case Atk.BARS:
+      return barsLength(a)
+    case Atk.SLAM:
+      return ATK.slam.waves[slamPhase(a)] * ATK.slam.wave + ATK.slam.tail
+  }
+  return 1000
+}
+
+/** A slam's phase (0..2: how many waves), its n. */
+export const slamPhase = (a: Attack) => Math.max(0, Math.min(2, a.n))
+
+/** A hit: where it came from (for the push) and how hard it throws up (0..1). */
+type Hit = { x: number; z: number; up: number }
+
+/**
+ * Whether attack `a`, t ms after it began, hits a player standing at p (world; y their feet). Falling through the
+ * floor is not a hit here (the client sees it on its own).
+ */
+export function hitAt(a: Attack, t: number, p: { x: number; y: number; z: number }): Hit | null {
+  const feet = p.y - ARENA.y
+  switch (a.kind) {
+    case Atk.GLITTER: {
+      if (feet > 3) return null
+      for (const s of glitterStrikes(a)) {
+        const b = glitterWarnAt(s.wave) + ATK.glitter.warn
+        if (t >= b && t <= b + ATK.glitter.hit && Math.hypot(p.x - s.x, p.z - s.z) < ATK.glitter.radius) {
+          return { x: s.x, z: s.z, up: 0.3 }
+        }
+      }
+      return null
+    }
+    case Atk.DISCO: {
+      if (feet > 2.5) return null
+      for (let k = 0; k < discoBalls(a); k++) {
+        for (const l of discoLandings(a, k)) {
+          if (Math.abs(t - l.t) <= ATK.disco.hit && Math.hypot(p.x - l.x, p.z - l.z) < ATK.disco.radius) {
+            return { x: l.x, z: l.z, up: 0.4 }
+          }
+        }
+      }
+      return null
+    }
+    case Atk.GLITCH: {
+      const G = ATK.glitch
+      const r = glitchRound(a, t)
+      if (r.t < G.burst || r.t > G.burst + G.hit || feet > 4) return null
+      for (const c of glitchCopies(a, r.k).copies) {
+        if (Math.hypot(p.x - c.x, p.z - c.z) < G.radius) return { x: c.x, z: c.z, up: 0.5 }
+      }
+      return null
+    }
+    case Atk.BARS: {
+      const B = ATK.bars
+      for (let k = 0; k < barCount(a); k++) {
+        const b = bar(a, k)
+        if (t < b.moveAt || feet > B.h) continue
+        if (Math.abs(barAlong(b.angle, p.x, p.z) - barPos(a, k, t)) > B.thick / 2 + 0.35) continue
+        const ang = (b.angle * Math.PI) / 180
+        // pushed on the way it sweeps: from a point just behind the player
+        return { x: p.x - Math.sin(ang) * 2, z: p.z - Math.cos(ang) * 2, up: 0.25 }
+      }
+      return null
+    }
+    case Atk.SLAM: {
+      const S = ATK.slam
+      if (feet > 2.5) return null
+      const k = Math.floor(t / S.wave)
+      const w = t - k * S.wave
+      const s = slamPaws(a, k)
+      if (!s || w < S.rise + S.down || w > S.rise + S.down + S.hit) return null
+      for (const q of s.paws) if (Math.hypot(p.x - q.x, p.z - q.z) < S.radius) return { x: q.x, z: q.z, up: 1 }
+      return null
+    }
+  }
+  return null
+}
+
+/** The spots the boss may stand at (its centre kept within CHASE.bounds). */
+export function inBounds(x: number, z: number) {
+  return {
+    x: Math.max(ARENA.x - CHASE.bounds.x, Math.min(ARENA.x + CHASE.bounds.x, x)),
+    z: Math.max(ARENA.z - CHASE.bounds.z, Math.min(ARENA.z + CHASE.bounds.z, z))
+  }
+}

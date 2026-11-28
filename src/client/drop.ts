@@ -6,11 +6,13 @@ import {
 import { Color3, Color4, Quaternion, Vector2, Vector3 } from '@dcl/sdk/math'
 import { movePlayerTo } from '~system/RestrictedActions'
 
-import { BOSS } from '../shared/fight'
+import { BOSS, TEXT } from '../shared/fight'
 import { ARENA } from '../shared/layout'
 import { Phase } from '../shared/schemas'
 import { state as flash } from '../ui/Flash'
 import { state as letterbox } from '../ui/Letterbox'
+import { showAnnounce } from './fightHud'
+import { landingRipple } from './floor'
 import { confettiBurst } from './fx'
 import { LOBBY_SKY, setSky, settleSky } from './sky'
 import { local, party } from './state'
@@ -23,15 +25,17 @@ import { local, party } from './state'
  *    asset_pipeline/models/arena.py), facing the boss, onto a hidden floor; the flash holds until they are there,
  *    then the floor goes, and once they are falling the flash clears, so neither the move nor a standing start shows
  * 2. they fall down it, unable to move, glitter left behind them and speed lines racing up the walls, while a camera
- *    in front of them, at their face's height, sways from side to side watching them
+ *    in front of them, at their face's height, sways from side to side watching them (fixed to the player, so it
+ *    keeps up with them exactly: placed from their position each frame, it lagged a frame and they seemed to shake)
  * 3. through its bottom (the tube has no collider) the tube is gone, and the camera cuts to high above them,
- *    watching them land (a puff of pink dust)
+ *    watching them land (a puff of pink dust, and the keys lighting up in a rainbow ring racing out from them)
  * 4. the boss's entrance (only for the party's way in, not for a late joiner: the fight is on): quick cuts round
  *    Megapaw, a glow turning round it and confetti, while the sky flashes through candy colours and its clouds whirl,
- *    settling back to day
+ *    settling back to day; the last shot closes in on its head from the front, the whole head in view
  * 5. the camera behind them shows the boss, then the player's own camera (turned to look up at it) and controls come
- *    back
- * Black cinema bars slide in at the top and bottom of the screen for the whole of it (src/ui/Letterbox.tsx).
+ *    back, and the call to fight goes up across the screen
+ * Black cinema bars slide in at the top and bottom of the screen from the moment they start falling to the end
+ * (src/ui/Letterbox.tsx).
  * Everything is released by a deadline too, so nobody is ever left stuck in a cinematic.
  * Keep the tube's numbers in step with asset_pipeline/models/arena_layout.py (TUBE_*).
  */
@@ -87,15 +91,19 @@ const BARS = { px: 120, rate: 7 }
 const ENTRANCE = { skyMs: 2600, auraSpin: 70 }
 /** the quick cuts round the panda, each held CUT_MS: round from the player's side (degrees), how far off it (metres),
  * how high over the floor, both for the panda at full size (in order: low front-left, higher front-right, at the floor
- * looking up, high from behind it, low from the side) */
+ * looking up, high from behind it) */
 const CUT_MS = 600
 const CUTS = [
   { angle: -45, dist: 13, high: 1.2 },
   { angle: 50, dist: 16, high: 6 },
   { angle: 0, dist: 10, high: 0.6 },
-  { angle: 140, dist: 20, high: 14 },
-  { angle: -100, dist: 14, high: 3 }
+  { angle: 140, dist: 20, high: 14 }
 ]
+/** the last shot, on its head from in front (the player's side): held `ms`, the camera this far from its head's middle
+ * easing in to `near` (full size: far enough that the whole head is in view), a little over it; the panda's head's
+ * middle over its own (full size: asset_pipeline/models/boss.py HEAD) */
+const HEAD_SHOT = { ms: 1700, far: 15.5, near: 13.5, up: 0.4 }
+const HEAD_UP = 3.25
 /** the landing counts when they are this close over the floor, or this long after leaving the tube */
 const LANDED_Y = 0.8
 const LAND_MAX_MS = 2500
@@ -124,14 +132,15 @@ const lines: Entity[] = []
 /** the glitter left behind the falling player; the pink puff of dust where they land */
 let dust: Entity | null = null
 let puff: Entity | null = null
-/** straight in front of the player, for the fall's camera (radians; 0 is towards +z) */
-let orbitFrom = 0
 const cams = {
   orbit: null as Entity | null, top: null as Entity | null, cut: null as Entity | null, reveal: null as Entity | null
 }
-/** which cut is on, and where each one stands (round the boss, from the player's side first) */
+/** which cut is on (CUTS.length: the head shot), and where each one stands (round the boss, from the player's side
+ * first) */
 let cut = 0
 let cutSpots: Vector3[] = []
+/** what the cut camera looks at (moved per cut) */
+let cutTarget: Entity | null = null
 let enter: (() => void) | null = null
 
 /** Whether the drop is under way (the place's other checks wait). */
@@ -351,6 +360,7 @@ function handBack() {
   const p = playerPos()
   release()
   void movePlayerTo({ newRelativePosition: p, cameraTarget: bossHead() })
+  showAnnounce(TEXT.wake[0], TEXT.wake[1], 1)
 }
 
 function bossHead() {
@@ -378,18 +388,16 @@ function jump() {
   // the party's way in (not a late joiner's): the boss's entrance after the landing
   entrance = party()?.phase === Phase.INTRO
   skyAt = 0
-  orbitFrom = Math.atan2(boss.x - top.x, boss.z - top.z)   // in front of them (they face the boss)
-  placeOrbit(top, 0)
+  placeOrbit(0)
   useCamera(cams.orbit)
 }
 
-/** The fall's camera, `ms` into the fall: in front of the player at their face's height, swaying side to side. */
-function placeOrbit(p: Vector3, ms: number) {
+/** The fall's camera, `ms` into the fall: in front of the player (they face the boss) at their face's height, swaying
+ * side to side; fixed to the player (its place is in the player's own frame). */
+function placeOrbit(ms: number) {
   if (!cams.orbit) return
-  const a = orbitFrom + Math.sin((ms / ORBIT.periodMs) * Math.PI * 2) * ORBIT.sway * (Math.PI / 180)
-  Transform.getMutable(cams.orbit).position = Vector3.create(
-    p.x + Math.sin(a) * ORBIT.radius, p.y + ORBIT.up, p.z + Math.cos(a) * ORBIT.radius
-  )
+  const a = Math.sin((ms / ORBIT.periodMs) * Math.PI * 2) * ORBIT.sway * (Math.PI / 180)
+  Transform.getMutable(cams.orbit).position = Vector3.create(Math.sin(a) * ORBIT.radius, ORBIT.up, Math.cos(a) * ORBIT.radius)
 }
 
 /**
@@ -421,7 +429,7 @@ function step(now: number) {
     // under the full flash until they are at the top of the tube; then the floor goes at once, and the flash clears
     // once they are falling (never on them standing there)
     flashAfter(now)
-    placeOrbit(p, sinceMove)
+    placeOrbit(sinceMove)
     if (!arrivedAt && (Vector3.distance(p, topAt) < ARRIVED_M || sinceMove > ARRIVE_MAX_MS)) {
       arrivedAt = now
       setTopFloor(null)
@@ -433,7 +441,7 @@ function step(now: number) {
 
   if (stage === 'fall') {
     if (p.y > TUBE.bottom + 5) seenInTube = true
-    placeOrbit(p, sinceMove)
+    placeOrbit(sinceMove)
     glitter(seenInTube, p)
     // out of the tube's bottom: the tube goes, the camera cuts to high above them
     if (seenInTube && p.y < TUBE.bottom - 1) {
@@ -451,6 +459,7 @@ function step(now: number) {
     if (!landedAt && (p.y < ARENA.y + LANDED_Y || since > LAND_MAX_MS)) {
       landedAt = now
       landingPuff(p)
+      landingRipple(p.x, p.z)
     }
     glitter(!landedAt, p)
     if (landedAt && now - landedAt > TOP_HOLD_MS) {
@@ -464,13 +473,24 @@ function step(now: number) {
 
   if (stage === 'entrance') {
     const c = Math.floor(since / CUT_MS)
-    if (c >= CUTS.length) startReveal(p, now)
-    else if (c !== cut) {
-      cut = c
-      placeCut(c)
-      if (c === CUTS.length - 1) showAura(false)   // the last cut, the panda in full view: no glow
-      if (c === 2) confettiBurst(Vector3.create(BOSS.x, BOSS.y, BOSS.z), Color4.create(1, 0.45, 0.78, 1), 120, 16)
+    if (c < CUTS.length) {
+      if (c !== cut) {
+        cut = c
+        placeCut(c)
+        if (c === 2) confettiBurst(Vector3.create(BOSS.x, BOSS.y, BOSS.z), Color4.create(1, 0.45, 0.78, 1), 120, 16)
+      }
+      return
     }
+    const ms = since - CUTS.length * CUT_MS
+    if (ms >= HEAD_SHOT.ms) {
+      startReveal(p, now)
+      return
+    }
+    if (cut !== CUTS.length) {
+      cut = CUTS.length
+      showAura(false)   // the head shot: no glow in the way
+    }
+    headShot(ms, p)
     return
   }
 
@@ -497,9 +517,23 @@ function startEntrance(p: Vector3, now: number) {
 }
 
 /** A cut: the one cut camera jumps to its next spot (switching between cameras shows a stray frame on each switch;
- * moving the one active camera does not). */
+ * moving the one active camera does not), looking at the panda's middle. */
 function placeCut(i: number) {
   if (cams.cut && cutSpots[i]) Transform.getMutable(cams.cut).position = cutSpots[i]
+  if (cutTarget) Transform.getMutable(cutTarget).position = Vector3.create(BOSS.x, BOSS.y, BOSS.z)
+}
+
+/** The head shot, `ms` in: the camera in front of its face (towards the player), a little over its head's middle,
+ * easing in, the whole head in view. */
+function headShot(ms: number, p: Vector3) {
+  const f = towardsBoss(p)
+  const head = Vector3.create(BOSS.x, BOSS.y + HEAD_UP * BOSS.scale, BOSS.z)
+  const k = Math.min(1, ms / HEAD_SHOT.ms)
+  const d = (HEAD_SHOT.far + (HEAD_SHOT.near - HEAD_SHOT.far) * (1 - (1 - k) * (1 - k))) * BOSS.scale
+  if (cams.cut) {
+    Transform.getMutable(cams.cut).position = Vector3.create(head.x - f.x * d, head.y + HEAD_SHOT.up, head.z - f.z * d)
+  }
+  if (cutTarget) Transform.getMutable(cutTarget).position = head
 }
 
 /** Behind the player, up a little, looking at the boss; then their own camera comes back. */
@@ -517,17 +551,19 @@ function startReveal(p: Vector3, now: number) {
 }
 
 export function setupDrop() {
-  const bossRoot = engine.getEntityOrNullByName('arena:Boss') ?? undefined
   cams.orbit = camera(72, 0.2, engine.PlayerEntity)
+  Transform.getMutable(cams.orbit).parent = engine.PlayerEntity
   cams.top = camera(60, 0.6, engine.PlayerEntity)
-  cams.cut = camera(50, 0, bossRoot)
+  cutTarget = engine.addEntity()
+  Transform.create(cutTarget, { position: Vector3.create(BOSS.x, BOSS.y, BOSS.z) })
+  cams.cut = camera(50, 0, cutTarget)
   cams.reveal = camera(60, 0.8)
   makeLines()
   makeDust()
   engine.addSystem(function dropSystem(dt: number) {
     const now = Date.now()
-    // the cinema bars: in while the drop plays, out after
-    const bars = stage === 'idle' ? 0 : BARS.px
+    // the cinema bars: in from the moment they start falling (not over the flash) till the end, out after
+    const bars = stage === 'idle' || stage === 'flash' || (stage === 'fall' && !fallingAt) ? 0 : BARS.px
     const h = letterbox.barHeight + (bars - letterbox.barHeight) * (1 - Math.exp(-dt * BARS.rate))
     letterbox.barHeight = Math.abs(h - bars) < 0.5 ? bars : h
     if (stage === 'idle') {

@@ -12,7 +12,8 @@ export const LOBBY = Vector3.create(96, 24, 96)
 /** the arena's floor centre (the keys' tops), 16 m right under the lobby */
 export const ARENA = Vector3.create(96, 8, 96)
 
-/** the floor: NX x NZ keys PITCH apart, the letters repeating every BLOCK keys (every block is one model) */
+/** the floor: NX x NZ keys PITCH apart, the letters repeating every BLOCK keys (in tiles of 3 x 3 keys, each one
+ * model: shared/attacks.ts TILE) */
 export const KEYS = { pitch: 1.6, nx: 48, nz: 36, block: 12 }
 
 /**
@@ -28,6 +29,10 @@ export const PADS = {
   mag: 29,
   cooldownMs: 900
 }
+
+/** the respawn cloud's top's centre, off the floor's south edge and up over it, and its radius
+ * (asset_pipeline/models/arena_layout.py RESPAWN: 12 m past the edge, 8 m up) */
+export const RESPAWN = { at: Vector3.create(ARENA.x, ARENA.y + 8, ARENA.z - (KEYS.nz * KEYS.pitch) / 2 - 12), r: 4.5 }
 
 /** The floor key (column, row) under arena-local (x, z), or null off the keys. */
 export function keyCell(lx: number, lz: number) {

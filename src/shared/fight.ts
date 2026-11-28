@@ -2,12 +2,13 @@ import { ARENA } from './layout'
 
 /**
  * Every number the boss fight is tuned by, shared by the server (the rules) and the clients (visuals). The fight:
- * MEGAPAW, a giant rave panda, stands in the middle of the arena's floor; the party takes it down before time runs out,
+ * MEGAPAW, a giant rave panda, stands in the middle of the arena's floor; the party takes it down (no time limit),
  * while it stomps after one of them (a new one every so often, at random), in three phases:
  * - phase 1: cast skills at it, each aimed with a circle on the floor (SKILLS: the Shockwave, the Lightning)
- * - phase 2 (at 2/3 of its health): headphones on - a bubble shield it heals behind, held up by three heart amps
- *   floating round the floor; popping all three drops the shield and leaves it dizzy
- * - phase 3 (at 1/3): the last stretch
+ * - phase 2 (at 2/3 of its health): headphones on - a bubble shield (no damage gets through), held up by three heart
+ *   amps floating round the floor; popping all three drops the shield and leaves it dizzy
+ * - phase 3 (at 1/3): the last stretch; it calls its horde of evil keycaps and is immune until every one is down
+ * All along it attacks the players (shared/attacks.ts), who have three hearts each. Dizzy, it takes double damage.
  * (Its belly heart is only how it looks: it plays no part in the fight.)
  * Keep the boss's geometry in step with asset_pipeline/models/boss.py and scene.py.
  */
@@ -32,8 +33,8 @@ export const BOSS = {
  * centre may go from the floor's centre). Dizzy, it stands. The server moves it and syncs its pose every syncMs.
  */
 export const CHASE = {
-  /** metres a second: a stomp every two beats (128 BPM), each 2.2 m (the Walk clip's stride) */
-  speed: 2.35,
+  /** metres a second (src/client/boss.ts plays its Walk as fast, so its feet keep up with the floor) */
+  speed: 3.0,
   turnDegPerSec: 80,
   /** it walks only facing within this of its target */
   walkWithinDeg: 50,
@@ -88,10 +89,8 @@ export function skillHitsBoss(skill: Skill, x: number, z: number, pose: BossPose
 
 /** Headphones on: the shield, held up by three heart amps. */
 export const SHIELD = {
-  /** how long it holds before the amps burst on their own (the boss healed behind it) */
+  /** how long it holds before the amps burst on their own (the boss not dizzy then) */
   holdMs: 16000,
-  /** health it heals per second behind it (share of its maximum) */
-  healPerSec: 0.012,
   /** the amps: health for one player and per other player, their height over the floor, hit radius, distance out */
   ampHp: 182,
   ampPerExtra: 117,
@@ -104,24 +103,33 @@ export const SHIELD = {
   againMs: 30000
 }
 
+/** The horde: how many of its evil keycap trios (for one player, and more per other player), how fast they hop after
+ * the nearest player, how close is a touch (a heart lost: a trio is about 3 m across), how much further than a
+ * skill's circle they are caught, how far apart they keep, how long after the last horde is down the boss calls the
+ * next, the server's sync rate. */
+export const HORDE = {
+  base: 16, perExtra: 6, speed: 3.4, touch: 1.8, skillReach: 1.2, apart: 3.4, againMs: 40000, syncMs: 200
+}
+
+/** how much more a skill takes off the boss while it is dizzy */
+export const DIZZY_DAMAGE = 2
+
 export const FIGHT_TIMING = {
   /** the party drops in (src/client/drop.ts: the flash, the fall, the landing, the boss's entrance), then it wakes */
   introMs: 14000,
-  /** from the first strike to the time running out */
-  fightMs: 240000,
-  victoryMs: 14000,
-  defeatMs: 10000
+  victoryMs: 14000
 }
 
 export const TEXT = {
-  wake: ['MEGAPAW WAKES UP', 'Take it down before time runs out'],
+  wake: ['DEFEAT MEGAPAW!', ''],
   p2: ['PHASE 2', 'Headphones on - pop the three Heart Amps!'],
   p3: ['PHASE 3', 'Finish it off!'],
   shield: ['HEADPHONES ON', 'Pop the three Heart Amps!'],
   stagger: ['DIZZY!', 'It stopped - hit it now!'],
-  burst: ['THE AMPS BURST', 'It healed behind its shield'],
+  burst: ['THE AMPS BURST', 'Too slow - no dizzy this time'],
+  horde: ['THE HORDE!', 'It is immune - take out every evil keycap!'],
+  hordeDown: ['HORDE DOWN', 'It can be hurt again!'],
   victory: ['MEGAPAW IS DOWN!', 'The party saved the dance floor'],
-  defeat: ["TIME'S UP", 'Megapaw out-danced you']
 }
 
 /** Where the three heart amps float (x, z pairs, world), from a seed: evenly round the boss, turned at random. */

@@ -9,7 +9,8 @@ Layout (12 x 12 parcels, 192 m; scene.json), nothing on the ground (the places f
 - the lobby, a round plaza (radius 38) at LOBBY: players spawn south of its centre (scene.json spawnPoints) and walk
   north up the piano path to the panda's launch pad (z +20); stepping onto its top step takes them to the arena
 - the arena, a keyboard floor (76.8 x 57.6 m) at ARENA, 16 m right under the lobby (the two are never
-  shown together), its backstage lounge off its south rim (its EXIT arch is the way back to the lobby)
+  shown together), its respawn cloud off its south rim, up over it (the way back to the lobby is a button: the
+  party panel's LEAVE, src/client/partyPanel.tsx)
 Entity names are prefixed lobby: / arena: so code can find a place's entities by name (src/client/places.ts). Keep the
 numbers below in step with models/lobby.py, models/lobby_props.py, models/arena.py and src/client/places.ts.
 """
@@ -122,20 +123,19 @@ ent("lobby:Light", (hx, hy + 9, hz + 2), **light((1.0, 0.8, 0.95), 26000, 36))
 # A keyboard dance floor floating 16 m right under the lobby, in the middle of the scene (room all round it
 # for its clouds) (models/arena.py). The lobby and the arena
 # are never shown together: the arena's entities start hidden, and src/client/places.ts shows the place the player is in
-# (stepping onto the launch pad's top step takes them to the arena; walking through the backstage's exit arch brings them
-# back). Keep ARENA, ARENA_HZ, BACKSTAGE_OFF and ARCH_Z in step with src/client/places.ts and models/arena.py.
+# (stepping onto the launch pad's top step takes them to the arena; the LEAVE button brings them back). Keep ARENA in
+# step with src/shared/layout.ts.
 ARENA = (96.0, 8.0, 96.0)
-ARENA_HZ = 28.8        # half the floor's depth (arena.HZ)
-BACKSTAGE_OFF = 12.0   # the backstage's centre past the floor's south edge (arena.BACKSTAGE_OFF)
-ARCH_Z = 4.25          # its exit arch, in its frame (arena.ARCH_Z)
 HIDDEN = {"core::VisibilityComponent": {"visible": False}}
 
 ax, ay, az = ARENA
-ent("arena:Floor", ARENA, **glb("Arena_Floor"), **HIDDEN)
-# the floor's twelve blocks: one model, 4 across and 3 deep round the centre
-for k in range(12):
-    bx, bz = AL.block_centre(k)
-    ent("arena:Wedge %02d" % k, (ax + bx, ay, az + bz), **glb("Arena_Wedge"), **HIDDEN)
+# the floor's tiles of 3 x 3 keys, 16 across and 12 deep (src/client/floor.ts lights them, turns them red and drops
+# them by name: arena:Tile <column> <row>)
+for c in range(AL.NX // AL.TILE):
+    for r in range(AL.NZ // AL.TILE):
+        tx, tz = AL.tile_centre(c, r)
+        ent("arena:Tile %d %d" % (c, r), (ax + tx, ay, az + tz), **glb("Arena_Tile_%02d" % AL.tile_model(c, r)),
+            **HIDDEN)
 # the jump pads (src/client/arena.ts throws a player standing on one up)
 for i, (px, pz) in enumerate(AL.PADS):
     ent("arena:Pad %d" % i, (ax + px, ay, az + pz), **glb("Arena_Pad"), **HIDDEN)
@@ -156,13 +156,20 @@ for i in range(3):
     ent("arena:Amp %d" % i, (ax, ay - 20, az), **scenery("Boss_Amp"), **HIDDEN)
 # its entrance: a glow standing round it on the floor (src/client/drop.ts shows it and turns it)
 ent("arena:Boss Aura", (ax, ay + 0.05, az), **scenery("Boss_Aura"), **HIDDEN)
+# its stage while the keyboard collapses, its spiral of light while it spins, its glitched copies (the code moves and
+# shows them)
+ent("arena:Stage", (ax, ay - 20, az), **scenery("Arena_Stage"), **HIDDEN)
+ent("arena:Spiral", (ax, ay - 20, az), **scenery("Arena_Spiral"), **HIDDEN)
+for i in range(3):
+    copy = ent("arena:Copy %d" % i, (ax, ay - 20, az), **HIDDEN)
+    ent("arena:Copy Model %d" % i, (0, 0, 0), parent=copy, **scenery("Boss"), **HIDDEN)
 ent("arena:Decor", ARENA, **scenery("Arena_Decor"), **HIDDEN)
 # the drop tube the party falls down on the way in (src/client/drop.ts shows it, turns it and hides it again)
 ent("arena:Tube", (ax + AL.TUBE_X, ay + AL.TUBE_BOTTOM, az + AL.TUBE_Z), **scenery("Arena_Tube"), **HIDDEN)
 ent("arena:Clouds", ARENA, **scenery("Arena_Clouds"), **HIDDEN)
-# the backstage, south of the floor (its frame turned so its +z runs north, over its bridge onto the floor)
-bz = az - ARENA_HZ - BACKSTAGE_OFF
-ent("arena:Backstage", (ax, ay, bz), **glb("Arena_Backstage"), **HIDDEN)
+# the respawn cloud, off the floor's south edge and up over it (src/client/hearts.ts sends a player out of hearts there)
+R = AL.RESPAWN
+ent("arena:Respawn", (ax, ay + R["up"], az - AL.HZ - R["off"]), **glb("Arena_Respawn"), **HIDDEN)
 
 
 def main():

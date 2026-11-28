@@ -11,9 +11,12 @@ import os
 
 from PIL import Image, ImageDraw, ImageFont
 
-KEY_LEGENDS = list("ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789") + ["UP", ""]
+KEY_LEGENDS = list("ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789") + ["UP", "", ">:("]
 # legends drawn as icons instead of text
 ICONS = {"UP"}
+# legends turned on their side (a quarter turn clockwise, so a typed face stands upright: >:( is the horde's angry
+# face, its brows on top)
+SIDEWAYS = {">:("}
 LEGEND_GRID = 8
 CELL = 128
 FONTS = [r"C:\Windows\Fonts\bahnschrift.ttf", r"C:\Windows\Fonts\arialbd.ttf"]
@@ -59,6 +62,15 @@ def main():
         if text in ICONS:
             white = Image.new("RGBA", (CELL, CELL), (255, 255, 255, 255))
             img.paste(white, ((i % LEGEND_GRID) * CELL, (i // LEGEND_GRID) * CELL), up_icon())
+            continue
+        if text in SIDEWAYS:
+            cell = Image.new("L", (CELL, CELL), 0)
+            cd = ImageDraw.Draw(cell)
+            f = font(80)
+            x0, y0, x1, y1 = cd.textbbox((0, 0), text, font=f)
+            cd.text((CELL / 2 - (x0 + x1) / 2, CELL / 2 - (y0 + y1) / 2), text, font=f, fill=255)
+            white = Image.new("RGBA", (CELL, CELL), (255, 255, 255, 255))
+            img.paste(white, ((i % LEGEND_GRID) * CELL, (i // LEGEND_GRID) * CELL), cell.rotate(-90))
             continue
         cx = (i % LEGEND_GRID) * CELL + CELL / 2
         cy = (i // LEGEND_GRID) * CELL + CELL / 2

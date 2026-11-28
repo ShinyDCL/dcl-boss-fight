@@ -14,7 +14,8 @@ import { LOBBY } from '../shared/layout'
  * it for every avatar it sees, from their positions, so nothing is sent.
  *
  * Each key is its own entity (lobby:Piano White i / lobby:Piano Black i, asset_pipeline/scene.py). A white key's glow
- * is a thin glowing slab laid on its top, made here and shown while it is lit. Keep the sizes in step with
+ * is a glowing box a hair bigger than the key all round, its top and sides covered (seen at a slant, a key's white
+ * sides would show round a glow on its top alone), made here and shown while it is lit. Keep the sizes in step with
  * asset_pipeline/models/lobby_layout.py.
  */
 
@@ -33,10 +34,8 @@ const UP_MS = 140
 /** the glow: as bright as the arena's lit keys, fading out over FADE_MS once the key is let go */
 const GLOW_INTENSITY = 1.1
 const FADE_MS = 300
-/** the glow slab: this much inside the key's top all round, this thick, this far over it */
-const INSET = 0.03
-const SLAB = 0.006
-const LIFT = 0.003
+/** the glow box: this much bigger than the key every way (inside its ink outline, 2.5 cm out) */
+const GROW = 0.006
 const TICK = 1 / 30
 
 type Key = {
@@ -134,8 +133,8 @@ export function setupPiano() {
       glow = engine.addEntity()
       Transform.create(glow, {
         parent: e,
-        position: Vector3.create(0, size.h + LIFT + SLAB / 2, 0),
-        scale: Vector3.create(size.w - 2 * INSET, SLAB, size.d - 2 * INSET)
+        position: Vector3.create(0, size.h / 2 + GROW / 2, 0),
+        scale: Vector3.create(size.w + 2 * GROW, size.h + GROW, size.d + 2 * GROW)
       })
       MeshRenderer.setBox(glow)
       VisibilityComponent.create(glow, { visible: false })

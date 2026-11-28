@@ -1,14 +1,4 @@
-import {
-  ColliderLayer,
-  engine,
-  Entity,
-  GltfContainer,
-  Name,
-  Transform,
-  TriggerArea,
-  triggerAreaEventsSystem,
-  VisibilityComponent
-} from '@dcl/sdk/ecs'
+import { engine, Entity, GltfContainer, Name, Transform, VisibilityComponent } from '@dcl/sdk/ecs'
 import { Vector3 } from '@dcl/sdk/math'
 import { movePlayerTo } from '~system/RestrictedActions'
 
@@ -17,6 +7,8 @@ import { room } from '../shared/messages'
 import { inArenaPhase } from '../shared/schemas'
 import { arenaLoaded, arenaReady, loadArena, unloadArena } from './arena'
 import { dropping, startDrop } from './drop'
+import { safeSpot } from './floor'
+import { takeHit } from './hearts'
 import { inParty, isServerAlive, local, partyPhase } from './state'
 
 /**
@@ -29,10 +21,12 @@ import { inParty, isServerAlive, local, partyPhase } from './state'
  *   the launch pad (stepping off it for a moment leaves the queue) while the arena loads (arena.ts)
  * - when the countdown runs out, everyone in the party drops into the arena: a flash, then a fall down the drop
  *   tube onto the floor (drop.ts); players joining during the fight drop straight in
- * - walking through the backstage's exit arch (south of the arena) leaves the party and returns to the lobby's spawn;
- *   when the fight ends the party is emptied, and everyone still in the arena returns too. Back in the lobby, the
- *   arena is unloaded again
- * - falling off a place (4 m below its floor): back onto the arena (in the party) or the lobby
+ * - the LEAVE button on the party panel (src/client/partyPanel.tsx: leaveArena) leaves the party and returns to the
+ *   lobby's spawn; when the fight ends the party is emptied, and everyone still in the arena returns too. Back in the
+ *   lobby, the arena is unloaded again
+ * - falling off a place (4 m below its floor): back onto the arena (in the party; in the fight, a fall through the
+ *   collapsing keyboard or off its edge costs a heart, and they are put back on the nearest tile still standing) or
+ *   the lobby
  *
  * Keep the numbers in step with asset_pipeline/scene.py and models/lobby.py / arena_layout.py (shared/layout.ts).
  */
@@ -40,13 +34,10 @@ export type Place = 'lobby' | 'arena'
 
 const LOBBY_SPAWN = Vector3.create(LOBBY.x, LOBBY.y + 0.4, LOBBY.z - 14.5)
 
-// the arena: arrival on the keys just inside the south rim (a party spread along it); the exit arch in the backstage,
-// south of the floor (the floor's half depth 28.8, the backstage 12 m past its edge, its arch 4.25 m from its centre
-// towards the floor)
+// the arena: arrival on the keys just inside the south rim (a party spread along it)
 const ARENA_ARRIVAL = Vector3.create(ARENA.x, ARENA.y + 0.2, ARENA.z - 24)
 const ARRIVAL_SLOTS = 7
 const ARRIVAL_GAP = 1.6
-const EXIT_ARCH = Vector3.create(ARENA.x, ARENA.y, ARENA.z - 28.8 - 12 + 4.25)
 // fallen off: below the floor of the place the player is in (from the lobby, 4 m down is enough: the arena under it
 // may be loaded)
 const FALL_Y: Record<Place, number> = { lobby: LOBBY.y - 4, arena: ARENA.y - 4 }
@@ -118,11 +109,12 @@ function arrival() {
   return Vector3.create(ARENA_ARRIVAL.x + slot * ARRIVAL_GAP, ARENA_ARRIVAL.y, ARENA_ARRIVAL.z)
 }
 
-function goToArena() {
+function goToArena(near?: Vector3) {
   show('arena')
   settle = 2
   const facing = Vector3.create(ARENA.x, ARENA.y + 1.5, ARENA.z)
-  void movePlayerTo({ newRelativePosition: arrival(), cameraTarget: facing, avatarTarget: facing })
+  const to = near ? safeSpot(near.x, near.z) : arrival()
+  void movePlayerTo({ newRelativePosition: to, cameraTarget: facing, avatarTarget: facing })
 }
 
 function goToLobby(to = LOBBY_SPAWN) {
@@ -142,16 +134,11 @@ function send(msg: 'join' | 'leave') {
   }
 }
 
-/** An invisible box trigger (tall enough for the avatar to overlap it) that runs `onEnter` for the local player. */
-function zone(centre: Vector3, size: Vector3, onEnter: () => void): Entity {
-  const e = engine.addEntity()
-  Transform.create(e, { position: centre, scale: size })
-  TriggerArea.setBox(e, ColliderLayer.CL_PLAYER)
-  triggerAreaEventsSystem.onTriggerEnter(e, (result) => {
-    if (result.trigger?.entity !== engine.PlayerEntity) return // the local player only
-    onEnter()
-  })
-  return e
+/** Out of the party and back to the lobby (the party panel's LEAVE button). */
+export function leaveArena() {
+  if (current !== 'arena') return
+  if (inParty()) send('leave')
+  goToLobby()
 }
 
 /**
@@ -204,12 +191,6 @@ function inArena() {
 
 export function setupPlaces() {
   show('lobby')
-  // the exit arch: a slab across it, between its pillars
-  zone(Vector3.create(EXIT_ARCH.x, EXIT_ARCH.y + 1.5, EXIT_ARCH.z), Vector3.create(4.6, 3, 1.2), () => {
-    if (current !== 'arena') return
-    if (inParty()) send('leave')
-    goToLobby()
-  })
   engine.addSystem((dt: number) => {
     if (settle > 0) {
       settle -= dt
@@ -222,7 +203,10 @@ export function setupPlaces() {
     if (pos === undefined) return
     // fallen off: back onto the arena's rim (in the party), back onto the launch pad (queued) or to the lobby's spawn
     if (pos.y < FALL_Y[current]) {
-      if (current === 'arena' && inParty()) goToArena()
+      if (current === 'arena' && inParty()) {
+        takeHit(1, 0, null)
+        goToArena(pos)
+      }
       else if (current === 'lobby' && inParty()) goToLobby(Vector3.create(LAUNCH_PAD.x, LAUNCH_PAD.top + 0.3, LAUNCH_PAD.z - 3))
       else goToLobby()
       return

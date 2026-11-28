@@ -43,6 +43,10 @@ DEFS = {
     "Aura": ("aura", 0.35, 0.5, "BLEND"),            # every glow of light: round the boss on its entrance, the
                                                     # launch pad's ring, the arena spotlights' beams
     "Keycaps": ("keycaps", 0.1, 0.62, None),
+    "Spiral": ("spiral", 0.6, 0.5, "BLEND"),       # the disco spin's spiral of glitter
+    "WallDanger": ("wall_danger", 0.6, 0.5, "BLEND"),   # the walls of light round the boss's warnings
+    "WallAim": ("wall_aim", 0.6, 0.5, "BLEND"),         # round the players' aiming circles
+    "KeyAngry": ("key_angry", 0.45, 0.85, None),    # the horde's red keycaps with their angry faces
     "Mirror": ("swatch", 0.0, 0.08, None),        # the disco balls' mirror tiles: metallic (METALLIC), reflecting the sky      # the light legends glow faintly; the dark bodies next to nothing
 }
 

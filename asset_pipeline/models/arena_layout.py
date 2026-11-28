@@ -5,11 +5,16 @@ y 0, angles in degrees clockwise from north (+z). Keep the floor's numbers in st
 import math
 import random
 
-# the floor: NX x NZ keys PITCH apart, in blocks of BLOCK x BLOCK (one model, placed 12 times)
+# the floor: NX x NZ keys PITCH apart, in tiles of TILE x TILE keys (each its own entity); the letters repeat every
+# BLOCK x BLOCK keys, so a block's tiles are the floor's 16 tile models (src/shared/attacks.ts TILE, TC, TR)
 PITCH = 1.6
 NX, NZ, BLOCK = 48, 36, 12
+TILE = 3
 HX, HZ = NX * PITCH / 2, NZ * PITCH / 2
-BRIDGE = 180          # the backstage's direction from the floor's centre (south)
+RESPAWN_DIR = 180     # the respawn cloud's direction from the floor's centre (south)
+# the respawn cloud: its centre this far past the floor's edge that way, its top this high over the keys, its
+# radius (src/client/hearts.ts RESPAWN)
+RESPAWN = {"off": 12.0, "up": 8.0, "r": 4.5}
 TOWERS = (0, 50, 90, 130, 230, 270, 310)   # the speaker towers' directions (9.5 m past the floor's edge)
 TRUSSES = (35, 145, 215, 325)              # the light trusses' (6 m past it)
 STAND_Y = 2.5         # the towers and trusses (and their clouds) stand this much higher than the floor
@@ -29,10 +34,15 @@ TUBE_X, TUBE_Z = 0.0, -20.0
 TUBE_BOTTOM, TUBE_H, TUBE_R = 14.0, 100.0, 6.0
 
 
-def block_centre(k):
-    """Block k's centre (x, z): 4 across west to east, 3 deep south to north, k = row * 4 + column."""
-    bc, br = k % (NX // BLOCK), k // (NX // BLOCK)
-    return (bc * BLOCK + BLOCK / 2 - NX / 2) * PITCH, (br * BLOCK + BLOCK / 2 - NZ / 2) * PITCH
+def tile_centre(c, r):
+    """Tile (c, r)'s centre (x, z): c across west to east, r deep south to north."""
+    return (c * TILE + TILE / 2 - NX / 2) * PITCH, (r * TILE + TILE / 2 - NZ / 2) * PITCH
+
+
+def tile_model(c, r):
+    """Which of the 16 tile models tile (c, r) is (its place in its block: row * 4 + column)."""
+    n = BLOCK // TILE
+    return (r % n) * n + c % n
 
 
 def ring_pt(a, off):
@@ -74,7 +84,7 @@ def floaty_spots():
         if len(spots) == FLOATIES:
             break
         a = rng.uniform(0, 360)
-        if abs(((a - BRIDGE) + 180) % 360 - 180) < 14:
+        if abs(((a - RESPAWN_DIR) + 180) % 360 - 180) < 14:
             continue
         off, y, s = rng.uniform(6, 20), rng.uniform(2, 26), rng.uniform(2.5, 5.0)
         x, z = ring_pt(a, off)
@@ -88,17 +98,20 @@ def floaty_spots():
 
 
 def pad_spots(count=PAD_COUNT, gap=18.0, seed=41):
-    """The jump pads' centres (x, z): at random, but evenly spread - each at least `gap` from the others and from
-    where players arrive (random spots, kept when far enough: no rows, no corners), 5 m clear of the floor's edges."""
+    """The jump pads' centres (x, z): each in the middle of a tile (it falls with its tile in the keyboard collapse:
+    src/client/floor.ts), at random but evenly spread - each at least `gap` from the others and from where players
+    arrive and from the middle (where the boss stands at the start; random tiles, kept when far enough: no rows, no
+    corners), not on the outermost tiles."""
     rng = random.Random(seed)
+    tc, tr = NX // TILE, NZ // TILE
     for _ in range(200):                       # (a draw that boxes itself in starts again)
-        taken = [ARRIVAL]
+        taken = [ARRIVAL, (0.0, 0.0)]
         for _ in range(2000):
-            p = (round(rng.uniform(-HX + 5, HX - 5), 2), round(rng.uniform(-HZ + 5, HZ - 5), 2))
+            p = tuple(round(v, 2) for v in tile_centre(rng.randint(1, tc - 2), rng.randint(1, tr - 2)))
             if all(math.dist(p, q) >= gap for q in taken):
                 taken.append(p)
-                if len(taken) == count + 1:
-                    return taken[1:]
+                if len(taken) == count + 2:
+                    return taken[2:]
     raise ValueError("no room for %d pads %g m apart" % (count, gap))
 
 
