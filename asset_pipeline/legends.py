@@ -38,18 +38,13 @@ def font(size):
 
 
 def up_icon():
-    """The jump pads' icon: two rounded chevrons pointing up (the cell's top: the key's top edge), drawn 4x large and
-    scaled down for smooth edges. Returns the cell's coverage as an "L" image."""
+    """The jump pads' icon: one bold arrow pointing straight up (the cell's top: the key's top edge), a thick shaft and
+    a wide head, drawn 4x large and scaled down for smooth edges. Returns the cell's coverage as an "L" image."""
     s = CELL * 4
     im = Image.new("L", (s, s), 0)
     d = ImageDraw.Draw(im)
-    w = int(s * 0.075)
-    for dy in (-0.1, 0.1):
-        cy = s * (0.5 + dy)
-        pts = [(s * 0.33, cy + s * 0.085), (s * 0.5, cy - s * 0.085), (s * 0.67, cy + s * 0.085)]
-        d.line(pts, fill=255, width=w, joint="curve")
-        for x, y in (pts[0], pts[2]):
-            d.ellipse((x - w / 2, y - w / 2, x + w / 2, y + w / 2), fill=255)
+    d.rounded_rectangle((s * 0.41, s * 0.42, s * 0.59, s * 0.82), radius=int(s * 0.03), fill=255)
+    d.polygon([(s * 0.5, s * 0.16), (s * 0.74, s * 0.46), (s * 0.26, s * 0.46)], fill=255)
     return im.resize((CELL, CELL), Image.LANCZOS)
 
 

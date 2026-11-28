@@ -11,7 +11,7 @@ static set for now: what stands in the arena all the time.
   The keys have no case round them and nothing under them: off their edge, or through a fallen tile, is a fall
 - Arena_Respawn: the respawn cloud off the south rim, up over the floor, where a player out of hearts waits (unable
   to move) watching the fight until they are back in (src/client/hearts.ts); its flat top at its origin
-- Arena_Pad: a jump pad, a round key with an up icon on a glowing ring (src/client/arena.ts throws a player standing on it up); placed
+- Arena_Pad: a jump pad, a round key printed with an arrow pointing up, on a glowing ring (src/client/arena.ts throws a player standing on it up); placed
   at arena_layout.PADS
 - Arena_KeyLit: one floor key a hair larger all round, its top the whole image: src/client/arena.ts lays copies over the keys
   players stand on and gives each its letter and a glowing colour (keys_lit_glow.png, painted for the scene)
@@ -307,7 +307,7 @@ def build_disco(col):
 
 
 def build_pad(col):
-    """A jump pad: a round key printed with two chevrons pointing up (its top 0.18 m over the floor keys) on a glowing
+    """A jump pad: a round key printed with an arrow pointing up (its top 0.18 m over the floor keys) on a glowing
     ring."""
     m = G.Model("Arena_Pad")
     pad(m)

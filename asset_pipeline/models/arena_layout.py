@@ -19,7 +19,7 @@ TOWERS = (0, 50, 90, 130, 230, 270, 310)   # the speaker towers' directions (9.5
 TRUSSES = (35, 145, 215, 325)              # the light trusses' (6 m past it)
 STAND_Y = 2.5         # the towers and trusses (and their clouds) stand this much higher than the floor
 # the jump pads: how many, how far they reach; where they stand: pad_spots() (PADS)
-PAD_COUNT = 6
+PAD_COUNT = 10
 PAD_RADIUS = 1.6
 # where players arrive on the floor (src/client/places.ts ARENA_ARRIVAL): no pad right there
 ARRIVAL = (0.0, -24.0)
@@ -30,7 +30,8 @@ DISCO = 3             # every DISCO + 1th floaty is a disco ball (its own entity
 DISCO_GAP = 14.0      # disco balls at least this far apart
 # the drop tube the party falls down into the arena (src/client/drop.ts): its centre (x, z) over the floor, its
 # bottom's height over the keys, its height and radius
-TUBE_X, TUBE_Z = 0.0, -20.0
+# (over the middle key of a tile of 3 x 3 keys: the party lands on that key, its tile round it)
+TUBE_X, TUBE_Z = 2.4, -21.6
 TUBE_BOTTOM, TUBE_H, TUBE_R = 14.0, 100.0, 6.0
 
 
@@ -97,21 +98,21 @@ def floaty_spots():
     return spots
 
 
-def pad_spots(count=PAD_COUNT, gap=18.0, seed=41):
+def pad_spots(count=PAD_COUNT, gap=12.0, middle=8.0, seed=41):
     """The jump pads' centres (x, z): each in the middle of a tile (it falls with its tile in the keyboard collapse:
-    src/client/floor.ts), at random but evenly spread - each at least `gap` from the others and from where players
-    arrive and from the middle (where the boss stands at the start; random tiles, kept when far enough: no rows, no
-    corners), not on the outermost tiles."""
+    src/client/floor.ts), at random but evenly spread over the whole floor, its middle too - each at least `gap` from
+    the others and from where players arrive, and `middle` from the floor's middle (where the boss stands at the
+    start; random tiles, kept when far enough: no rows, no corners), not on the two outermost rings of tiles."""
     rng = random.Random(seed)
     tc, tr = NX // TILE, NZ // TILE
     for _ in range(200):                       # (a draw that boxes itself in starts again)
-        taken = [ARRIVAL, (0.0, 0.0)]
+        taken = [ARRIVAL]
         for _ in range(2000):
-            p = tuple(round(v, 2) for v in tile_centre(rng.randint(1, tc - 2), rng.randint(1, tr - 2)))
-            if all(math.dist(p, q) >= gap for q in taken):
+            p = tuple(round(v, 2) for v in tile_centre(rng.randint(2, tc - 3), rng.randint(2, tr - 3)))
+            if math.dist(p, (0.0, 0.0)) >= middle and all(math.dist(p, q) >= gap for q in taken):
                 taken.append(p)
-                if len(taken) == count + 2:
-                    return taken[2:]
+                if len(taken) == count + 1:
+                    return taken[1:]
     raise ValueError("no room for %d pads %g m apart" % (count, gap))
 
 

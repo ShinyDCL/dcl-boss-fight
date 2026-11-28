@@ -105,6 +105,23 @@ function begin(kind: Atk, phase: number, now: number, targets: Target[]) {
       }
       break
     }
+    case Atk.BOMB: {
+      // one at (about) each player, the rest all over the floor, none right on top of another
+      for (let k = 0; k < ATK.bomb.balls[phase]; k++) {
+        const t = k < targets.length ? targets[k] : null
+        let p = onFloor(ARENA.x, ARENA.z)
+        for (let tries = 0; tries < 20; tries++) {
+          p = t
+            ? onFloor(t.x + jitter(1.5), t.z + jitter(1.5), 3)
+            : onFloor(ARENA.x + jitter(FLOOR.hx - 4), ARENA.z + jitter(FLOOR.hz - 4), 3)
+          let ok = true
+          for (let i = 0; i + 1 < a.pts.length; i += 2) if (Math.hypot(a.pts[i] - p.x, a.pts[i + 1] - p.z) < 5) ok = false
+          if (ok) break
+        }
+        a.pts.push(p.x, p.z)
+      }
+      break
+    }
     case Atk.GLITCH: {
       // each round its own three spots, one of them near a player
       for (let k = 0; k < ATK.glitch.rounds[phase]; k++) {

@@ -1387,6 +1387,34 @@ export const ARENA_CONTENT: Record<string, Record<string, Record<string, unknown
       "invisibleMeshesCollisionMask": 3
     }
   },
+  "arena:Pad 6": {
+    "core::GltfContainer": {
+      "src": "assets/scene/models/Arena_Pad.glb",
+      "visibleMeshesCollisionMask": 0,
+      "invisibleMeshesCollisionMask": 3
+    }
+  },
+  "arena:Pad 7": {
+    "core::GltfContainer": {
+      "src": "assets/scene/models/Arena_Pad.glb",
+      "visibleMeshesCollisionMask": 0,
+      "invisibleMeshesCollisionMask": 3
+    }
+  },
+  "arena:Pad 8": {
+    "core::GltfContainer": {
+      "src": "assets/scene/models/Arena_Pad.glb",
+      "visibleMeshesCollisionMask": 0,
+      "invisibleMeshesCollisionMask": 3
+    }
+  },
+  "arena:Pad 9": {
+    "core::GltfContainer": {
+      "src": "assets/scene/models/Arena_Pad.glb",
+      "visibleMeshesCollisionMask": 0,
+      "invisibleMeshesCollisionMask": 3
+    }
+  },
   "arena:Floaties 0": {
     "core::GltfContainer": {
       "src": "assets/scene/models/Arena_Floaties_0.glb",

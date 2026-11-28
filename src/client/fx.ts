@@ -76,7 +76,7 @@ function burst(count: number, color: Color4, speed: number, size: number, tex: s
   }
 }
 
-/** A big burst of confetti: a heart amp popping, the boss bursting. */
+/** A big burst of confetti: a shield's heart popping, the boss bursting. */
 export function confettiBurst(p: Vector3, color: Color4, count = 50, speed = 9) {
   Transform.getMutable(emitters.pop).position = p
   ParticleSystem.createOrReplace(emitters.pop, burst(count, color, speed, 0.6, 'p_confetti.png', 120, 1.6))

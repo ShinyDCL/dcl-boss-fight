@@ -16,9 +16,8 @@ import { bossPose, partyPhase, serverNow } from './state'
  * - the keyboard collapse (shared/attacks.ts COLLAPSE): a tile about to fall glows red and shakes, drops away (a jump
  *   pad in its middle with it), and comes back up later; the panda stands on its little stage (arena:Stage) meanwhile. Red wins over everything: a
  *   tile that is red, falling or coming back shows no light show, and no footsteps light its keys (src/client/keys.ts)
- * - the light show, like an RGB keyboard's effects, for the big moments: a player landing on the way in (the tile
- *   they land on lights up, then the ring of tiles round it, and the next, racing out in rainbow colours), the fight
- *   starting (a rainbow ripple swirling out from the middle), phases 2 and 3 (a ripple out from the panda in the
+ * - the light show, like an RGB keyboard's effects, for the big moments (a player landing on the way in lights the
+ *   keys themselves: src/client/keys.ts landingRipple): the fight starting (a rainbow ripple swirling out from the middle), phases 2 and 3 (a ripple out from the panda in the
  *   phase's colour - its sky's hue: src/client/sky.ts - then tiles twinkling in it), victory (three rainbow ripples
  *   from the panda, then rainbow twinkles)
  * A tile is lit by swapping its one material (GltfNodeModifiers) for the keys' atlas glowing through their glow mask,
@@ -31,8 +30,6 @@ const GLOW = 'assets/scene/models/textures/keys_lit_glow.png'
 /** how much a red (about to fall) tile glows: as much as the boss's warning circles (src/client/attackFx.ts
  * DANGER_GLOW, a touch more on the dark keys): more washes the red out to a pale pink */
 const RED_GLOW = 0.7
-/** the landing's rings of tiles: each lit this long before the next ring out */
-const LAND_RING_MS = 120
 /** how far a fallen tile drops (out of sight below the floor), and how far below it starts coming back up */
 const DROP = 26
 const RISE_FROM = 5
@@ -47,7 +44,7 @@ let stage: Entity | null = null
 let acc = 0
 
 /** a light show going on: its kind, when it began (ms), from where */
-type Show = { kind: 'ripple' | 'rainbow' | 'twinkle' | 'land'; at: number; x: number; z: number; color: Color3; until: number }
+type Show = { kind: 'ripple' | 'rainbow' | 'twinkle'; at: number; x: number; z: number; color: Color3; until: number }
 let shows: Show[] = []
 let lastPhase = -1
 
@@ -124,14 +121,7 @@ function showOn(t: Tile, now: number): { color: Color3; glow: number; key: strin
     const k = now - s.at
     if (k < 0) continue
     const d = Math.hypot(t.at.x - s.x, t.at.z - s.z)
-    if (s.kind === 'land') {
-      // rings of tiles round the one landed on (x, z: its column and row), one ring at a time
-      const ring = Math.max(Math.abs(t.c - s.x), Math.abs(t.r - s.z))
-      if (ring === Math.floor(k / LAND_RING_MS)) {
-        const x = (ring % 12) / 12
-        return { color: candyColor(x), glow: 1.1, key: 'land' + x }
-      }
-    } else if (s.kind === 'ripple' || s.kind === 'rainbow') {
+    if (s.kind === 'ripple' || s.kind === 'rainbow') {
       const front = (k / 1000) * 26
       if (Math.abs(d - front) < 4) {
         // (a new look only every twelfth of the run: fewer repaints)
@@ -150,15 +140,6 @@ function showOn(t: Tile, now: number): { color: Color3; glow: number; key: strin
     }
   }
   return null
-}
-
-/** The landing on the way in (src/client/drop.ts): the tile landed on at (x, z) lights up, then the rings of tiles
- * round it, one after the other, in rainbow colours. */
-export function landingRipple(x: number, z: number) {
-  const at = tileAt(x, z)
-  if (!at) return
-  const now = serverNow()
-  shows.push({ kind: 'land', at: now, x: at.c, z: at.r, color: Color3.White(), until: now + LAND_RING_MS * Math.max(TC, TR) })
 }
 
 // --- the collapse --------------------------------------------------------------------------------------------------
@@ -260,6 +241,31 @@ export function safeSpot(x: number, z: number) {
     }
   }
   const p = best ?? Vector3.create(x, ARENA.y, z)
+  return Vector3.create(p.x, ARENA.y + 0.3, p.z)
+}
+
+/** The nearest place to stand to (x, z) at least `clear` from every point of `avoid` (a safe tile's middle, as
+ * safeSpot); if there is none that far, the one farthest from them. */
+export function safeSpotAway(x: number, z: number, avoid: { x: number; z: number }[], clear: number) {
+  let near: Vector3 | null = null
+  let nd = 1e9
+  let far: Vector3 | null = null
+  let fd = -1
+  for (const t of tiles) {
+    if (busy.has(t.r * TC + t.c) || underPad(t.c, t.r)) continue
+    let gap = 1e9
+    for (const a of avoid) gap = Math.min(gap, Math.hypot(t.at.x - a.x, t.at.z - a.z))
+    if (gap > fd) {
+      fd = gap
+      far = t.at
+    }
+    const d = Math.hypot(t.at.x - x, t.at.z - z)
+    if (gap >= clear && d < nd) {
+      nd = d
+      near = t.at
+    }
+  }
+  const p = near ?? far ?? Vector3.create(x, ARENA.y, z)
   return Vector3.create(p.x, ARENA.y + 0.3, p.z)
 }
 

@@ -122,11 +122,11 @@ export const FIGHT_TIMING = {
 
 export const TEXT = {
   wake: ['DEFEAT MEGAPAW!', ''],
-  p2: ['PHASE 2', 'Headphones on - pop the three Heart Amps!'],
+  p2: ['PHASE 2', 'Headphones on - pop the three hearts!'],
   p3: ['PHASE 3', 'Finish it off!'],
-  shield: ['HEADPHONES ON', 'Pop the three Heart Amps!'],
+  shield: ['HEADPHONES ON', 'Pop the three hearts!'],
   stagger: ['DIZZY!', 'It stopped - hit it now!'],
-  burst: ['THE AMPS BURST', 'Too slow - no dizzy this time'],
+  burst: ['THE HEARTS BURST', 'Too slow - no dizzy this time'],
   horde: ['THE HORDE!', 'It is immune - take out every evil keycap!'],
   hordeDown: ['HORDE DOWN', 'It can be hurt again!'],
   victory: ['MEGAPAW IS DOWN!', 'The party saved the dance floor'],

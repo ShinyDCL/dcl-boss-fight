@@ -8,7 +8,7 @@ import { inArenaPhase } from '../shared/schemas'
 import { arenaLoaded, arenaReady, loadArena, unloadArena } from './arena'
 import { dropping, startDrop } from './drop'
 import { safeSpot } from './floor'
-import { takeHit } from './hearts'
+import { amOut, takeHit } from './hearts'
 import { inParty, isServerAlive, local, partyPhase } from './state'
 
 /**
@@ -24,7 +24,7 @@ import { inParty, isServerAlive, local, partyPhase } from './state'
  * - the LEAVE button on the party panel (src/client/partyPanel.tsx: leaveArena) leaves the party and returns to the
  *   lobby's spawn; when the fight ends the party is emptied, and everyone still in the arena returns too. Back in the
  *   lobby, the arena is unloaded again
- * - falling off a place (4 m below its floor): back onto the arena (in the party; in the fight, a fall through the
+ * - falling off a place (4 m below the lobby's floor, 7 m below the arena's): back onto the arena (in the party; in the fight, a fall through the
  *   collapsing keyboard or off its edge costs a heart, and they are put back on the nearest tile still standing) or
  *   the lobby
  *
@@ -39,8 +39,9 @@ const ARENA_ARRIVAL = Vector3.create(ARENA.x, ARENA.y + 0.2, ARENA.z - 24)
 const ARRIVAL_SLOTS = 7
 const ARRIVAL_GAP = 1.6
 // fallen off: below the floor of the place the player is in (from the lobby, 4 m down is enough: the arena under it
-// may be loaded)
-const FALL_Y: Record<Place, number> = { lobby: LOBBY.y - 4, arena: ARENA.y - 4 }
+// may be loaded; from the arena, through the collapsing keyboard or off its edge, they fall a good while first: 7 m,
+// just over the ground)
+const FALL_Y: Record<Place, number> = { lobby: LOBBY.y - 4, arena: ARENA.y - 7 }
 
 /** how often the way through the world is looked at (seconds) */
 const CHECK = 0.25
@@ -48,8 +49,9 @@ const CHECK = 0.25
 const RESEND_MS = 1500
 /** after asking to leave, still listed in the party this long is taken as the server not having caught up (ms) */
 const LEAVE_WAIT_MS = 4000
-/** a queued player off the launch pad this long leaves the queue (seconds) */
-const OFF_PAD_S = 2
+/** a queued player off the launch pad this long leaves the queue (seconds: just long enough not to count a stumble
+ * at its edge) */
+const OFF_PAD_S = 0.5
 /** a player in the arena but no longer in the party is sent back after this long (seconds; the party may be ending) */
 const STRAY_S = 1.5
 
@@ -134,6 +136,11 @@ function send(msg: 'join' | 'leave') {
   }
 }
 
+/** Whether the local player has just asked to leave the party (the server has yet to drop them): its UI goes at once. */
+export function leaving() {
+  return leftAt > joinSentAt && Date.now() - leftAt < LEAVE_WAIT_MS
+}
+
 /** Out of the party and back to the lobby (the party panel's LEAVE button). */
 export function leaveArena() {
   if (current !== 'arena') return
@@ -204,6 +211,8 @@ export function setupPlaces() {
     // fallen off: back onto the arena's rim (in the party), back onto the launch pad (queued) or to the lobby's spawn
     if (pos.y < FALL_Y[current]) {
       if (current === 'arena' && inParty()) {
+        // (out of hearts: src/client/hearts.ts puts them back on the respawn cloud)
+        if (amOut()) return
         takeHit(1, 0, null)
         goToArena(pos)
       }

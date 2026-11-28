@@ -312,7 +312,6 @@ def scene_textures():
         "fx_glint.png": glint(),
         "ui_hud.png": hud_icons(),
         "ui_vignette.png": vignette(),
-        "fx_fire.png": fire(),
     }
 
 
@@ -367,39 +366,11 @@ def wall_glow(color, w=128, h=128, seed=5):
 
 def vignette(w=256, h=144):
     """A frame round the screen's edge (the UI tints it: red as a player is hit, grey while they are out): white,
-    clear over the middle, thickening out to the edges, most in the corners."""
+    clear over the middle, thickening out to a solid band along the edges."""
     img = canvas(w, h, WHITE, 0.0)
     x, y = coords(w, h, -1, 1, -1, 1)
     d = (np.abs(x) ** 3 + np.abs(y) ** 3) ** (1 / 3)
-    img[..., 3] = np.clip((d - 0.62) / 0.4, 0, 1) ** 1.4
-    return img
-
-
-def fire(w=256, h=256, seed=21):
-    """The boss's walls of fire (u along a wall, repeating; v up, repeating: the scene scrolls it up so the flames
-    lick upwards): tongues of flame rising from a white-hot base through lemon to hot pink and the danger red,
-    licking up unevenly and fading out at their tips. Alpha carries it (blended)."""
-    rng = np.random.default_rng(seed)
-    img = canvas(w, h, WHITE, 1.0)
-    x, y = coords(w, h, 0, 1, 0, 1)                  # y: 0 at the top
-    # the flames' height along the wall: a few waves (whole numbers round the tile, so it repeats), plus tongues
-    top = np.full_like(x, 0.55)
-    for k, amp in ((2, 0.08), (3, 0.07), (5, 0.06), (8, 0.05), (13, 0.035)):
-        top += amp * np.sin(math.tau * (k * x + rng.uniform(0, 1)))
-    # (the noise up the wall repeats too: the scene scrolls it)
-    wob = sum(amp * np.sin(math.tau * (k * y + rng.uniform(0, 1)) + math.tau * kx * x)
-              for k, kx, amp in ((2, 1, 0.05), (3, 2, 0.04), (5, 3, 0.03)))
-    h_up = np.maximum(1 - y + wob * y, 0.0)           # height over the bottom (the base itself steady)
-    f = np.clip(h_up / np.maximum(top, 0.2), 0, 1.4)  # 0 at the base, 1 at the tip
-    heat = np.clip(1 - f, 0, 1)
-    cols = [(0.0, DANGER), (0.35, PINK), (0.65, LEMON), (0.85, WHITE), (1.0, WHITE)]
-    rgb = np.zeros(x.shape + (3,), np.float32)
-    for (t0, c0), (t1, c1) in zip(cols, cols[1:]):
-        k = np.clip((heat - t0) / (t1 - t0), 0, 1)[..., None]
-        inside = ((heat >= t0) & (heat <= t1))[..., None]
-        rgb = np.where(inside, np.asarray(c0) * (1 - k) + np.asarray(c1) * k, rgb)
-    img[..., :3] = rgb
-    img[..., 3] = np.clip((1.15 - f) / 0.35, 0, 1)
+    img[..., 3] = np.clip((d - 0.5) / 0.38, 0, 1) ** 1.2
     return img
 
 
@@ -474,14 +445,25 @@ def rainbow(t):
 
 
 def shield(size=512):
-    """The headphones-on shield (a bubble round the panda): an iridescent film with a lattice of heart outlines."""
-    img = canvas(size, size, WHITE, 0.35)
+    """The headphones-on shield (a bubble round the panda): an energy shield, a faint iridescent film with a
+    honeycomb of bright white lines over it, each cell glowing a little towards its edges. Repeats both ways (the
+    film's colours too: they run once round across and once down, so the bubble shows no seam where it wraps)."""
+    img = canvas(size, size, WHITE, 0.16)
     x, y = coords(size, size)
-    img[..., :3] = rainbow(x + y * 0.5) * 0.5 + WHITE * 0.5
-    for i in range(8):
-        for j in range(8):
-            d = sd_heart(x, y, (i + 0.5 + (j % 2) * 0.5) / 8 % 1, (j + 0.5) / 8, 0.07)
-            blend(img, cover(np.abs(d) - 0.004, 0.003), WHITE, 0.95)
+    img[..., :3] = rainbow(x + y) * 0.55 + WHITE * 0.45
+    # pointy-top hexagons of radius 1: `n` across, `m` rows down (even, so it repeats), squashed a little to fit
+    n, m = 6, 6
+    a = math.sqrt(3) / 2                          # a cell's apothem
+    X, Y = x * n * 2 * a, y * m * 1.5
+    best = np.full_like(x, 9.0)
+    for j in range(-1, m + 2):
+        for i in range(-1, n + 2):
+            dx, dy = X - (i + 0.5 * (j % 2)) * 2 * a, Y - j * 1.5
+            d = np.maximum(np.abs(dx), np.maximum(np.abs(dx / 2 + dy * a), np.abs(-dx / 2 + dy * a))) / a
+            best = np.minimum(best, d)
+    edge = cover(np.abs(best - 1) - 0.03, 0.025)
+    img[..., 3] = np.maximum(img[..., 3], np.clip((best - 0.55) / 0.45, 0, 1) ** 2 * 0.4)
+    blend(img, edge, WHITE, 0.95)
     return img
 
 

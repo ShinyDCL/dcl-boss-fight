@@ -15,7 +15,7 @@ frame: origin at the centre of its hit sphere, FEET below it on the floor.
 - Boss_Arm_L, Boss_Arm_R: a chubby black arm hanging at the side (shoulder and arm one seamless mesh; origin at the
   shoulder's pivot, SHOULDER on the body) going into a candy cuff and a round paw: toes down, the palm (a pink heart
   pad, pink toe beans) turned half to the thigh, half forward; the scene swings it about the shoulder
-- Boss_Amp: a floating heart amp (origin at its centre): three of them hold up the panda's headphones-on shield
+- Boss_Amp: a floating heart (origin at its centre): three of them hold up the panda's headphones-on shield
 - Boss_Aura: a glowing wall of light standing round it on the floor (origin at its centre, on the floor), seen
   from inside and out: the scene shows it and turns it on the boss's entrance
 - Boss_Minion: one of the horde the panda calls: three red keycaps as big as the floor's huddled together, each with
@@ -370,20 +370,14 @@ def build_arm(col, sx):
 
 
 def build_amp(col):
+    """A big puffy glowing pink heart standing upright, a thin glowing ring tilted round it."""
     m = G.Model("Boss_Amp")
-    box = G.superellipsoid(0.85, 0.85, 0.65, 5, 20, 12)
-    G.uv_box(box, 1.0)
-    m.add(box, "PolkaLav", 0.08)
-    heart = G.puffy(G.heart_outline(1.15, 1.0), 0.12)
+    heart = G.puffy(G.heart_outline(2.1, 1.9, soft=0.08), 0.42)
     G.move(heart, (0, 0, 0), rot=(-90, 0, 0))
-    for z, yaw in ((-0.68, 0), (0.68, 180)):
-        h = G.puffy(G.heart_outline(1.15, 1.0), 0.12)
-        G.move(h, (0, 0, 0), rot=(-90, yaw, 0))
-        G.move(h, (0, 0.02, z))
-        m.add(h, "glow_pink", 0.05)
-    heart.free()
-    ring = G.torus(1.35, 0.07, 32, 5)
-    G.move(ring, (0, 0, 0), rot=(15, 0, 10))
+    G.move(heart, (0, 0.1, 0))
+    m.add(heart, "glow_pink", 0.07)
+    ring = G.torus(1.5, 0.06, 40, 6)
+    G.move(ring, (0, 0, 0), rot=(70, 0, 15))
     m.add(ring, "glow_cyan")
     return m.build(col)
 

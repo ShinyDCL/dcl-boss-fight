@@ -28,6 +28,9 @@ import { ARENA, KEYS, PADS, keyCell, keyCentre } from '../shared/layout'
  *
  * Keys whose tile is red, falling or coming back in the keyboard collapse (src/client/floor.ts) never light: red wins.
  *
+ * The landing on the way in (src/client/drop.ts) lights them too, from the same pool: the key landed on, then the ring
+ * of keys round it, and the next, racing out one ring at a time in rainbow colours (landingRipple).
+ *
  * The jump pads (round keys with an up icon on the floor) throw the local player standing on one up and the way
  * they face.
  */
@@ -80,6 +83,8 @@ const CELL = Vector2.create(1 / LEGEND_GRID, 1 / LEGEND_GRID)
 const QWERTY = ['ZXCVBNM', 'ASDFGHJKL', 'QWERTYUIOP', '1234567890']
 /** keys this close to a pad's centre are under it: never lit */
 const UNDER_PAD = PADS.radius + 0.6
+/** the landing's rings of keys: a new one every ringMs, each lit for `lit` rings' time, this many rings out */
+const RIPPLE = { ringMs: 110, lit: 2, rings: 9 }
 
 type Copy = { e: Entity; free: boolean }
 /** a copy painted for brightness step `level` (0 full, FADE_STEPS the dimmest), out of sight; it may show from `ready` */
@@ -94,6 +99,11 @@ type Lit = {
   front: Copy | null; level: number; shownAt: number; queue: Step[]
   seen: number; near: number
 }
+
+/** the landing's ripple going on: from key (c, r), since `at` (ms); its rings, each its copies once painted ahead
+ * (sunk) and whether they are up */
+type Ripple = { c: number; r: number; at: number; rings: { copies: Copy[]; painted: boolean; up: boolean; done: boolean }[] }
+let ripple: Ripple | null = null
 
 let copies: Copy[] = []
 const lit = new Map<string, Lit>()
@@ -213,7 +223,7 @@ function putOut(l: Lit) {
  * A free copy. When none is and `must`: keys only painted ahead are let go first, then the key no one has stood on
  * longest goes out (never `keep`).
  */
-function take(keep: Lit, must: boolean): Copy | null {
+function take(keep: Lit | null, must: boolean): Copy | null {
   let cp = copies.find((x) => x.free)
   if (!cp && must) {
     const rank = (l: Lit) => (l.front ? l.seen : l.near - 1e13)
@@ -374,6 +384,56 @@ function pads(now: number) {
   }
 }
 
+/** The landing on the way in at (x, z): the key landed on lights up, then the rings of keys round it, one ring at a
+ * time, racing out in rainbow colours (src/client/drop.ts). */
+export function landingRipple(x: number, z: number) {
+  const cell = keyCell(x - ARENA.x, z - ARENA.z)
+  if (!cell) return
+  ripple = { c: cell.c, r: cell.r, at: Date.now(), rings: [] }
+  for (let k = 0; k < RIPPLE.rings; k++) ripple.rings.push({ copies: [], painted: false, up: false, done: false })
+}
+
+/** The landing's ripple: each ring painted ahead out of sight, up when its time comes, out a little later. Keys lit
+ * by feet, under a pad or in the collapse are left alone. */
+function rippleTick(now: number) {
+  const rp = ripple
+  if (!rp) return
+  for (let k = 0; k < rp.rings.length; k++) {
+    const ring = rp.rings[k]
+    const from = rp.at + k * RIPPLE.ringMs
+    if (!ring.painted && now >= from - READY_MS - 2 * TICK * 1000) {
+      ring.painted = true
+      const col = candyColor(k / 12)
+      for (let c = rp.c - k; c <= rp.c + k; c++) {
+        for (let r = rp.r - k; r <= rp.r + k; r++) {
+          if (Math.max(Math.abs(c - rp.c), Math.abs(r - rp.r)) !== k) continue
+          if (c < 0 || r < 0 || c >= KEYS.nx || r >= KEYS.nz || underPad(c, r) || keyBusy(c, r) || lit.has(c + ':' + r)) continue
+          const cp = take(null, false)
+          if (!cp) break
+          paint(cp.e, c, r, col, 0)
+          const top = keyTop(c, r)
+          Transform.getMutable(cp.e).position = Vector3.create(top.x, top.y - SINK, top.z)
+          VisibilityComponent.getMutable(cp.e).visible = true
+          ring.copies.push(cp)
+        }
+      }
+    }
+    if (ring.painted && !ring.up && now >= from) {
+      ring.up = true
+      for (const cp of ring.copies) {
+        const t = Transform.getMutable(cp.e)
+        t.position = Vector3.create(t.position.x, ARENA.y, t.position.z)
+      }
+    }
+    if (!ring.done && now >= from + RIPPLE.lit * RIPPLE.ringMs) {
+      ring.done = true
+      for (const cp of ring.copies) release(cp)
+      ring.copies = []
+    }
+  }
+  if (rp.rings.every((g) => g.done)) ripple = null
+}
+
 function keysSystem(dt: number) {
   acc += dt
   if (acc < TICK) return
@@ -392,6 +452,7 @@ function keysSystem(dt: number) {
     if (tr) feet('me', tr.position.x, tr.position.y, tr.position.z, now)
   }
   pads(now)
+  rippleTick(now)
   for (const l of [...lit.values()]) {
     if (keyBusy(l.c, l.r)) putOut(l)
     else update(l, now)
@@ -414,6 +475,7 @@ function makePool() {
 
 function dropPool() {
   lit.clear()
+  ripple = null
   for (const cp of copies) engine.removeEntity(cp.e)
   copies = []
   if (preload !== null) engine.removeEntity(preload)

@@ -9,12 +9,13 @@ import { state as horde } from '../ui/HordeHud'
 import { state as bar } from '../ui/SkillBar'
 import { dropping } from './drop'
 import { currentPlace } from './places'
-import { boss, inParty, party } from './state'
+import { amps, boss, inParty, party } from './state'
 
 /**
  * Drives the fight's HUD: the boss's panel (src/ui/FightHud.tsx: its health, the phases' pips) sliding down as the
- * fight starts while the skill slots and hearts slide up (src/ui/SkillBar.tsx, src/ui/Hearts.tsx); the horde's count
- * (src/ui/HordeHud.tsx) sliding out from under the boss's panel while its keycaps are out; and the announcements
+ * fight starts while the skill slots and hearts slide up (src/ui/SkillBar.tsx, src/ui/Hearts.tsx); what must be taken
+ * out first (src/ui/HordeHud.tsx: its shield's three hearts, or its horde of keycaps) sliding out from under the boss's
+ * panel while there is any; and the announcements
  * (src/ui/Announce.tsx: the server's, and the call to fight at the end of the way in), each sliding out from under
  * them for a few seconds, coloured by its tone.
  */
@@ -80,12 +81,26 @@ function pip(n: number, ph: Phase) {
   return n < now ? PINK : n === now ? LEMON : WHITE
 }
 
-function hordeCount() {
+const DANGER = { r: 1, g: 0.23, b: 0.42, a: 1 }
+
+/** What must be taken out now, if anything: its name and colour, how many are down of how many, and how much of it
+ * is left (0..1: the hearts' health, the keycaps still up). */
+function objective() {
+  const a = amps()
+  if (a && a.active && a.hp.length) {
+    let down = 0
+    let left = 0
+    for (const v of a.hp) {
+      if (v <= 0) down++
+      left += Math.max(0, v)
+    }
+    return { title: 'THE HEARTS', color: PINK, down, total: a.hp.length, left: left / (Math.max(1, a.maxHp) * a.hp.length) }
+  }
   for (const [, h] of engine.getEntitiesWith(Horde)) {
     if (!h.active || !h.alive.length) return null
     let up = 0
-    for (const a of h.alive) if (a) up++
-    return { up, total: h.alive.length }
+    for (const v of h.alive) if (v) up++
+    return { title: 'THE HORDE', color: DANGER, down: h.alive.length - up, total: h.alive.length, left: up / h.alive.length }
   }
   return null
 }
@@ -105,14 +120,16 @@ export function setupFightHud() {
     bar.bottom = lerp(SLOTS.away, SLOTS.bottom, open)
     hearts.bottom = lerp(HEARTS.away, HEARTS.bottom, open)
     const under = hud.top + PANEL.h
-    // the horde's count, out from under the boss's panel
-    const h = show ? hordeCount() : null
+    // what must be taken out, out from under the boss's panel
+    const h = show ? objective() : null
     hordeOpen = ease(hordeOpen, h && open > 0.9 ? 1 : 0, dt)
     horde.hidden = hordeOpen === 0
     horde.top = lerp(under - HORDE_H, under + GAP, hordeOpen)
     if (h) {
-      horde.count = h.total - h.up + ' / ' + h.total + ' DOWN'
-      horde.leftPx = Math.round((HORDE_PX * h.up) / h.total)
+      horde.title = h.title
+      if (horde.color !== h.color) horde.color = h.color
+      horde.count = h.down + ' / ' + h.total + ' DOWN'
+      horde.leftPx = Math.round(HORDE_PX * h.left)
     }
     // the announcement, out from under them (once the panel is in place)
     const from = hordeOpen > 0 ? horde.top + HORDE_H : under

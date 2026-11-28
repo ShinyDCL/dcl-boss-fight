@@ -2,7 +2,7 @@ import {
   Animator, EasingFunction, engine, Entity, Material, MaterialTransparencyMode, MeshRenderer, Transform, Tween,
   TextureWrapMode, VisibilityComponent
 } from '@dcl/sdk/ecs'
-import { Color3, Color4, Quaternion, Vector3 } from '@dcl/sdk/math'
+import { Color3, Color4, Quaternion, Vector2, Vector3 } from '@dcl/sdk/math'
 
 import { BOSS, CHASE, SHIELD, startPose } from '../shared/fight'
 import { ARENA } from '../shared/layout'
@@ -20,8 +20,8 @@ import { amps, boss, bossPose, party, serverNow } from './state'
  * as it goes: its feet keep up with the floor); standing, it dances; attacking, it does the attack's move
  * (src/client/attackFx.ts attackLook: its glitter dance, its spin, each slam from its start, gone while it glitches
  * and then at once where it is back, never gliding there); dizzy it sinks, slumps and wobbles; beaten it spins its
- * head, flings up its arms, swells and bursts into confetti. Headphones-on puts a bubble shield round it with three
- * heart amps floating round the floor.
+ * head, flings up its arms, swells and bursts into confetti. Headphones-on puts an energy shield round it (a honeycomb
+ * bubble) with three big hearts floating round the floor holding it up (src/client/links.ts ties them to it).
  *
  * The pieces are the composite's (asset_pipeline/scene.py: arena:Boss, the panda on it, arena:Amp i).
  */
@@ -104,13 +104,16 @@ function show(e: Entity, on: boolean) {
   if (!v || v.visible !== on) VisibilityComponent.createOrReplace(e, { visible: on })
 }
 
-/** The headphones-on shield: an iridescent bubble round the panda. */
+/** The headphones-on shield: an iridescent bubble with a honeycomb of light over it, round the panda. */
 function shieldOf(root: Entity) {
   if (!shield) {
     shield = engine.addEntity()
     Transform.create(shield, { parent: root, scale: Vector3.create(19, 22, 19), position: Vector3.create(0, -0.5, 0) })
     MeshRenderer.setSphere(shield)
-    const tex = Material.Texture.Common({ src: TEX + 'fx_shield.png', wrapMode: TextureWrapMode.TWM_REPEAT })
+    // (the honeycomb 3 times round and twice up: cells about 3 m across)
+    const tex = Material.Texture.Common({
+      src: TEX + 'fx_shield.png', wrapMode: TextureWrapMode.TWM_REPEAT, tiling: Vector2.create(3, 2)
+    })
     Material.setPbrMaterial(shield, {
       texture: tex, emissiveTexture: tex, emissiveColor: Color3.White(), emissiveIntensity: 1.1,
       albedoColor: Color4.create(1, 1, 1, 0.5), transparencyMode: MaterialTransparencyMode.MTM_ALPHA_BLEND,
@@ -176,7 +179,7 @@ function die(p: Parts) {
   })
 }
 
-/** The heart amps: where the server put them, bobbing and spinning, popped ones gone. */
+/** The shield's hearts: where the server put them, bobbing and spinning, popped ones gone. */
 function drawAmps(p: Parts, dt: number) {
   const a = amps()
   for (let i = 0; i < 3; i++) {

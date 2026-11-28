@@ -117,6 +117,13 @@ for kind, x, y, z, _ in LL.piano_keys():
     ent("lobby:Piano %s %d" % (kind.title(), i), (hx + x, hy + y, hz + z),
         **scenery("Lobby_Piano" + kind.title()))
 ent("lobby:Light", (hx, hy + 9, hz + 2), **light((1.0, 0.8, 0.95), 26000, 36))
+# the name on the lemon marquee over the launch pad (models/lobby.py: the marquee's front at z LAUNCH_Z + BACK - 0.8,
+# 1.6 m tall from PILLAR_TOP + 0.2, 6.8 m wide, bulbs along its top and bottom edges): pink letters inked navy, small
+# enough to fit between the bulbs
+SIGN = {"z": 20.0 + 2.0 - 0.8, "y": 0.75 + 7.4 + 0.2 + 0.8, "size": 9}
+ent("lobby:Sign", (hx, hy + SIGN["y"], hz + SIGN["z"] - 0.03), **{"core::TextShape": {
+    "text": "MEGAPAW ARENA", "fontSize": SIGN["size"], "textWrapping": False, "textAlign": 4, "textColor": {"r": 1.0, "g": 0.3, "b": 0.66, "a": 1.0},
+    "outlineColor": {"r": 0.14, "g": 0.08, "b": 0.32}, "outlineWidth": 0.22}})
 
 
 # --- the arena ---------------------------------------------------------------------------------------------------------

@@ -262,6 +262,8 @@ function fightTick(t: number, dt: number, ph: Phase, tg: Target[]) {
       const w = Member.getMutable(m.entity)
       w.outUntil = 0
       w.hearts = HEARTS.max
+      // safe for a moment after coming back (no heart lost the moment they land)
+      m.lastHitAt = t + HEARTS.backSafeMs
     }
   }
   return out
@@ -313,6 +315,7 @@ function tick(t: number, dt: number) {
       } else if (ph === Phase.P2 && shieldDue(t)) shieldUp(members.size, t)
       else if (ph === Phase.P3 && !out && t >= nextHordeAt) {
         startHorde(members.size, t)
+        log('horde')
         setImmune(true)
         hordeWasOut = true
         announce(TEXT.horde[0], TEXT.horde[1], 2)

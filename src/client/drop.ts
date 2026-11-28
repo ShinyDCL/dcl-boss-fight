@@ -12,10 +12,10 @@ import { Phase } from '../shared/schemas'
 import { state as flash } from '../ui/Flash'
 import { state as letterbox } from '../ui/Letterbox'
 import { showAnnounce } from './fightHud'
-import { landingRipple } from './floor'
+import { landingRipple } from './keys'
 import { confettiBurst } from './fx'
 import { LOBBY_SKY, setSky, settleSky } from './sky'
-import { local, party } from './state'
+import { party } from './state'
 
 /**
  * The way into the arena, a little cinematic. When the party goes (the countdown ran out, or a late joiner steps on
@@ -42,9 +42,9 @@ import { local, party } from './state'
 
 
 const TEX = 'assets/scene/models/textures/'
-const TUBE = { x: ARENA.x + 0, z: ARENA.z - 20, bottom: ARENA.y + 14, height: 100, radius: 6 }
-/** the players start spread on a little ring round the tube's middle */
-const DROP_RING = 1.4
+/** (over the middle key of a tile of 3 x 3 keys: everyone starts in the tube's middle, so lands on that key; avatars
+ * pass through each other) */
+const TUBE = { x: ARENA.x + 2.4, z: ARENA.z - 21.6, bottom: ARENA.y + 14, height: 100, radius: 6 }
 /** how fast the tube's stripes turn (degrees a second) */
 const TUBE_SPIN = 60
 /** the speed lines: panels this many round, this far from the middle; one texture tile is this many metres tall,
@@ -79,8 +79,9 @@ const FLASH = {
 }
 /** the top camera: this high over the arena */
 const TOP_HIGH = 13
-/** after landing: the top shot holds this long, then the boss reveal this long */
-const TOP_HOLD_MS = 1200
+/** after landing: the top shot holds this long (the keys' rings of light out from the landing: src/client/keys.ts
+ * landingRipple), then the boss reveal this long */
+const TOP_HOLD_MS = 1700
 const REVEAL_MS = 1400
 /** the reveal's camera: this far behind the player, this high over them; it and the player's own camera after it look
  * at this point on the boss (its head) */
@@ -373,10 +374,7 @@ function jump() {
   enter = null
   showTube(true)
   InputModifier.createOrReplace(engine.PlayerEntity, { mode: InputModifier.Mode.Standard({ disableAll: true }) })
-  let h = 0
-  for (let i = 0; i < local.address.length; i++) h = (h * 31 + local.address.charCodeAt(i)) >>> 0
-  const a = ((h % 360) * Math.PI) / 180
-  const top = Vector3.create(TUBE.x + Math.sin(a) * DROP_RING, TUBE.bottom + TUBE.height - 3, TUBE.z + Math.cos(a) * DROP_RING)
+  const top = Vector3.create(TUBE.x, TUBE.bottom + TUBE.height - 3, TUBE.z)
   const boss = Vector3.create(BOSS.x, top.y, BOSS.z)
   setTopFloor(top)
   topAt = top

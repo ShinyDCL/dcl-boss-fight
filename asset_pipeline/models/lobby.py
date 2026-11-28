@@ -5,7 +5,7 @@ launch pad stands north at the end of the piano path).
 - Lobby_Plaza: the disc, its rim, its underside, the clouds it sits on and big floor stickers (collider: the disc's top)
 - Lobby_LaunchPad: the panda's launch pad at z LAUNCH_Z: a round dais of three low steps whose top step (radius LAUNCH_TOP_R,
   ringed with a pink glow) is meant as the place players gather, and at its back two speaker-tower pillars under a
-  candy arch, a lemon marquee ringed with bulbs (room for a sign), and a big panda plushie in headphones on a
+  candy arch, a lemon marquee ringed with bulbs (its name: ../scene.py lobby:Sign), and a big panda plushie in headphones on a
   pedestal between them
 - Lobby_Decor: lollipops, gumdrops, stars on springs, candy canes and two phone-shaped boards (blank screens, room
   for text)

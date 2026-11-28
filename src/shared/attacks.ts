@@ -15,8 +15,10 @@ import { BOSS, CHASE } from './fight'
  *   flickering; they burst, and it is back at one of them; again, two or three times
  * - COLLAPSE: the keyboard falls apart in groups of 3 x 3 keys (red and shaking first) in one of seven patterns, and
  *   is put back together; the panda stands on a little stage meanwhile. Falling through costs a heart
- * - BARS: long red and white walls (1.5 m: a running or double jump clears them) sweep straight over the floor from
+ * - BARS: walls of red lightning (1.5 m: a running or double jump clears them) sweep straight over the floor from
  *   its sides
+ * - BOMB: the panda throws disco balls high over the floor; each blows up the moment it lands on its big red circle,
+ *   in a cloud of red smoke, throwing whoever is in the circle
  * - SLAM: the panda raises its paws and slams them down, its arms stretching far out in front of it or out to its
  *   sides (red circles where they land), turning between slams, fast, again and again, throwing whoever is there up
  * A hit costs a heart (src/client/hearts.ts); see HEARTS.
@@ -29,18 +31,20 @@ export enum Atk {
   GLITCH = 3,
   COLLAPSE = 4,
   BARS = 5,
-  SLAM = 6
+  SLAM = 6,
+  BOMB = 7
 }
 
-/** The players' hearts: how many, how long a player hit can't be hit again, how long a player out of hearts is out. */
-export const HEARTS = { max: 3, safeMs: 1500, outMs: 8000 }
+/** The players' hearts: how many, how long a player hit can't be hit again, how long a player out of hearts is out,
+ * and how long one just back in can't be hit (more than safeMs: they land, look round and get away). */
+export const HEARTS = { max: 3, safeMs: 1500, outMs: 8000, backSafeMs: 3000 }
 
 /** The attacks each phase picks from (phase index 0..2), the pause after one before the next, the first one's delay. */
 export const ATTACKS = {
   pool: [
-    [Atk.GLITTER, Atk.DISCO, Atk.BARS, Atk.SLAM],
-    [Atk.GLITTER, Atk.DISCO, Atk.BARS, Atk.SLAM, Atk.GLITCH, Atk.COLLAPSE],
-    [Atk.GLITTER, Atk.DISCO, Atk.BARS, Atk.SLAM, Atk.GLITCH, Atk.COLLAPSE]
+    [Atk.GLITTER, Atk.DISCO, Atk.BARS, Atk.SLAM, Atk.BOMB],
+    [Atk.GLITTER, Atk.DISCO, Atk.BARS, Atk.SLAM, Atk.GLITCH, Atk.COLLAPSE, Atk.BOMB],
+    [Atk.GLITTER, Atk.DISCO, Atk.BARS, Atk.SLAM, Atk.GLITCH, Atk.COLLAPSE, Atk.BOMB]
   ],
   gapMs: [3200, 2600, 2200],
   firstMs: 2500
@@ -65,12 +69,16 @@ export const ATK = {
   /** each group's red warning lasts `warn` before it falls; it takes `fall` to drop away, `rise` to come back */
   collapse: { warn: 900, fall: 750, rise: 600, tail: 400, patterns: 7 },
   /** walls `gap` apart, each sweeping at `speed` from `past` beyond the floor's edge where it comes in to as far
-   * beyond the other, `h` tall (asset_pipeline/models/arena.py BAR), `thick` deep */
-  bars: { gap: 1500, speed: 10, past: 8, thick: 0.7, h: 1.5, count: [3, 4, 5] },
+   * beyond the other, `h` tall and `thick` deep (as drawn: src/client/attackFx.ts; a player touching it is hit:
+   * `body`, an avatar's half width, past its faces) */
+  bars: { gap: 1500, speed: 10, past: 8, thick: 0.2, h: 1.5, body: 0.3, count: [3, 4, 5] },
   /** waves `wave` apart: the paws rise `rise`, slam down in `down`, hit for `hit`, stay, and come back up
    * (asset_pipeline/models/boss_rig.py SLAM_MS); the server sends each wave's paws `lead` before it starts (so their
    * circles show from its start everywhere) */
-  slam: { wave: 1150, rise: 330, down: 100, hit: 200, radius: 3.2, waves: [6, 7, 8], tail: 200, lead: 400 }
+  slam: { wave: 1150, rise: 330, down: 100, hit: 200, radius: 3.2, waves: [6, 7, 8], tail: 200, lead: 400 },
+  /** balls thrown `gap` apart from `first`, flying `flight` (higher than the disco's), blowing up as they land,
+   * hitting `radius` round them for `hit`; their red circles show from the throw */
+  bomb: { first: 600, gap: 520, flight: 1400, hit: 200, radius: 4.2, balls: [7, 9, 11], tail: 900 }
 }
 
 /** The tiles the floor falls apart in: TILE x TILE keys each, TC across (west to east) and TR deep (south to north). */
@@ -150,6 +158,18 @@ export function discoLandings(a: Attack, k: number) {
 }
 
 export const discoBalls = (a: Attack) => Math.floor(a.pts.length / 3)
+
+// --- bomb ---------------------------------------------------------------------------------------------------------
+
+/** Bomb k: where it lands, when it is thrown and when it lands and blows up (ms after the attack began). Its points: x, z for
+ * every ball. */
+export function bomb(a: Attack, k: number) {
+  const b = ATK.bomb
+  const thrown = b.first + k * b.gap
+  return { x: a.pts[k * 2], z: a.pts[k * 2 + 1], thrown, blows: thrown + b.flight }
+}
+
+export const bombCount = (a: Attack) => Math.floor(a.pts.length / 2)
 
 // --- glitch -------------------------------------------------------------------------------------------------------
 
@@ -367,6 +387,8 @@ export function attackLength(a: Attack) {
       return barsLength(a)
     case Atk.SLAM:
       return ATK.slam.waves[slamPhase(a)] * ATK.slam.wave + ATK.slam.tail
+    case Atk.BOMB:
+      return bomb(a, Math.max(0, bombCount(a) - 1)).blows + ATK.bomb.tail
   }
   return 1000
 }
@@ -419,10 +441,20 @@ export function hitAt(a: Attack, t: number, p: { x: number; y: number; z: number
       for (let k = 0; k < barCount(a); k++) {
         const b = bar(a, k)
         if (t < b.moveAt || feet > B.h) continue
-        if (Math.abs(barAlong(b.angle, p.x, p.z) - barPos(a, k, t)) > B.thick / 2 + 0.35) continue
+        if (Math.abs(barAlong(b.angle, p.x, p.z) - barPos(a, k, t)) > B.thick / 2 + B.body) continue
         const ang = (b.angle * Math.PI) / 180
         // pushed on the way it sweeps: from a point just behind the player
         return { x: p.x - Math.sin(ang) * 2, z: p.z - Math.cos(ang) * 2, up: 0.25 }
+      }
+      return null
+    }
+    case Atk.BOMB: {
+      if (feet > 3) return null
+      for (let k = 0; k < bombCount(a); k++) {
+        const b = bomb(a, k)
+        if (t >= b.blows && t <= b.blows + ATK.bomb.hit && Math.hypot(p.x - b.x, p.z - b.z) < ATK.bomb.radius) {
+          return { x: b.x, z: b.z, up: 0.6 }
+        }
       }
       return null
     }
