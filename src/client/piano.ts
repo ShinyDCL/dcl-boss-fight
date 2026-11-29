@@ -21,7 +21,7 @@ import { LOBBY } from '../shared/layout'
  */
 
 /** the keys' sizes (width across the path, height, depth along it) and how far each sinks when stood on */
-const WHITE = { w: 5.3, h: 0.08, d: 24.3 / 24 - 0.08, sink: 0.05 }
+const WHITE = { w: 5.3, h: 0.08, d: 18.3 / 18 - 0.08, sink: 0.05 }
 const BLACK = { w: 3.0, h: 0.14, d: 0.56, sink: 0.16 }
 /** a key is stood on when a runner's position is within its top grown by this much (about a foot) */
 const FOOT = 0.25

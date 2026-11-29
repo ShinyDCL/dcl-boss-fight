@@ -1,13 +1,14 @@
 """The lobby's black-and-white decorations (the panda's colours, with candy accents), in the lobby's frame (lobby.py:
-origin at the plaza's centre, floor top at y 0, the launch pad north at z LAUNCH_Z, players spawn at z -16..-13).
+origin at the plaza's centre, floor top at y 0, the launch pad north at z LAUNCH_Z, players spawn at z -7.5..-6.5,
+right at the foot of the piano path).
 
-- Lobby_Pandas: cute baby panda plushies in pairs (hugging lollipops, wearing headphones, one chewing bamboo)
-- Lobby_Music: the piano path's pink plate from the spawn to the launch pad (its collider: one flat slab at the keys'
-  pressed height), black speaker stacks in pairs round the rim, headphones on stands, and the cradles of the two
-  standing records
+- into Lobby_Static (lobby.py build_static): cute baby panda plushies in pairs (hugging lollipops, wearing
+  headphones, one chewing bamboo: pandas()); the piano path's pink plate from the spawn to the launch pad (its
+  collider: one flat slab at the keys' pressed height), black speaker stacks in pairs round the rim, headphones on
+  stands, and the cradles of the two standing records (music()); bamboo groves (black-and-white striped stalks, pink
+  leaves) and stacked gift boxes (party())
 - Lobby_PianoWhite, Lobby_PianoBlack: one piano key each, its bottom at the origin; the scene places one entity per key
   of the path (lobby_layout.py piano_keys(); src/client/piano.ts sinks and lights the keys under the feet)
-- Lobby_Party: bamboo groves (black-and-white striped stalks, pink leaves) and stacked gift boxes
 - Lobby_Vinyl: one giant record lying flat (radius 3.2); the scene stands it in the cradles and floats it tilted over
   the plaza (VINYLS / VINYL_STANDS, kept in step with ../scene.py)
 """
@@ -241,13 +242,12 @@ def plushie(m, x, z, yaw, prop, y0=0.0, s=1.0):
     stamp(m, t, (x, y0, z), yaw, s)
 
 
-def build_pandas(col):
-    m = G.Model("Lobby_Pandas")
-    coll = []
+def pandas(m, coll):
+    """The panda plushies into m, their colliders into coll."""
     pairs = []
     # greeters at the foot of the piano path, facing the spawn
     for sx, prop in ((-1, "lolli"), (1, "phones")):
-        pairs.append((sx * 4.3, -12.5, face(sx * 4.3, -12.5, 0, -16), prop))
+        pairs.append((sx * 4.3, -6.5, face(sx * 4.3, -6.5, 0, -10), prop))
     # either side of the launch pad's steps
     for sx, prop in ((-1, "phones"), (1, "lolli")):
         pairs.append((sx * 8.5, 13.0, face(sx * 8.5, 13.0, 0, -6), prop))
@@ -260,9 +260,6 @@ def build_pandas(col):
     for px, pz, yaw, prop in pairs:
         plushie(m, px, pz, yaw, prop, s=PLUSH_S)
         coll.append(G.box(1.1 * PLUSH_S, 1.6 * PLUSH_S, 1.1 * PLUSH_S, (px, 0.8 * PLUSH_S, pz)))
-    obj = m.build(col)
-    G.collider("Lobby_Pandas", G.join(coll), obj, col)
-    return obj
 
 
 # ---------------------------------------------------------------------------------------------------------------------
@@ -394,9 +391,8 @@ def vinyl_cradle(m, x, z, yaw, coll):
     coll.append(c)
 
 
-def build_music(col):
-    m = G.Model("Lobby_Music")
-    coll = []
+def music(m, coll):
+    """The piano path's plate, the speakers, headphones and record cradles into m, their colliders into coll."""
     piano(m, coll, keys=False)
     for x, z in SPEAKERS:
         speaker_pair(m, x, z, coll)
@@ -404,9 +400,6 @@ def build_music(col):
         headphones(m, x, z, coll)
     for x, z, yaw in VINYL_STANDS:
         vinyl_cradle(m, x, z, yaw, coll)
-    obj = m.build(col)
-    G.collider("Lobby_Music", G.join(coll), obj, col)
-    return obj
 
 
 def vinyl_disc(m):
@@ -487,10 +480,9 @@ def bamboo_stalk(t, x, z, h, lean, rad, rng):
         t.add(lf, ("pink", "bubble")[j % 2], 0.02)
 
 
-def build_party(col):
+def party(m, coll):
+    """The bamboo groves and the gift stacks into m, their colliders into coll."""
     rng = random.Random(77)
-    m = G.Model("Lobby_Party")
-    coll = []
     # bamboo groves
     for gx, gz, n in GROVES:
         t = G.Model("_grove")
@@ -509,10 +501,7 @@ def build_party(col):
     # gift boxes: stacks either side behind the launch pad and behind the spawn
     for x, z in GIFTS:
         gift_stack(m, x, z, rng, coll, [(2.2, 1.6), (1.6, 1.2), (1.0, 0.85)][:3 if z > 0 else 2])
-    obj = m.build(col)
-    G.collider("Lobby_Party", G.join(coll), obj, col)
-    return obj
 
 
 def build_all(col):
-    return [build_pandas(col), build_music(col), build_party(col), build_vinyl(col)] + build_piano_keys(col)
+    return [build_vinyl(col)] + build_piano_keys(col)

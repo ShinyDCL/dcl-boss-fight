@@ -314,7 +314,8 @@ def scene_textures():
         "p_glitter.png": glitter(),
         "fx_flash.png": flash_burst(),
         "fx_speedlines.png": speed_lines(),
-        # the aiming circle and the shockwave ring side by side (src/client/skillFx.ts UV: which is where)
+        # the aiming circle and the shockwave ring side by side (src/client/skillFx.ts UV: which is where; the
+        # shockwave ring also pulses out over the launch pad: src/client/launchRings.ts)
         "fx_rings.png": np.concatenate([target_ring(), shock_ring()], axis=1),
         "ui_skills.png": skill_icons(),
         "fx_glint.png": glint(),

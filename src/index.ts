@@ -13,6 +13,7 @@ import { setupFx } from './client/fx'
 import { setupHearts } from './client/hearts'
 import { setupHorde } from './client/horde'
 import { setupTornado } from './client/tornado'
+import { setupLaunchRings } from './client/launchRings'
 import { setupLinks } from './client/links'
 import { setupKeys } from './client/keys'
 import { setupMotion } from './client/motion'
@@ -55,6 +56,7 @@ export function main() {
   setupHearts()
   setupHorde()
   setupTornado()
+  setupLaunchRings()
   setupLinks()
   setupUi()
   setupPartyHud()

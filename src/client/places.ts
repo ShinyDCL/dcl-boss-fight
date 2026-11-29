@@ -32,7 +32,10 @@ import { inParty, isServerAlive, local, partyPhase } from './state'
  */
 export type Place = 'lobby' | 'arena'
 
-const LOBBY_SPAWN = Vector3.create(LOBBY.x, LOBBY.y + 0.4, LOBBY.z - 14.5)
+// the lobby: back at the foot of the piano path (as the spawn: scene.json spawnPoints), a party spread across it
+const LOBBY_SPAWN = Vector3.create(LOBBY.x, LOBBY.y + 0.4, LOBBY.z - 7)
+const SPAWN_SLOTS = 5
+const SPAWN_GAP = 0.6
 
 // the arena: arrival on the keys just inside the south rim (a party spread along it)
 const ARENA_ARRIVAL = Vector3.create(ARENA.x, ARENA.y + 0.2, ARENA.z - 24)
@@ -119,7 +122,15 @@ function goToArena(near?: Vector3) {
   void movePlayerTo({ newRelativePosition: to, cameraTarget: facing, avatarTarget: facing })
 }
 
-function goToLobby(to = LOBBY_SPAWN) {
+/** A spot at the foot of the piano path for this player, so a party comes back spread out rather than stacked. */
+function lobbySpot() {
+  let h = 0
+  for (let i = 0; i < local.address.length; i++) h = (h * 31 + local.address.charCodeAt(i)) >>> 0
+  const slot = (h % SPAWN_SLOTS) - (SPAWN_SLOTS - 1) / 2
+  return Vector3.create(LOBBY_SPAWN.x + slot * SPAWN_GAP, LOBBY_SPAWN.y, LOBBY_SPAWN.z)
+}
+
+function goToLobby(to = lobbySpot()) {
   show('lobby')
   settle = 2
   const facing = Vector3.create(LAUNCH_PAD.x, LAUNCH_PAD.top + 1.5, LAUNCH_PAD.z)

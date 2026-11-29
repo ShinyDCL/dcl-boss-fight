@@ -5,7 +5,7 @@ y 0. Keep the piano's numbers in step with src/client/piano.ts.
 
 # the piano path: from the spawn to the foot of the launch pad's steps (lobby.py LAUNCH_Z 20 less the bottom step's radius
 # 7.4 and 0.3), about 1 m a key, on a pink plate PLATE_TOP thick
-PIANO_Z = (-12.0, 20.0 - 7.4 - 0.3)
+PIANO_Z = (-6.0, 20.0 - 7.4 - 0.3)
 PLATE_TOP = 0.05
 # the keys (each its own entity: it sinks and lights up under the feet, src/client/piano.ts): width, height; their resting
 # bottoms (white on the plate, black lying across the white ones' west part); how far a white key sinks when stood

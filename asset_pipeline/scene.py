@@ -6,8 +6,9 @@ Plain Python (no Blender). The composite is generated: change this script and re
 hand or in the Creator Hub (the next run overwrites it).
 
 Layout (12 x 12 parcels, 192 m; scene.json), nothing on the ground (the places float in the sky):
-- the lobby, a round plaza (radius 38) at LOBBY: players spawn south of its centre (scene.json spawnPoints) and walk
-  north up the piano path to the panda's launch pad (z +20); stepping onto its top step takes them to the arena
+- the lobby, a round plaza (radius 38) at LOBBY: players spawn right at the foot of the piano path, south of its
+  centre (scene.json spawnPoints), and walk north up it to the panda's launch pad (z +20); stepping onto its top step
+  takes them to the arena
 - the arena, a keyboard floor (76.8 x 57.6 m) at ARENA, 16 m right under the lobby (the two are never
   shown together), its respawn cloud off its south rim, up over it (the way back to the lobby is a button: the
   party panel's LEAVE, src/client/partyPanel.tsx)
@@ -96,7 +97,7 @@ def light(color, intensity, rng):
 
 # --- the lobby --------------------------------------------------------------------------------------------------------
 hx, hy, hz = LOBBY
-for part in ("Plaza", "LaunchPad", "Decor", "Pandas", "Music", "Party"):
+for part in ("Plaza", "Static"):
     ent("lobby:" + part, LOBBY, **glb("Lobby_" + part))
 ent("lobby:Sky", LOBBY, **scenery("Lobby_Sky"))
 # the floaties: three groups, each bobbing on its own (src/client/motion.ts; models/lobby.py FLOAT_GROUPS)
@@ -110,7 +111,7 @@ for i, (x, z, yaw) in enumerate(VINYL_STANDS):
     ent("lobby:Vinyl Stand %d" % i, (hx + x, hy + VINYL_R + 0.35, hz + z), rot=qmul(qy(yaw), qx(90)),
         **glb("Lobby_Vinyl"))
 # the piano path's keys, one entity each (src/client/piano.ts sinks and lights the ones under the feet; the path's collider
-# is Lobby_Music's), south to north
+# is Lobby_Static's), south to north
 counts = {}
 for kind, x, y, z, _ in LL.piano_keys():
     i = counts[kind] = counts.get(kind, -1) + 1
@@ -122,7 +123,7 @@ ent("lobby:Light", (hx, hy + 9, hz + 2), **light((1.0, 0.8, 0.95), 26000, 36))
 # enough to fit between the bulbs
 SIGN = {"z": 20.0 + 2.0 - 0.8, "y": 0.75 + 7.4 + 0.2 + 0.8, "size": 9}
 ent("lobby:Sign", (hx, hy + SIGN["y"], hz + SIGN["z"] - 0.03), **{"core::TextShape": {
-    "text": "MEGAPAW ARENA", "fontSize": SIGN["size"], "textWrapping": False, "textAlign": 4, "textColor": {"r": 1.0, "g": 0.3, "b": 0.66, "a": 1.0},
+    "text": "ARENA", "fontSize": SIGN["size"], "textWrapping": False, "textAlign": 4, "textColor": {"r": 1.0, "g": 0.3, "b": 0.66, "a": 1.0},
     "outlineColor": {"r": 0.14, "g": 0.08, "b": 0.32}, "outlineWidth": 0.22}})
 
 

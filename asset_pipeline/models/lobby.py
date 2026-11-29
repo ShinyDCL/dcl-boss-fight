@@ -2,19 +2,22 @@
 clouds, in the lobby's frame (origin at its centre, floor top at y 0; players spawn south of the centre, the panda's
 launch pad stands north at the end of the piano path).
 
-- Lobby_Plaza: the disc, its rim, its underside, the clouds it sits on and big floor stickers (collider: the disc's top)
-- Lobby_LaunchPad: the panda's launch pad at z LAUNCH_Z: a round dais of three low steps whose top step (radius LAUNCH_TOP_R,
-  ringed with a pink glow) is meant as the place players gather, and at its back two speaker-tower pillars under a
-  candy arch, a lemon marquee ringed with bulbs (its name: ../scene.py lobby:Sign), and a big panda plushie in headphones on a
-  pedestal between them
-- Lobby_Decor: lollipops, gumdrops, stars on springs, candy canes and two phone-shaped boards (blank screens, room
-  for text)
+- Lobby_Plaza: the disc, its rim, its underside, the clouds it sits on and big floor stickers (collider: the disc's top).
+  A model of its own: much of it is under the floor, which the cleanup of the things standing on the floor (GROUNDED)
+  would take for hidden
+- Lobby_Static: everything standing still on the plaza's floor, as one model (one file, each material drawn once):
+  - the panda's launch pad at z LAUNCH_Z: a round dais of three low steps whose top step (radius LAUNCH_TOP_R, ringed
+    with a pink glow) is meant as the place players gather, and at its back two speaker-tower pillars under a candy
+    arch, a lemon marquee ringed with bulbs (its name: ../scene.py lobby:Sign), and a big panda plushie in headphones
+    on a pedestal between them
+  - lollipops, gumdrops, stars on springs, candy canes and two phone-shaped boards (blank screens, room for text)
+  - the black-and-white decorations: plushies, the piano path's plate, speakers, headphones, record cradles, bamboo
+    and gifts (lobby_props.py)
 - Lobby_Sky: clouds all round (scenery)
 - Lobby_Floaties_0..2: inflatable hearts, stars and music notes floating all round, and the heart balloons on strings
   over the plaza's edge, in three groups (each bobs on its own; scenery)
 - lobby_library.py: every distinct piece of the above once, for the library .blend
-- the black-and-white decorations (plushies, the piano path, speakers, records, bamboo, gifts):
-  lobby_props.py
+- the black-and-white decorations' pieces, and the models code moves (the records, the piano keys): lobby_props.py
 
 The numbers the scene places things by (LAUNCH_Z, DAIS_TOP, ...) are mirrored in ../scene.py.
 """
@@ -33,7 +36,7 @@ LAUNCH_TOP_R = 5.6
 # the pillars, the arch and the panda stand at the back of the top step, leaving its front free to stand on
 BACK = 2.0
 # the models standing on the plaza's floor (build.py strips faces lying face down on it)
-GROUNDED = ("Lobby_LaunchPad", "Lobby_Decor", "Lobby_Pandas", "Lobby_Music", "Lobby_Party")
+GROUNDED = ("Lobby_Static",)
 PILLAR_X = 3.3
 PILLAR_TOP = DAIS_TOP + 7.4
 
@@ -128,8 +131,9 @@ def launch_pad(m, coll, pillars=True):
         c = G.cylinder(r, 0.0, y, 24)
         G.move(c, (0, 0, LAUNCH_Z))
         coll.append(c)
-    # a ring of light rising from the top step, see-through and fading upwards: the spot to go to
-    light_ring(m, LAUNCH_TOP_R - 0.35, DAIS_TOP + 0.02, 4.5, (0, LAUNCH_Z))
+    # a ring of light rising from the top step, see-through and fading upwards: the spot to go to (at the step's edge,
+    # flush with the glow ring's outside)
+    light_ring(m, LAUNCH_TOP_R - 0.05, DAIS_TOP + 0.02, 4.5, (0, LAUNCH_Z))
     # a pink glow ring round the top step's edge
     glow = G.torus(LAUNCH_TOP_R - 0.12, 0.07, 36, 6)
     G.move(glow, (0, DAIS_TOP + 0.01, LAUNCH_Z))
@@ -185,15 +189,6 @@ def light_ring(m, r, y0, h, c, seg=36):
                 l[uv].uv = (l[uv].uv[0], 0.03 + 0.94 * (l.vert.co.y - y0) / h)
         G.move(bm, (c[0], 0, c[1]))
         m.add(bm, "Aura")
-
-
-def build_launch_pad(col):
-    m = G.Model("Lobby_LaunchPad")
-    coll = []
-    launch_pad(m, coll)
-    obj = m.build(col)
-    G.collider("Lobby_LaunchPad", G.join(coll), obj, col)
-    return obj
 
 
 def lollipop(m, x, z, h, r, yaw):
@@ -304,9 +299,9 @@ LOLLIPOPS = [polar(a, r) + (h, rad) for a, r, h, rad in (
 BOARDS_X, BOARDS_Z = 13.0, -4.0
 
 
-def build_decor(col):
+def decor(m, coll):
+    """The candy decorations into m, their colliders into coll."""
     rng = random.Random(21)
-    m = G.Model("Lobby_Decor")
     for x, z, h, r in LOLLIPOPS:
         lollipop(m, x, z, h, r, rng.uniform(-30, 30))
     mats = GUMDROP_MATS
@@ -319,22 +314,34 @@ def build_decor(col):
         spring_star(m, x, z, c, rng.uniform(-25, 25), rng.uniform(-10, 10))
     # candy canes: along the walk from the spawn to the launch pad, and round the edge
     # (the walk's canes all hook in over it)
-    canes = [(sx * 6, z, 0 if sx < 0 else 180) for z in (-10, -1, 8) for sx in (-1, 1)]
+    canes = [(sx * 6, z, 0 if sx < 0 else 180) for z in (-4, 2, 8) for sx in (-1, 1)]
     canes += [polar(a, 35.5) + (0,) for a in (90, 160, 200, 270)]
     for x, z, yaw in canes:
         candy_cane(m, x, z, yaw)
     # information boards
     for x in (-BOARDS_X, BOARDS_X):
         info_board(m, x, BOARDS_Z, "PolkaLav" if x < 0 else "PolkaCyan")
-    obj = m.build(col)
-    coll = [G.box(5.2, 7.8, 0.7, (x, 3.9, BOARDS_Z)) for x in (-BOARDS_X, BOARDS_X)]
+    coll += [G.box(5.2, 7.8, 0.7, (x, 3.9, BOARDS_Z)) for x in (-BOARDS_X, BOARDS_X)]
     for x, z, h, r in LOLLIPOPS:
         coll.append(G.cylinder(0.3, 0.0, h, 6))
         G.move(coll[-1], (x, 0, z))
     for x, z, s in drops:              # each gumdrop: a squat 8-sided cylinder inside its dome
         coll.append(G.cylinder(s * 1.6 * 0.9, 0.0, s * 1.6 * 0.95, 8))
         G.move(coll[-1], (x, 0, z))
-    G.collider("Lobby_Decor", G.join(coll), obj, col)
+
+
+def build_static(col):
+    """Lobby_Static: everything standing still on the plaza's floor, one model with one collider."""
+    import lobby_props
+    m = G.Model("Lobby_Static")
+    coll = []
+    launch_pad(m, coll)
+    decor(m, coll)
+    lobby_props.pandas(m, coll)
+    lobby_props.music(m, coll)
+    lobby_props.party(m, coll)
+    obj = m.build(col)
+    G.collider("Lobby_Static", G.join(coll), obj, col)
     return obj
 
 
@@ -373,4 +380,4 @@ def build_sky(col):
 
 def build_all(col):
     import lobby_props
-    return [build_plaza(col), build_launch_pad(col), build_decor(col)] + build_sky(col) + lobby_props.build_all(col)
+    return [build_plaza(col), build_static(col)] + build_sky(col) + lobby_props.build_all(col)
