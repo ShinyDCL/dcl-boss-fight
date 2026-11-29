@@ -8,8 +8,8 @@ import { registerMessages } from '@dcl/sdk/network'
  */
 export const Messages = {
   // client -> server
-  /** join the party (sent from the launch pad's top step) */
-  join: Schemas.Map({ name: Schemas.String }),
+  /** join the party (sent from the launch pad's top step; the server looks up their name: server/names.ts) */
+  join: Schemas.Map({}),
   /** leave it (stepped off the launch pad during the countdown, or walked out through the exit arch) */
   leave: Schemas.Map({}),
   /** a skill (its kind: its index in shared/fight.ts SKILLS) cast at (x, z) on the floor: the server checks it and

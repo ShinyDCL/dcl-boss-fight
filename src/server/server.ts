@@ -12,6 +12,7 @@ import {
   shieldDue, shieldUp, shielded, castSkill, stopChase, tickChase, tickSkills, tickShield
 } from './fight'
 import { clearHorde, hordeActive, initHorde, minionNear, minionUp, startHorde, tickHorde } from './horde'
+import { PLACEHOLDER, lookUpName } from './names'
 
 /**
  * The Multiplayer Server: it runs the party and its fight. Players step onto the lobby's launch pad to join; the first
@@ -20,7 +21,8 @@ import { clearHorde, hordeActive, initHorde, minionNear, minionUp, startHorde, t
  * victory (no time limit: it goes on until the boss is down or everyone has left); then the party is emptied and everyone returns to the lobby. All the while the boss
  * attacks (attacks.ts), each player has three hearts (out of them, they sit out a moment and come back with all
  * three), and in phase 3 the boss calls its horde (horde.ts) and is immune until it is down. Clients only send intent
- * (join, leave, a skill cast here, that hit me); the server decides what it did. It keeps nothing in Storage yet.
+ * (join, leave, a skill cast here, that hit me); the server decides what it did. Names come from players' profiles
+ * (names.ts), not from them. It keeps nothing in Storage yet.
  */
 
 type Mem = {
@@ -87,7 +89,7 @@ function noPosition(address: string, what: string) {
   log(what + ': no position for', address, '- accepted without the position check')
 }
 
-function join(address: string, name: string) {
+function join(address: string) {
   if (members.has(address) || !canJoin(phase())) return
   // only from the launch pad: when the server can read the player's position, they must be on (or right by) it
   const p = positionOf(address)
@@ -98,12 +100,19 @@ function join(address: string, name: string) {
     }
   } else noPosition(address, 'join')
   const entity = engine.addEntity()
-  const n = (name || 'Raver').slice(0, 18)
-  Member.create(entity, { address, name: n, damage: 0, hearts: HEARTS.max, outUntil: 0 })
+  Member.create(entity, { address, name: PLACEHOLDER, damage: 0, hearts: HEARTS.max, outUntil: 0 })
   syncEntity(entity, [Member.componentId])
-  members.set(address, { entity, name: n, lastSkillAt: SKILLS.map(() => 0), lastHitAt: 0 })
+  members.set(address, { entity, name: PLACEHOLDER, lastSkillAt: SKILLS.map(() => 0), lastHitAt: 0 })
   seenAt.set(address, Date.now())
-  log('join', n, address, 'members', members.size)
+  log('join', address, 'members', members.size)
+  // their name from their profile, once looked up (if they are still in the party then)
+  lookUpName(address, (name) => {
+    const m = members.get(address)
+    if (!m || m.entity !== entity) return
+    m.name = name
+    Member.getMutable(entity).name = name
+    log('name', name, address)
+  })
   // joining a fight in progress: the boss grows
   const ph = phase()
   if (ph === Phase.INTRO || isCombat(ph)) bossGrows()
@@ -339,7 +348,7 @@ export function startServer() {
   initAttacks()
   initHorde()
 
-  room.onMessage('join', guard('join', (d, ctx) => ctx && join(ctx.from.toLowerCase(), d.name)))
+  room.onMessage('join', guard('join', (_d, ctx) => ctx && join(ctx.from.toLowerCase())))
   room.onMessage('leave', guard('leave', (_d, ctx) => ctx && leave(ctx.from.toLowerCase(), 'left')))
   room.onMessage('skill', guard('skill', (d, ctx) => ctx && onSkill(ctx.from.toLowerCase(), ctx.from, d)))
   room.onMessage('hurt', guard('hurt', (d, ctx) => ctx && onHurt(ctx.from.toLowerCase(), d)))

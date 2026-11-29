@@ -129,7 +129,7 @@ function goToLobby(to = LOBBY_SPAWN) {
 function send(msg: 'join' | 'leave') {
   if (msg === 'join') {
     joinSentAt = Date.now()
-    void room.send('join', { name: local.name })
+    void room.send('join', {})
   } else {
     leftAt = Date.now()
     void room.send('leave', {})

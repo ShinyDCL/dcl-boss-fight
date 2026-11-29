@@ -9,15 +9,14 @@ import { Amps, Boss, BossPose, Heartbeat, Member, Party, Phase } from '../shared
  * What the client knows of the server: who the local player is, whether the server is awake (its heartbeat), and
  * the party it runs.
  */
-export const local = { address: '', name: '' }
+export const local = { address: '' }
 
-/** Find out who the local player is (their wallet address, lower case, and name) once it is known. */
+/** Find out who the local player is (their wallet address, lower case) once it is known. */
 export function resolveIdentity() {
   engine.addSystem(function identitySystem() {
     const p = getPlayer()
     if (!p || !p.userId) return
     local.address = p.userId.toLowerCase()
-    local.name = p.name || 'Raver'
     engine.removeSystem(identitySystem)
   })
 }
