@@ -34,8 +34,8 @@ Run from the project root.
    ```
 
 Not made here: the skills' effect pictures `fx_bolts.png` (the blue bolt and the pink one side by side), `fx_burst.png`
-and `p_smoke_cloud.png` in `assets/scene/models/textures/` are AI-generated images (ChatGPT), cut out and sized once;
-they are kept as they are.
+and `p_smoke_cloud.png` in `assets/scene/models/textures/` are AI-generated images (ChatGPT), cut out and sized once
+(the smoke also lightened, its darker parts most); they are kept as they are.
 
 ## What is in here
 

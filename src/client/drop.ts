@@ -282,20 +282,21 @@ function makeLines() {
   }
 }
 
-/** The landing: a pink puff of dust billowing out round their feet (the Lightning's smoke cloud, tinted pink). */
+/** The landing: a pink puff of dust billowing out round their feet, a few big clouds (the Lightning's smoke cloud,
+ * tinted pink). */
 function landingPuff(p: Vector3) {
   if (!puff) puff = engine.addEntity()
   Transform.createOrReplace(puff, { position: Vector3.create(p.x, ARENA.y + 0.3, p.z) })
   ParticleSystem.createOrReplace(puff, {
-    loop: false, lifetime: 1.8, maxParticles: 40, gravity: -0.15, rate: 0,
-    initialSize: { start: 0.9, end: 1.5 }, sizeOverTime: { start: 1, end: 2.6 },
+    loop: false, lifetime: 1.8, maxParticles: 12, gravity: -0.15, rate: 0,
+    initialSize: { start: 2, end: 3 }, sizeOverTime: { start: 1, end: 2.2 },
     initialVelocitySpeed: { start: 1.5, end: 4 },
     initialColor: { start: Color4.create(1, 0.6, 0.86, 1), end: Color4.create(1, 0.76, 0.93, 1) },
     colorOverTime: { start: Color4.create(1, 1, 1, 0.85), end: Color4.create(1, 1, 1, 0) },
     texture: { src: TEX + 'p_smoke_cloud.png' }, blendMode: PBParticleSystem_BlendMode.PSB_ALPHA, billboard: true,
     shape: ParticleSystem.Shape.Sphere({ radius: 0.6 }), simulationSpace: PBParticleSystem_SimulationSpace.PSS_WORLD,
     rotationOverTime: Quaternion.fromEulerDegrees(0, 0, 40),
-    bursts: { values: [{ time: 0, count: 36, cycles: 1, interval: 0.01, probability: 1 }] }
+    bursts: { values: [{ time: 0, count: 10, cycles: 1, interval: 0.01, probability: 1 }] }
   })
 }
 

@@ -19,8 +19,8 @@ import { ARENA } from '../shared/layout'
  * - the Shockwave (pink): a big pink burst at the panda's waist and another lying on the floor, pink lightning close
  *   round the circle's middle, two shockwaves racing out just past its edge, a pink light flashing over the floor
  * - the Lightning (blue): a big blue bolt striking down from high above, full size from its first moment, striking
- *   again mirrored a moment later, two smaller ones beside it; a few big grey smoke clouds settling over the floor round
- *   it and thinning away there, a blue ring on the floor, a blue light flashing
+ *   again mirrored a moment later, two smaller ones beside it; a few big blue-shaded smoke clouds settling over the
+ *   floor round it and thinning away there, a blue ring on the floor, a blue light flashing
  * - the Spikes (green): rings of green crystal spikes (a model: Arena_Spike) shooting up out of the floor one ring
  *   after another, very quickly, from the middle out to the circle's edge, small in the middle and bigger going out,
  *   leaning outwards from their feet (the middle one upright), each spike drawing back down; a few green-shaded smoke
@@ -65,8 +65,8 @@ type Piece = { e: Entity; look: Look; t0: number; dur: number; alpha: number; st
   kept: boolean }
 
 const live: Piece[] = []
-/** the smoke's emitters: the Lightning's grey, the Spikes' green */
-const smokes: Record<'grey' | 'green', Entity | null> = { grey: null, green: null }
+/** the smoke's emitters: the Lightning's blue, the Spikes' green */
+const smokes: Record<'blue' | 'green', Entity | null> = { blue: null, green: null }
 let light: Entity | null = null
 /** the circles marking where skills land, taken in turn: made up front, hidden, so their picture has loaded by the
  * time one shows (a fresh one would show as a blank white square for its first moments) */
@@ -171,7 +171,7 @@ function lightning(x: number, z: number, r: number, land: number) {
     ...flat(x, z, 0.1, r * 2 * (0.5 + 1.3 * out(k))), alpha: (1 - k) ** 1.5 * 0.8
   }))
   later(land, () => {
-    smokeOut('grey', x, z, r)
+    smokeOut('blue', x, z, r)
     flashLight(x, z, BLUE, 170000)
   })
 }
@@ -225,15 +225,16 @@ function spikes(x: number, z: number, r: number, land: number) {
 // --- smoke settling over the floor (one emitter each look, the latest strike's) ---------------------------------
 // A few big clouds (an AI-generated picture of real smoke) over a flat patch of floor round the strike, barely
 // drifting (no gravity: they neither rise nor sink), half sunk into the floor so they lie on it, swelling a little as
-// they thin away: the Lightning's grey; the Spikes' fewer, smaller and green-shaded. Both spread over their circle.
+// they thin away, shaded in their skill's colour: the Lightning's blue; the Spikes' fewer, smaller and green. Both
+// spread over their circle.
 const SMOKE = {
-  grey: { count: 10, size: [3.5, 5.5], spread: 1.6, from: Color4.create(0.77, 0.77, 0.77, 0.9),
-    to: Color4.create(0.66, 0.66, 0.7, 0.85) },
+  blue: { count: 10, size: [3.5, 5.5], spread: 1.6, from: Color4.create(0.7, 0.84, 1, 0.9),
+    to: Color4.create(0.58, 0.74, 0.98, 0.85) },
   green: { count: 7, size: [2.6, 4], spread: 1.5, from: Color4.create(0.55, 0.85, 0.55, 0.85),
     to: Color4.create(0.4, 0.7, 0.45, 0.8) }
 }
 
-function smokeOut(look: 'grey' | 'green', x: number, z: number, r: number) {
+function smokeOut(look: 'blue' | 'green', x: number, z: number, r: number) {
   const s = SMOKE[look]
   let e = smokes[look]
   if (!e) {
