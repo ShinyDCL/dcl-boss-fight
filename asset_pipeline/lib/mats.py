@@ -32,8 +32,6 @@ DEFS = {
     "Cloud": ("cloud", 0.0, 0.9, None),
     "Stickers": ("stickers", 0.0, 0.5, "MASK"),
     "Swirl": ("swirl", 0.0, 0.3, None),
-    "SwirlBW": ("swirl_bw", 0.0, 0.3, None),
-    "CandyBWGlow": ("stripes_bw", 0.1, 0.35, None),   # the drop tube: its white stripes glow faintly
     "CheckerBW": ("checker_bw", 0.0, 0.5, None),
     "CandyBW": ("stripes_bw", 0.0, 0.35, None),
     "HeartsBW": ("hearts_bw", 0.0, 0.45, None),

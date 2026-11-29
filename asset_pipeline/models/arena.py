@@ -47,7 +47,7 @@ import bmesh
 import geo as G
 import paint
 from arena_layout import (DISCO, FLOAT_GROUPS, HX, HZ, PAD_RADIUS, PITCH, STAND_Y, TILE, TOWERS, WORD_LEN,
-                          RESPAWN, RESPAWN_DIR, TORNADO_H, TRUSSES, TUBE_H, TUBE_R, disco_radius, floaty_spots,
+                          RESPAWN, RESPAWN_DIR, TORNADO_H, TRUSSES, disco_radius, floaty_spots,
                           letter, ring_pt, tornado_profile)
 from shapes import balloon_star, cloud_puff, floaty, speaker_box
 
@@ -332,29 +332,8 @@ def key_lit(m, uv_cell=(0.0, 0.0, 1.0)):
     m.add(keycap(KEY_HALF, KEY_HALF, 0, 0, "", levels=lv, uv_cell=uv_cell), "Keycaps")
 
 
-# seen from inside (the tube only from there): the build's hidden-face cleanup (which looks from outside) would strip
-# their inner faces
-SEEN_FROM_INSIDE = ("Arena_Tube", "Arena_Spiral", "Arena_WallDanger", "Arena_WallAim", "Arena_Tornado")
-
-
-def build_tube(col):
-    """The drop tube (seen only from inside, while the party falls down it), turned by the scene: black and white
-    candy-cane stripes winding round, sealed by a swirl lid at each end (no sky; the scene gives it no collider, so
-    the party falls through the bottom one); origin at its bottom's centre. The speed lines inside are the scene's."""
-    m = G.Model("Arena_Tube")
-    round_ = 2 * math.pi * TUBE_R
-    wall = G.lathe([(TUBE_R, 0.0), (TUBE_R, TUBE_H)], 48, cap_bottom=False, cap_top=False)
-    G.uv_cyl(wall, 4, round_ / 4)                      # square tiles, four round
-    bmesh.ops.reverse_faces(wall, faces=wall.faces)    # turned inside out: its faces look in
-    m.add(wall, "CandyBWGlow")
-    for y, facing in ((TUBE_H, -1), (0.0, 1)):
-        lid = G.lathe([(0.0, y), (TUBE_R + 0.05, y)], 48, cap_bottom=False, cap_top=False)
-        G.uv_planar(lid, "y", 2 * TUBE_R, (0.5, 0.5))
-        wrong = [f for f in lid.faces if f.normal.y * facing < 0]
-        if wrong:
-            bmesh.ops.reverse_faces(lid, faces=wrong)  # each lid faces into the tube
-        m.add(lid, "SwirlBW")
-    return m.build(col)
+# seen from inside: the build's hidden-face cleanup (which looks from outside) would strip their inner faces
+SEEN_FROM_INSIDE = ("Arena_Spiral", "Arena_WallDanger", "Arena_WallAim", "Arena_Tornado")
 
 
 def build_key_lit(col):
@@ -646,6 +625,6 @@ def build_clouds(col):
 
 def build_all(col):
     return (build_tiles(col) + [build_pad(col), build_key_lit(col), build_respawn(col),
-                                build_decor(col), build_disco(col), build_clouds(col), build_tube(col),
+                                build_decor(col), build_disco(col), build_clouds(col),
                                 build_stage(col), build_spiral(col)] + build_mark_walls(col) + build_tornado(col)
             + build_floaties(col))

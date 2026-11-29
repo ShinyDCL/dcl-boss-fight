@@ -216,7 +216,6 @@ def model_textures():
         "vinyl": vinyl(),
         "aura": aura(),
         "keycaps": keycaps(),
-        "swirl_bw": swirl(512, (PBLACK, WHITE, WHITE), ink=PBLACK),
         # the disco spin's spiral of glitter; the walls of light round the warnings on the floor (red) and the players'
         # aiming circles (warm white)
         "spiral": spiral_band(),
@@ -501,8 +500,9 @@ def target_ring(size=256):
 
 
 def speed_lines(w=128, h=1024, cols=11, seed=7):
-    """The drop tube's speed lines: white streaks on transparent (the scene tints each panel a candy colour), mostly
-    short, a few long, thin to wide; each fades in at its head and out down its tail. Seamless both ways."""
+    """The speed lines round the party falling into the arena (src/client/drop.ts): white streaks on transparent (the
+    scene tints each panel a candy colour), mostly short, a few long, thin to wide; each fades in at its head and out
+    down its tail. Seamless both ways."""
     rng = np.random.default_rng(seed)
     img = canvas(w, h, WHITE, 0.0)
     x, y = coords(w, h)
@@ -701,18 +701,17 @@ def vinyl(size=512):
     return img
 
 
-def swirl(size=512, colors=None, ink=None):
-    """A lollipop swirl: pink, white and lemon bands winding out from the middle (or three other colours)."""
-    pink, white, lemon = colors or (PINK, WHITE, LEMON)
-    img = canvas(size, size, white)
+def swirl(size=512):
+    """A lollipop swirl: pink, white and lemon bands winding out from the middle."""
+    img = canvas(size, size, WHITE)
     x, y = coords(size, size, -1, 1, -1, 1)
     r = np.hypot(x, y)
     a = np.arctan2(y, x)
     t = (a / (2 * np.pi) + r * 2.2) % 1
     k = np.floor(t * 3).astype(int) % 3
-    img[k == 0, :3] = pink
-    img[k == 2, :3] = lemon
-    blend(img, cover(np.abs(r - 0.97) - 0.03, 0.01), INK if ink is None else ink)
+    img[k == 0, :3] = PINK
+    img[k == 2, :3] = LEMON
+    blend(img, cover(np.abs(r - 0.97) - 0.03, 0.01), INK)
     return img
 
 

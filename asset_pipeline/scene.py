@@ -172,8 +172,6 @@ for i in range(3):
     copy = ent("arena:Copy %d" % i, (ax, ay - 20, az), **HIDDEN)
     ent("arena:Copy Model %d" % i, (0, 0, 0), parent=copy, **scenery("Boss"), **HIDDEN)
 ent("arena:Decor", ARENA, **scenery("Arena_Decor"), **HIDDEN)
-# the drop tube the party falls down on the way in (src/client/drop.ts shows it, turns it and hides it again)
-ent("arena:Tube", (ax + AL.TUBE_X, ay + AL.TUBE_BOTTOM, az + AL.TUBE_Z), **scenery("Arena_Tube"), **HIDDEN)
 ent("arena:Clouds", ARENA, **scenery("Arena_Clouds"), **HIDDEN)
 # the respawn cloud, off the floor's south edge and up over it (src/client/hearts.ts sends a player out of hearts there)
 R = AL.RESPAWN

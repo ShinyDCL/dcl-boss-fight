@@ -1569,13 +1569,6 @@ export const ARENA_CONTENT: Record<string, Record<string, Record<string, unknown
       "invisibleMeshesCollisionMask": 0
     }
   },
-  "arena:Tube": {
-    "core::GltfContainer": {
-      "src": "assets/scene/models/Arena_Tube.glb",
-      "visibleMeshesCollisionMask": 0,
-      "invisibleMeshesCollisionMask": 0
-    }
-  },
   "arena:Clouds": {
     "core::GltfContainer": {
       "src": "assets/scene/models/Arena_Clouds.glb",

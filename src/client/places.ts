@@ -19,8 +19,8 @@ import { inParty, isServerAlive, local, partyPhase } from './state'
  * The server runs the party (server/server.ts); this follows it:
  * - stepping onto the launch pad's top step asks to join. The first to join starts a countdown; a queued player waits on
  *   the launch pad (stepping off it for a moment leaves the queue) while the arena loads (arena.ts)
- * - when the countdown runs out, everyone in the party drops into the arena: a flash, then a fall down the drop
- *   tube onto the floor (drop.ts); players joining during the fight drop straight in
+ * - when the countdown runs out, everyone in the party drops into the arena: a flash, then a fall through the sky
+ *   onto the floor (drop.ts); players joining during the fight drop straight in
  * - the LEAVE button on the party panel (src/client/partyPanel.tsx: leaveArena) leaves the party and returns to the
  *   lobby's spawn; when the fight ends the party is emptied, and everyone still in the arena returns too. Back in the
  *   lobby, the arena is unloaded again
@@ -181,7 +181,7 @@ function inLobby(pos: Vector3, now: number) {
   preloadArena()
   if (inArenaPhase(phase)) {
     offPadFor = 0
-    // the way in: a flash, then the fall down the drop tube (drop.ts)
+    // the way in: a flash, then the fall into the arena (drop.ts)
     if (arenaReady() && !dropping()) {
       startDrop(() => {
         show('arena')

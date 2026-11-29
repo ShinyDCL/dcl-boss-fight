@@ -20,15 +20,15 @@ import { party } from './state'
 /**
  * The way into the arena, a little cinematic. When the party goes (the countdown ran out, or a late joiner steps on
  * the launch pad):
- * 1. the screen flashes pink, and under the flash the player is moved to the top of the drop tube high over the
- *    arena (black and white candy-cane stripes, turning, sealed by a swirl lid at each end;
- *    asset_pipeline/models/arena.py), facing the boss, onto a hidden floor; the flash holds until they are there,
- *    then the floor goes, and once they are falling the flash clears, so neither the move nor a standing start shows
- * 2. they fall down it, unable to move, glitter left behind them and speed lines racing up the walls, while a camera
- *    in front of them, at their face's height, sways from side to side watching them (fixed to the player, so it
- *    keeps up with them exactly: placed from their position each frame, it lagged a frame and they seemed to shake)
- * 3. through its bottom (the tube has no collider) the tube is gone, and the camera cuts to high above them,
- *    watching them land (a puff of pink dust, and the keys lighting up in a rainbow ring racing out from them)
+ * 1. the screen flashes pink, and under the flash the player is moved high over the arena, facing the boss, onto a
+ *    hidden floor; the flash holds until they are there, then the floor goes, and once they are falling the flash
+ *    clears, so neither the move nor a standing start shows
+ * 2. they fall through the sky, unable to move, glitter left behind them and a ring of speed lines racing up round
+ *    them, while a camera in front of them, at their face's height, sways from side to side watching them (fixed to
+ *    the player, so it keeps up with them exactly: placed from their position each frame, it lagged a frame and they
+ *    seemed to shake)
+ * 3. past the speed lines' bottom they are gone, and the camera cuts to high above them, watching them land (a puff
+ *    of pink dust, and the keys lighting up in a rainbow ring racing out from them)
  * 4. the boss's entrance (only for the party's way in, not for a late joiner: the fight is on): quick cuts round
  *    Megapaw, a glow turning round it and confetti, while the sky flashes through candy colours and its clouds whirl,
  *    settling back to day; the last shot closes in on its head from the front, the whole head in view
@@ -37,20 +37,17 @@ import { party } from './state'
  * Black cinema bars slide in at the top and bottom of the screen from the moment they start falling to the end
  * (src/ui/Letterbox.tsx).
  * Everything is released by a deadline too, so nobody is ever left stuck in a cinematic.
- * Keep the tube's numbers in step with asset_pipeline/models/arena_layout.py (TUBE_*).
  */
 
 
 const TEX = 'assets/scene/models/textures/'
-/** (over the middle key of a tile of 3 x 3 keys: everyone starts in the tube's middle, so lands on that key; avatars
- * pass through each other) */
-const TUBE = { x: ARENA.x + 2.4, z: ARENA.z - 21.6, bottom: ARENA.y + 14, height: 100, radius: 6 }
-/** how fast the tube's stripes turn (degrees a second) */
-const TUBE_SPIN = 60
+/** the fall: its middle (over the middle key of a tile of 3 x 3 keys: everyone falls down its middle, so lands on that
+ * key; avatars pass through each other), the speed lines' bottom over the floor, and how far over that it starts */
+const FALL = { x: ARENA.x + 2.4, z: ARENA.z - 21.6, bottom: ARENA.y + 14, height: 50 }
 /** the speed lines: panels this many round, this far from the middle; one texture tile is this many metres tall,
  * and they race up this many tiles a second */
 const LINES = { panels: 12, radius: 5.4, tile: 16, speed: 3 }
-/** the panels' colours, round the tube (the scene's candy colours: pink, cyan, lemon, lilac, mint, bubblegum) */
+/** the panels' colours, round the fall (the scene's candy colours: pink, cyan, lemon, lilac, mint, bubblegum) */
 const LINE_COLORS = [
   Color3.fromHexString('#ff3ea5'), Color3.fromHexString('#35e3ff'), Color3.fromHexString('#ffe94a'),
   Color3.fromHexString('#b28cff'), Color3.fromHexString('#7dffc9'), Color3.fromHexString('#ff8fd0')
@@ -60,7 +57,7 @@ const FLASH_IN_MS = 350
  * clears this fast (through lilac) - but not before they are falling: it waits in plain pink till then */
 const FLASH_HOLD_MS = 450
 const FLASH_OUT_MS = 650
-/** they count as at the top of the tube this close to where they were sent; if the move never shows, the fall
+/** they count as at the top of the fall this close to where they were sent; if the move never shows, the fall
  * starts anyway this long after it */
 const ARRIVED_M = 2
 const ARRIVE_MAX_MS = 3000
@@ -105,7 +102,7 @@ const CUTS = [
  * middle over its own (full size: asset_pipeline/models/boss.py HEAD) */
 const HEAD_SHOT = { ms: 1700, far: 15.5, near: 13.5, up: 0.4 }
 const HEAD_UP = 3.25
-/** the landing counts when they are this close over the floor, or this long after leaving the tube */
+/** the landing counts when they are this close over the floor, or this long after leaving the speed lines */
 const LANDED_Y = 0.8
 const LAND_MAX_MS = 2500
 /** the whole thing is released after this long, whatever happened */
@@ -116,8 +113,8 @@ let stage: Stage = 'idle'
 let startedAt = 0
 let stageAt = 0
 let movedAt = 0
-let seenInTube = false
-/** the hidden floor at the top of the tube, where they were sent, when they got there (and the floor went), and when
+let seenFalling = false
+/** the hidden floor at the top of the fall, where they were sent, when they got there (and the floor went), and when
  * they were seen falling (0: not yet) */
 let topFloor: Entity | null = null
 let topAt = Vector3.Zero()
@@ -127,7 +124,6 @@ let landedAt = 0
 /** this drop shows the boss's entrance (the party's way in); when the sky's colours began (0: not yet) */
 let entrance = false
 let skyAt = 0
-let tube: Entity | null = null
 let aura: Entity | null = null
 const lines: Entity[] = []
 /** the glitter left behind the falling player; the pink puff of dust where they land */
@@ -195,7 +191,7 @@ function flashAfter(now: number) {
 
 function camera(fov: number, seconds: number, lookAt?: Entity) {
   const e = engine.addEntity()
-  Transform.create(e, { position: Vector3.create(TUBE.x, TUBE.bottom, TUBE.z) })
+  Transform.create(e, { position: Vector3.create(FALL.x, FALL.bottom, FALL.z) })
   VirtualCamera.create(e, {
     fov,
     lookAtEntity: lookAt,
@@ -210,7 +206,7 @@ function useCamera(e: Entity | null) {
 }
 
 function playerPos() {
-  return Transform.getOrNull(engine.PlayerEntity)?.position ?? Vector3.create(TUBE.x, TUBE.bottom, TUBE.z)
+  return Transform.getOrNull(engine.PlayerEntity)?.position ?? Vector3.create(FALL.x, FALL.bottom, FALL.z)
 }
 
 /** The flat direction from the player towards the boss. */
@@ -226,14 +222,9 @@ function setVisible(e: Entity, on: boolean) {
   if (!v || v.visible !== on) VisibilityComponent.createOrReplace(e, { visible: on })
 }
 
-/** The tube, its speed lines with it. */
-function showTube(on: boolean) {
-  if (!tube) tube = engine.getEntityOrNullByName('arena:Tube')
+/** The speed lines round the fall. */
+function showLines(on: boolean) {
   for (const l of lines) setVisible(l, on)
-  if (!tube) return
-  setVisible(tube, on)
-  if (on && !Tween.has(tube)) Tween.setRotateContinuous(tube, Quaternion.fromEulerDegrees(0, 90, 0), TUBE_SPIN)
-  if (!on && Tween.has(tube)) Tween.deleteFrom(tube)
 }
 
 /** The glow round the boss on its entrance (the composite's arena:Boss Aura), turning while shown. */
@@ -247,20 +238,20 @@ function showAura(on: boolean) {
 }
 
 /**
- * The speed lines: tall panels round the inside of the tube (planes show both sides), glowing streaks racing up them
+ * The speed lines: tall panels in a ring round the fall (planes show both sides), glowing streaks racing up them
  * (fx_speedlines.png, scrolled). Each is shifted up a little more than the last, so neighbours never match.
  */
 function makeLines() {
   const w = 2 * LINES.radius * Math.tan(Math.PI / LINES.panels) + 0.05
-  const h = TUBE.height - LINES.tile - 2
+  const h = FALL.height - LINES.tile - 2
   for (let i = 0; i < LINES.panels; i++) {
     const a = (i / LINES.panels) * Math.PI * 2
     const e = engine.addEntity()
     Transform.create(e, {
       position: Vector3.create(
-        TUBE.x + Math.sin(a) * LINES.radius,
-        TUBE.bottom + 1 + h / 2 + ((i * 0.37) % 1) * LINES.tile,
-        TUBE.z + Math.cos(a) * LINES.radius
+        FALL.x + Math.sin(a) * LINES.radius,
+        FALL.bottom + 1 + h / 2 + ((i * 0.37) % 1) * LINES.tile,
+        FALL.z + Math.cos(a) * LINES.radius
       ),
       rotation: Quaternion.fromEulerDegrees(0, (a * 180) / Math.PI, 0),
       scale: Vector3.create(w, h, 1)
@@ -302,7 +293,7 @@ function landingPuff(p: Vector3) {
 
 function makeDust() {
   dust = engine.addEntity()
-  Transform.create(dust, { position: Vector3.create(TUBE.x, TUBE.bottom, TUBE.z) })
+  Transform.create(dust, { position: Vector3.create(FALL.x, FALL.bottom, FALL.z) })
   ParticleSystem.create(dust, {
     active: false, loop: true, rate: 50, lifetime: 1.6, maxParticles: 100, gravity: -0.2,
     initialSize: { start: 0.5, end: 0.9 }, sizeOverTime: { start: 1, end: 0.3 },
@@ -318,7 +309,7 @@ function makeDust() {
 
 /** The glitter: on or off, and kept at the player's feet (the bits it lets go stay where they were let go, so as
  * the player falls they stream up away from them). */
-/** The hidden floor at the top of the tube, under where they are sent (or gone: they fall). */
+/** The hidden floor at the top of the fall, under where they are sent (or gone: they fall). */
 function setTopFloor(at: Vector3 | null) {
   if (!at) {
     if (topFloor) engine.removeEntity(topFloor)
@@ -347,7 +338,7 @@ function release() {
   setBurst(0, 0)
   glitter(false)
   setTopFloor(null)
-  showTube(false)
+  showLines(false)
   showAura(false)
   if (entrance) {
     setSky(LOBBY_SKY)
@@ -368,13 +359,13 @@ function bossHead() {
   return Vector3.create(BOSS.x, BOSS.y + REVEAL.lookUp, BOSS.z)
 }
 
-/** Under the flash: into the arena, to the top of the tube, locked, the fall's camera on. */
+/** Under the flash: into the arena, to the top of the fall, locked, the fall's camera on. */
 function jump() {
   enter?.()
   enter = null
-  showTube(true)
+  showLines(true)
   InputModifier.createOrReplace(engine.PlayerEntity, { mode: InputModifier.Mode.Standard({ disableAll: true }) })
-  const top = Vector3.create(TUBE.x, TUBE.bottom + TUBE.height - 3, TUBE.z)
+  const top = Vector3.create(FALL.x, FALL.bottom + FALL.height - 3, FALL.z)
   const boss = Vector3.create(BOSS.x, top.y, BOSS.z)
   setTopFloor(top)
   topAt = top
@@ -382,7 +373,7 @@ function jump() {
   fallingAt = 0
   void movePlayerTo({ newRelativePosition: top, cameraTarget: boss, avatarTarget: boss })
   movedAt = Date.now()
-  seenInTube = false
+  seenFalling = false
   // the party's way in (not a late joiner's): the boss's entrance after the landing
   entrance = party()?.phase === Phase.INTRO
   skyAt = 0
@@ -424,7 +415,7 @@ function step(now: number) {
   const sinceMove = now - movedAt
 
   if (stage === 'fall' && !fallingAt) {
-    // under the full flash until they are at the top of the tube; then the floor goes at once, and the flash clears
+    // under the full flash until they are at the top of the fall; then the floor goes at once, and the flash clears
     // once they are falling (never on them standing there)
     flashAfter(now)
     placeOrbit(sinceMove)
@@ -438,12 +429,12 @@ function step(now: number) {
   flashAfter(now)
 
   if (stage === 'fall') {
-    if (p.y > TUBE.bottom + 5) seenInTube = true
+    if (p.y > FALL.bottom + 5) seenFalling = true
     placeOrbit(sinceMove)
-    glitter(seenInTube, p)
-    // out of the tube's bottom: the tube goes, the camera cuts to high above them
-    if (seenInTube && p.y < TUBE.bottom - 1) {
-      showTube(false)
+    glitter(seenFalling, p)
+    // past the speed lines' bottom: they go, the camera cuts to high above them
+    if (seenFalling && p.y < FALL.bottom - 1) {
+      showLines(false)
       if (cams.top) Transform.getMutable(cams.top).position = Vector3.create(p.x, ARENA.y + TOP_HIGH, p.z - 0.5)
       useCamera(cams.top)
       stage = 'land'
@@ -565,9 +556,7 @@ export function setupDrop() {
     const h = letterbox.barHeight + (bars - letterbox.barHeight) * (1 - Math.exp(-dt * BARS.rate))
     letterbox.barHeight = Math.abs(h - bars) < 0.5 ? bars : h
     if (stage === 'idle') {
-      // the tube shows only during a drop (showing the arena shows every arena entity)
-      if (!tube) tube = engine.getEntityOrNullByName('arena:Tube')
-      if (tube && VisibilityComponent.getOrNull(tube)?.visible) showTube(false)
+      // the glow shows only during a drop (showing the arena shows every arena entity)
       if (!aura) aura = engine.getEntityOrNullByName('arena:Boss Aura')
       if (aura && VisibilityComponent.getOrNull(aura)?.visible) showAura(false)
       return

@@ -5845,27 +5845,6 @@
     "790": {
      "json": {
       "position": {
-       "x": 98.4,
-       "y": 22.0,
-       "z": 74.4
-      },
-      "rotation": {
-       "x": 0,
-       "y": 0,
-       "z": 0,
-       "w": 1
-      },
-      "scale": {
-       "x": 1,
-       "y": 1,
-       "z": 1
-      },
-      "parent": 0
-     }
-    },
-    "791": {
-     "json": {
-      "position": {
        "x": 96.0,
        "y": 8.0,
        "z": 96.0
@@ -5884,7 +5863,7 @@
       "parent": 0
      }
     },
-    "792": {
+    "791": {
      "json": {
       "position": {
        "x": 96.0,
@@ -7302,15 +7281,10 @@
     },
     "790": {
      "json": {
-      "value": "arena:Tube"
-     }
-    },
-    "791": {
-     "json": {
       "value": "arena:Clouds"
      }
     },
-    "792": {
+    "791": {
      "json": {
       "value": "arena:Respawn"
      }
@@ -8829,11 +8803,6 @@
      }
     },
     "791": {
-     "json": {
-      "visible": false
-     }
-    },
-    "792": {
      "json": {
       "visible": false
      }
