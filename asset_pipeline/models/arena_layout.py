@@ -5,11 +5,23 @@ y 0, angles in degrees clockwise from north (+z). Keep the floor's numbers in st
 import math
 import random
 
-# the floor: NX x NZ keys PITCH apart, in tiles of TILE x TILE keys (each its own entity); the letters repeat every
-# BLOCK x BLOCK keys, so a block's tiles are the floor's 16 tile models (src/shared/attacks.ts TILE, TC, TR)
+# the floor: NX x NZ keys PITCH apart, in tiles of TILE x TILE keys (each its own entity; src/shared/attacks.ts TILE,
+# TC, TR). The rows take turns at the WORDS (a tile's bottom row the first, its middle the second, its top the third),
+# each spelt over and over (4 times across), each band of TILE rows shifted TILE keys along from the band before (so
+# the south-west corner reads the three words up its first three rows): a tile is one of WORD_LEN / TILE tile models
 PITCH = 1.6
-NX, NZ, BLOCK = 48, 36, 12
+NX, NZ = 48, 36
 TILE = 3
+WORDS = ("DECENTRALAND", "GAMEOVER2026", "THEFINALBOSS")
+WORD_LEN = len(WORDS[0])
+# the keys' legends, in the order of the keys' atlas's cells (drawn by ../legends.py, painted by lib/paint.py keycaps;
+# src/client/keyLook.ts works the cells out the same way): each character of the WORDS once, in the order they first
+# come, then the jump pads' arrow, a blank (the tiles' plates take its slate) and the horde's X (lower case: a cell of
+# its own, drawn dark)
+HORDE = "x"
+KEY_LEGENDS = list(dict.fromkeys("".join(WORDS))) + ["UP", "", HORDE]
+# the atlas is LEGEND_GRID x LEGEND_GRID cells: as few as hold them all, so each is as big as it can be
+LEGEND_GRID = math.ceil(math.sqrt(len(KEY_LEGENDS)))
 HX, HZ = NX * PITCH / 2, NZ * PITCH / 2
 RESPAWN_DIR = 180     # the respawn cloud's direction from the floor's centre (south)
 # the respawn cloud: its centre this far past the floor's edge that way, its top this high over the keys, its
@@ -40,10 +52,16 @@ def tile_centre(c, r):
     return (c * TILE + TILE / 2 - NX / 2) * PITCH, (r * TILE + TILE / 2 - NZ / 2) * PITCH
 
 
+def letter(c, r):
+    """The legend of floor key (c, r) (column west to east, row south to north): the row's word along it, shifted TILE
+    keys along every band of TILE rows (src/client/keys.ts letter())."""
+    return WORDS[r % len(WORDS)][(c + TILE * (r // TILE)) % WORD_LEN]
+
+
 def tile_model(c, r):
-    """Which of the 16 tile models tile (c, r) is (its place in its block: row * 4 + column)."""
-    n = BLOCK // TILE
-    return (r % n) * n + c % n
+    """Which tile model tile (c, r) is: where in the words its rows start (model k: its rows
+    show letters k * TILE.. of each word)."""
+    return (c + r) % (WORD_LEN // TILE)
 
 
 def ring_pt(a, off):

@@ -1,13 +1,14 @@
 """The arena: a giant keyboard as the dance floor - a 76.8 x 57.6 m grid of dark slate keycaps with white letters
-(QWERTY rows over and over) in a dark case, floating over a candy cloud sea, ringed by speaker towers, light trusses
+(spelling DECENTRALAND, GAMEOVER2026 and THEFINALBOSS over and over) in a dark case, floating over a candy cloud sea, ringed by speaker towers, light trusses
 and floating inflatables. All in the arena's frame: origin at the floor's centre, the keys' tops at y 0. Only the
 static set for now: what stands in the arena all the time.
 
-- Arena_Tile_00..15: a tile of 3 x 3 keys on its plate, about its centre, all one material (the plate takes the
+- Arena_Tile_00..03: a tile of 3 x 3 keys on its plate, about its centre, all one material (the plate takes the
   keycaps' slate from their atlas), so the code can light a tile, turn it red and drop it as one (src/client/floor.ts:
-  the keyboard collapsing, the light show). The floor is 16 x 12 tiles, each its own entity (tile_centre()); the
-  letters repeat every block of 12 x 12 keys (4 x 4 tiles), so tile k of a block (k = row * 4 + column) is the
-  same model everywhere
+  the keyboard collapsing, the light show). The floor is 16 x 12 tiles, each its own entity (tile_centre()); every
+  row of keys spells one of DECENTRALAND, GAMEOVER2026, THEFINALBOSS in turn (arena_layout.py WORDS, letter()),
+  each band of 3 rows shifted 3 keys along from the band before, so tile model k's rows show letters 3k..3k+2 of
+  the three words
   The keys have no case round them and nothing under them: off their edge, or through a fallen tile, is a fall
 - Arena_Respawn: the respawn cloud off the south rim, up over the floor, where a player out of hearts waits (unable
   to move) watching the fight until they are back in (src/client/hearts.ts); its flat top at its origin
@@ -39,8 +40,9 @@ import bmesh
 
 import geo as G
 import paint
-from arena_layout import (BLOCK, DISCO, FLOAT_GROUPS, HX, HZ, PAD_RADIUS, PITCH, STAND_Y, TILE, TOWERS,
-                          RESPAWN, RESPAWN_DIR, TRUSSES, TUBE_H, TUBE_R, disco_radius, floaty_spots, ring_pt)
+from arena_layout import (DISCO, FLOAT_GROUPS, HX, HZ, PAD_RADIUS, PITCH, STAND_Y, TILE, TOWERS, WORD_LEN,
+                          RESPAWN, RESPAWN_DIR, TRUSSES, TUBE_H, TUBE_R, disco_radius, floaty_spots, letter,
+                          ring_pt)
 from shapes import balloon_star, cloud_puff, floaty, speaker_box
 
 # a key: half its base, how far its sides lean in, its height; the plate under the keys
@@ -49,7 +51,6 @@ KEY_LEVELS = [(0.0, -0.62), (0.17, -0.07), (0.23, 0.0)]
 TOP_FROM = 1
 PLATE = (-0.95, -0.6)
 # the letters, row by row from the south: the keyboard's rows over and over
-QWERTY = ["ZXCVBNM", "ASDFGHJKL", "QWERTYUIOP", "1234567890"]
 
 TRUSS_K = 1.4         # the light trusses' size
 TRUSS_COLOUR = "case_hi"   # slate, like the keyboard's case
@@ -144,25 +145,17 @@ def keycap(hw, hd, cx, cz, legend, y0=0.0, rc=0.12, ne=0, nc=2, bottom=False, le
     return bm
 
 
-def letter(c, r):
-    """The legend of the key in column c, row r of a block (the keyboard's rows over and over, shifted along every
-    few rows)."""
-    row = QWERTY[r % len(QWERTY)]
-    return row[(c + 2 * (r // len(QWERTY))) % len(row)]
-
-
-TILES = BLOCK // TILE      # tiles across a block
+TILES = WORD_LEN // TILE      # the tile models
 
 
 def tile(m, k):
-    """Tile k of a block (k = row * TILES + column): its 3 x 3 keys on their plate, about its centre. The plate is
-    the keys' own material, pinned to the slate of their atlas (a cell's corner, as the keys' sides), so the whole
-    tile is one material. Returns its size."""
-    tc, tr = k % TILES, k // TILES
+    """Tile model k: its 3 x 3 keys (letters 3k..3k+2 of the three words west to east, bottom row to top: letter())
+    on their plate, about its centre. The plate is the keys' own material, pinned to the slate of their atlas (a
+    cell's corner, as the keys' sides), so the whole tile is one material. Returns its size."""
     for i in range(TILE):
         for j in range(TILE):
             x, z = (i - TILE / 2 + 0.5) * PITCH, (j - TILE / 2 + 0.5) * PITCH
-            m.add(keycap(KEY_HALF, KEY_HALF, x, z, letter(tc * TILE + i, tr * TILE + j)), "Keycaps")
+            m.add(keycap(KEY_HALF, KEY_HALF, x, z, letter(k * TILE + i, j)), "Keycaps")
     size = TILE * PITCH
     plate = G.box(size - 0.002, PLATE[1] - PLATE[0], size - 0.002, (0, (PLATE[0] + PLATE[1]) / 2, 0))
     u0, v0, sz = legend_uv("")
@@ -173,7 +166,7 @@ def tile(m, k):
 
 def build_tiles(col):
     out = []
-    for k in range(TILES * TILES):
+    for k in range(TILES):
         m = G.Model("Arena_Tile_%02d" % k)
         size = tile(m, k)
         obj = m.build(col)

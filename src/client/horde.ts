@@ -7,16 +7,19 @@ import { Horde } from '../shared/schemas'
 import { arenaLoaded, onArenaLoad, onArenaUnload } from './arena'
 import { confettiBurst } from './fx'
 import { takeHit } from './hearts'
+import { LIT_GLOW, RED, keyLook } from './keyLook'
 import { currentPlace } from './places'
 
 /**
  * The boss's horde as every client draws it (shared/fight.ts HORDE; the server moves them: server/horde.ts): trios of
- * red keycaps as big as the floor's, angry faces typed on their tops (Boss_Minion), hopping after the players, glided
+ * keycaps as big as the floor's, an X on each top, lit up red just as the floor's tiles about to fall
+ * are (src/client/keyLook.ts; Boss_MinionKeys on its feet, Boss_Minion), hopping after the players, glided
  * between the synced spots, turned the way they go; one taken out bursts into confetti. One touching the local player
  * costs a heart (src/client/hearts.ts). Their count is on the HUD (src/client/fightHud.ts).
  */
 
 const MODEL = 'assets/scene/models/Boss_Minion.glb'
+const KEYS_MODEL = 'assets/scene/models/Boss_MinionKeys.glb'
 const AWAY = Vector3.create(ARENA.x, ARENA.y - 40, ARENA.z)
 /** how fast a drawn keycap catches up with its synced spot (per second), how high and how often it hops */
 const FOLLOW = 8
@@ -30,14 +33,19 @@ function make() {
   const e = engine.addEntity()
   Transform.create(e, { position: AWAY })
   GltfContainer.create(e, { src: MODEL, visibleMeshesCollisionMask: 0, invisibleMeshesCollisionMask: 0 })
-  VisibilityComponent.create(e, { visible: false })
+  VisibilityComponent.create(e, { visible: false, propagateToChildren: true })
+  // its keys, on its feet: lit up red, as a floor tile about to fall
+  const keys = engine.addEntity()
+  Transform.create(keys, { parent: e })
+  GltfContainer.create(keys, { src: KEYS_MODEL, visibleMeshesCollisionMask: 0, invisibleMeshesCollisionMask: 0 })
+  keyLook(keys, RED, LIT_GLOW)
   return { e, x: 0, z: 0, face: 0, up: false, seen: false }
 }
 
 function show(m: Minion, on: boolean) {
   if (m.up === on) return
   m.up = on
-  VisibilityComponent.createOrReplace(m.e, { visible: on })
+  VisibilityComponent.createOrReplace(m.e, { visible: on, propagateToChildren: true })
   if (!on) Transform.getMutable(m.e).position = AWAY
 }
 
@@ -48,7 +56,7 @@ export function setupHorde() {
     for (let i = 0; i < HORDE.base; i++) minions.push(make())
   })
   onArenaUnload(() => {
-    for (const m of minions) engine.removeEntity(m.e)
+    for (const m of minions) engine.removeEntityWithChildren(m.e)
     minions = []
   })
   engine.addSystem(function hordeSystem(dt: number) {

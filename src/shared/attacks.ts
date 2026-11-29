@@ -82,7 +82,7 @@ export const ATK = {
 }
 
 /** The tiles the floor falls apart in: TILE x TILE keys each, TC across (west to east) and TR deep (south to north). */
-const TILE = 3
+export const TILE = 3
 export const TC = KEYS.nx / TILE
 export const TR = KEYS.nz / TILE
 const TILE_M = TILE * KEYS.pitch

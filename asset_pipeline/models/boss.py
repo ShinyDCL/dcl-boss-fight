@@ -18,9 +18,11 @@ frame: origin at the centre of its hit sphere, FEET below it on the floor.
 - Boss_Amp: a floating heart (origin at its centre): three of them hold up the panda's headphones-on shield
 - Boss_Aura: a glowing wall of light standing round it on the floor (origin at its centre, on the floor), seen
   from inside and out: the scene shows it and turns it on the boss's entrance
-- Boss_Minion: one of the horde the panda calls: three red keycaps as big as the floor's huddled together, each with
-  an angry face typed on its top (>:( on its side), on little black feet (origin on the floor at the trio's middle,
-  its front at -z)
+- Boss_Minion, Boss_MinionKeys: one of the horde the panda calls: three keycaps as big as the floor's huddled
+  together, each with an X on its top, on little black feet (origin on the floor at
+  the trio's middle, its front at -z). The feet and the keys are two models: the keys are the floor's (the keys'
+  atlas, its horde X cell), and the scene lights them up red as it does the floor's tiles about to fall
+  (src/client/horde.ts), which would light the feet too in one model
 
 Keep FEET, HEAD, TAIL, CORE and SHOULDER in step with src/shared/fight.ts and src/client/boss.ts (and ../scene.py).
 """
@@ -31,6 +33,7 @@ import bmesh
 from mathutils import Matrix, Vector
 
 import geo as G
+import paint
 from arena import KEY_HALF, KEY_LEVELS, beam_cone, disco_tiles, keycap
 from lobby_props import HR, decal, smile_arc
 from shapes import BLACK, mirror_u, on_surface, sticker_quad
@@ -402,14 +405,18 @@ MINION_KEYS = ((0.0, -0.93), (-0.81, 0.47), (0.81, 0.47))   # the trio's keys (x
 MINION_LIFT = 0.16    # their bottoms this far over the floor (on their feet)
 
 
-def minion(m):
-    """One of the horde: three keycaps as big as the floor's (KEY_HALF; arena.py), huddled in a triangle, the danger
-    red with an angry face typed on each top (the KeyAngry picture, its top towards +z: read from the front, -z, it
-    stands upright), each on two little black feet."""
+def minion_keys(m):
+    """One of the horde's keys: three keycaps as big as the floor's (KEY_HALF; arena.py), huddled in a triangle, an
+    X on each top; no outline, as the
+    floor's (the scene's red glow would cover it)."""
     top = -KEY_LEVELS[0][1]
     for x, z in MINION_KEYS:
-        m.add(keycap(KEY_HALF, KEY_HALF, x, z, "", y0=top + MINION_LIFT, bottom=True, uv_cell=(0.0, 0.0, 1.0)),
-              "KeyAngry", 0.05)
+        m.add(keycap(KEY_HALF, KEY_HALF, x, z, paint.HORDE, y0=top + MINION_LIFT, bottom=True), "Keycaps")
+
+
+def minion_feet(m):
+    """One of the horde's feet: two little black ones under each of its keys."""
+    for x, z in MINION_KEYS:
         for sx in (-1, 1):
             foot = G.sphere(0.2, 0.13, 0.24, 12, 6)
             G.move(foot, (x + sx * 0.4, 0.13, z))
@@ -418,10 +425,16 @@ def minion(m):
 
 def build_minion(col):
     m = G.Model("Boss_Minion")
-    minion(m)
+    minion_feet(m)
+    return m.build(col)
+
+
+def build_minion_keys(col):
+    m = G.Model("Boss_MinionKeys")
+    minion_keys(m)
     return m.build(col)
 
 
 def build_all(col):
     import boss_rig
-    return [boss_rig.build_megapaw(col), build_amp(col), build_aura(col), build_minion(col)]
+    return [boss_rig.build_megapaw(col), build_amp(col), build_aura(col), build_minion(col), build_minion_keys(col)]

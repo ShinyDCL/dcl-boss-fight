@@ -10,21 +10,21 @@ export const ARENA_CONTENT: Record<string, Record<string, Record<string, unknown
   },
   "arena:Tile 0 1": {
     "core::GltfContainer": {
-      "src": "assets/scene/models/Arena_Tile_04.glb",
+      "src": "assets/scene/models/Arena_Tile_01.glb",
       "visibleMeshesCollisionMask": 0,
       "invisibleMeshesCollisionMask": 3
     }
   },
   "arena:Tile 0 2": {
     "core::GltfContainer": {
-      "src": "assets/scene/models/Arena_Tile_08.glb",
+      "src": "assets/scene/models/Arena_Tile_02.glb",
       "visibleMeshesCollisionMask": 0,
       "invisibleMeshesCollisionMask": 3
     }
   },
   "arena:Tile 0 3": {
     "core::GltfContainer": {
-      "src": "assets/scene/models/Arena_Tile_12.glb",
+      "src": "assets/scene/models/Arena_Tile_03.glb",
       "visibleMeshesCollisionMask": 0,
       "invisibleMeshesCollisionMask": 3
     }
@@ -38,21 +38,21 @@ export const ARENA_CONTENT: Record<string, Record<string, Record<string, unknown
   },
   "arena:Tile 0 5": {
     "core::GltfContainer": {
-      "src": "assets/scene/models/Arena_Tile_04.glb",
+      "src": "assets/scene/models/Arena_Tile_01.glb",
       "visibleMeshesCollisionMask": 0,
       "invisibleMeshesCollisionMask": 3
     }
   },
   "arena:Tile 0 6": {
     "core::GltfContainer": {
-      "src": "assets/scene/models/Arena_Tile_08.glb",
+      "src": "assets/scene/models/Arena_Tile_02.glb",
       "visibleMeshesCollisionMask": 0,
       "invisibleMeshesCollisionMask": 3
     }
   },
   "arena:Tile 0 7": {
     "core::GltfContainer": {
-      "src": "assets/scene/models/Arena_Tile_12.glb",
+      "src": "assets/scene/models/Arena_Tile_03.glb",
       "visibleMeshesCollisionMask": 0,
       "invisibleMeshesCollisionMask": 3
     }
@@ -66,21 +66,21 @@ export const ARENA_CONTENT: Record<string, Record<string, Record<string, unknown
   },
   "arena:Tile 0 9": {
     "core::GltfContainer": {
-      "src": "assets/scene/models/Arena_Tile_04.glb",
+      "src": "assets/scene/models/Arena_Tile_01.glb",
       "visibleMeshesCollisionMask": 0,
       "invisibleMeshesCollisionMask": 3
     }
   },
   "arena:Tile 0 10": {
     "core::GltfContainer": {
-      "src": "assets/scene/models/Arena_Tile_08.glb",
+      "src": "assets/scene/models/Arena_Tile_02.glb",
       "visibleMeshesCollisionMask": 0,
       "invisibleMeshesCollisionMask": 3
     }
   },
   "arena:Tile 0 11": {
     "core::GltfContainer": {
-      "src": "assets/scene/models/Arena_Tile_12.glb",
+      "src": "assets/scene/models/Arena_Tile_03.glb",
       "visibleMeshesCollisionMask": 0,
       "invisibleMeshesCollisionMask": 3
     }
@@ -94,21 +94,21 @@ export const ARENA_CONTENT: Record<string, Record<string, Record<string, unknown
   },
   "arena:Tile 1 1": {
     "core::GltfContainer": {
-      "src": "assets/scene/models/Arena_Tile_05.glb",
+      "src": "assets/scene/models/Arena_Tile_02.glb",
       "visibleMeshesCollisionMask": 0,
       "invisibleMeshesCollisionMask": 3
     }
   },
   "arena:Tile 1 2": {
     "core::GltfContainer": {
-      "src": "assets/scene/models/Arena_Tile_09.glb",
+      "src": "assets/scene/models/Arena_Tile_03.glb",
       "visibleMeshesCollisionMask": 0,
       "invisibleMeshesCollisionMask": 3
     }
   },
   "arena:Tile 1 3": {
     "core::GltfContainer": {
-      "src": "assets/scene/models/Arena_Tile_13.glb",
+      "src": "assets/scene/models/Arena_Tile_00.glb",
       "visibleMeshesCollisionMask": 0,
       "invisibleMeshesCollisionMask": 3
     }
@@ -122,21 +122,21 @@ export const ARENA_CONTENT: Record<string, Record<string, Record<string, unknown
   },
   "arena:Tile 1 5": {
     "core::GltfContainer": {
-      "src": "assets/scene/models/Arena_Tile_05.glb",
+      "src": "assets/scene/models/Arena_Tile_02.glb",
       "visibleMeshesCollisionMask": 0,
       "invisibleMeshesCollisionMask": 3
     }
   },
   "arena:Tile 1 6": {
     "core::GltfContainer": {
-      "src": "assets/scene/models/Arena_Tile_09.glb",
+      "src": "assets/scene/models/Arena_Tile_03.glb",
       "visibleMeshesCollisionMask": 0,
       "invisibleMeshesCollisionMask": 3
     }
   },
   "arena:Tile 1 7": {
     "core::GltfContainer": {
-      "src": "assets/scene/models/Arena_Tile_13.glb",
+      "src": "assets/scene/models/Arena_Tile_00.glb",
       "visibleMeshesCollisionMask": 0,
       "invisibleMeshesCollisionMask": 3
     }
@@ -150,21 +150,21 @@ export const ARENA_CONTENT: Record<string, Record<string, Record<string, unknown
   },
   "arena:Tile 1 9": {
     "core::GltfContainer": {
-      "src": "assets/scene/models/Arena_Tile_05.glb",
+      "src": "assets/scene/models/Arena_Tile_02.glb",
       "visibleMeshesCollisionMask": 0,
       "invisibleMeshesCollisionMask": 3
     }
   },
   "arena:Tile 1 10": {
     "core::GltfContainer": {
-      "src": "assets/scene/models/Arena_Tile_09.glb",
+      "src": "assets/scene/models/Arena_Tile_03.glb",
       "visibleMeshesCollisionMask": 0,
       "invisibleMeshesCollisionMask": 3
     }
   },
   "arena:Tile 1 11": {
     "core::GltfContainer": {
-      "src": "assets/scene/models/Arena_Tile_13.glb",
+      "src": "assets/scene/models/Arena_Tile_00.glb",
       "visibleMeshesCollisionMask": 0,
       "invisibleMeshesCollisionMask": 3
     }
@@ -178,21 +178,21 @@ export const ARENA_CONTENT: Record<string, Record<string, Record<string, unknown
   },
   "arena:Tile 2 1": {
     "core::GltfContainer": {
-      "src": "assets/scene/models/Arena_Tile_06.glb",
+      "src": "assets/scene/models/Arena_Tile_03.glb",
       "visibleMeshesCollisionMask": 0,
       "invisibleMeshesCollisionMask": 3
     }
   },
   "arena:Tile 2 2": {
     "core::GltfContainer": {
-      "src": "assets/scene/models/Arena_Tile_10.glb",
+      "src": "assets/scene/models/Arena_Tile_00.glb",
       "visibleMeshesCollisionMask": 0,
       "invisibleMeshesCollisionMask": 3
     }
   },
   "arena:Tile 2 3": {
     "core::GltfContainer": {
-      "src": "assets/scene/models/Arena_Tile_14.glb",
+      "src": "assets/scene/models/Arena_Tile_01.glb",
       "visibleMeshesCollisionMask": 0,
       "invisibleMeshesCollisionMask": 3
     }
@@ -206,21 +206,21 @@ export const ARENA_CONTENT: Record<string, Record<string, Record<string, unknown
   },
   "arena:Tile 2 5": {
     "core::GltfContainer": {
-      "src": "assets/scene/models/Arena_Tile_06.glb",
+      "src": "assets/scene/models/Arena_Tile_03.glb",
       "visibleMeshesCollisionMask": 0,
       "invisibleMeshesCollisionMask": 3
     }
   },
   "arena:Tile 2 6": {
     "core::GltfContainer": {
-      "src": "assets/scene/models/Arena_Tile_10.glb",
+      "src": "assets/scene/models/Arena_Tile_00.glb",
       "visibleMeshesCollisionMask": 0,
       "invisibleMeshesCollisionMask": 3
     }
   },
   "arena:Tile 2 7": {
     "core::GltfContainer": {
-      "src": "assets/scene/models/Arena_Tile_14.glb",
+      "src": "assets/scene/models/Arena_Tile_01.glb",
       "visibleMeshesCollisionMask": 0,
       "invisibleMeshesCollisionMask": 3
     }
@@ -234,21 +234,21 @@ export const ARENA_CONTENT: Record<string, Record<string, Record<string, unknown
   },
   "arena:Tile 2 9": {
     "core::GltfContainer": {
-      "src": "assets/scene/models/Arena_Tile_06.glb",
+      "src": "assets/scene/models/Arena_Tile_03.glb",
       "visibleMeshesCollisionMask": 0,
       "invisibleMeshesCollisionMask": 3
     }
   },
   "arena:Tile 2 10": {
     "core::GltfContainer": {
-      "src": "assets/scene/models/Arena_Tile_10.glb",
+      "src": "assets/scene/models/Arena_Tile_00.glb",
       "visibleMeshesCollisionMask": 0,
       "invisibleMeshesCollisionMask": 3
     }
   },
   "arena:Tile 2 11": {
     "core::GltfContainer": {
-      "src": "assets/scene/models/Arena_Tile_14.glb",
+      "src": "assets/scene/models/Arena_Tile_01.glb",
       "visibleMeshesCollisionMask": 0,
       "invisibleMeshesCollisionMask": 3
     }
@@ -262,21 +262,21 @@ export const ARENA_CONTENT: Record<string, Record<string, Record<string, unknown
   },
   "arena:Tile 3 1": {
     "core::GltfContainer": {
-      "src": "assets/scene/models/Arena_Tile_07.glb",
+      "src": "assets/scene/models/Arena_Tile_00.glb",
       "visibleMeshesCollisionMask": 0,
       "invisibleMeshesCollisionMask": 3
     }
   },
   "arena:Tile 3 2": {
     "core::GltfContainer": {
-      "src": "assets/scene/models/Arena_Tile_11.glb",
+      "src": "assets/scene/models/Arena_Tile_01.glb",
       "visibleMeshesCollisionMask": 0,
       "invisibleMeshesCollisionMask": 3
     }
   },
   "arena:Tile 3 3": {
     "core::GltfContainer": {
-      "src": "assets/scene/models/Arena_Tile_15.glb",
+      "src": "assets/scene/models/Arena_Tile_02.glb",
       "visibleMeshesCollisionMask": 0,
       "invisibleMeshesCollisionMask": 3
     }
@@ -290,21 +290,21 @@ export const ARENA_CONTENT: Record<string, Record<string, Record<string, unknown
   },
   "arena:Tile 3 5": {
     "core::GltfContainer": {
-      "src": "assets/scene/models/Arena_Tile_07.glb",
+      "src": "assets/scene/models/Arena_Tile_00.glb",
       "visibleMeshesCollisionMask": 0,
       "invisibleMeshesCollisionMask": 3
     }
   },
   "arena:Tile 3 6": {
     "core::GltfContainer": {
-      "src": "assets/scene/models/Arena_Tile_11.glb",
+      "src": "assets/scene/models/Arena_Tile_01.glb",
       "visibleMeshesCollisionMask": 0,
       "invisibleMeshesCollisionMask": 3
     }
   },
   "arena:Tile 3 7": {
     "core::GltfContainer": {
-      "src": "assets/scene/models/Arena_Tile_15.glb",
+      "src": "assets/scene/models/Arena_Tile_02.glb",
       "visibleMeshesCollisionMask": 0,
       "invisibleMeshesCollisionMask": 3
     }
@@ -318,21 +318,21 @@ export const ARENA_CONTENT: Record<string, Record<string, Record<string, unknown
   },
   "arena:Tile 3 9": {
     "core::GltfContainer": {
-      "src": "assets/scene/models/Arena_Tile_07.glb",
+      "src": "assets/scene/models/Arena_Tile_00.glb",
       "visibleMeshesCollisionMask": 0,
       "invisibleMeshesCollisionMask": 3
     }
   },
   "arena:Tile 3 10": {
     "core::GltfContainer": {
-      "src": "assets/scene/models/Arena_Tile_11.glb",
+      "src": "assets/scene/models/Arena_Tile_01.glb",
       "visibleMeshesCollisionMask": 0,
       "invisibleMeshesCollisionMask": 3
     }
   },
   "arena:Tile 3 11": {
     "core::GltfContainer": {
-      "src": "assets/scene/models/Arena_Tile_15.glb",
+      "src": "assets/scene/models/Arena_Tile_02.glb",
       "visibleMeshesCollisionMask": 0,
       "invisibleMeshesCollisionMask": 3
     }
@@ -346,21 +346,21 @@ export const ARENA_CONTENT: Record<string, Record<string, Record<string, unknown
   },
   "arena:Tile 4 1": {
     "core::GltfContainer": {
-      "src": "assets/scene/models/Arena_Tile_04.glb",
+      "src": "assets/scene/models/Arena_Tile_01.glb",
       "visibleMeshesCollisionMask": 0,
       "invisibleMeshesCollisionMask": 3
     }
   },
   "arena:Tile 4 2": {
     "core::GltfContainer": {
-      "src": "assets/scene/models/Arena_Tile_08.glb",
+      "src": "assets/scene/models/Arena_Tile_02.glb",
       "visibleMeshesCollisionMask": 0,
       "invisibleMeshesCollisionMask": 3
     }
   },
   "arena:Tile 4 3": {
     "core::GltfContainer": {
-      "src": "assets/scene/models/Arena_Tile_12.glb",
+      "src": "assets/scene/models/Arena_Tile_03.glb",
       "visibleMeshesCollisionMask": 0,
       "invisibleMeshesCollisionMask": 3
     }
@@ -374,21 +374,21 @@ export const ARENA_CONTENT: Record<string, Record<string, Record<string, unknown
   },
   "arena:Tile 4 5": {
     "core::GltfContainer": {
-      "src": "assets/scene/models/Arena_Tile_04.glb",
+      "src": "assets/scene/models/Arena_Tile_01.glb",
       "visibleMeshesCollisionMask": 0,
       "invisibleMeshesCollisionMask": 3
     }
   },
   "arena:Tile 4 6": {
     "core::GltfContainer": {
-      "src": "assets/scene/models/Arena_Tile_08.glb",
+      "src": "assets/scene/models/Arena_Tile_02.glb",
       "visibleMeshesCollisionMask": 0,
       "invisibleMeshesCollisionMask": 3
     }
   },
   "arena:Tile 4 7": {
     "core::GltfContainer": {
-      "src": "assets/scene/models/Arena_Tile_12.glb",
+      "src": "assets/scene/models/Arena_Tile_03.glb",
       "visibleMeshesCollisionMask": 0,
       "invisibleMeshesCollisionMask": 3
     }
@@ -402,21 +402,21 @@ export const ARENA_CONTENT: Record<string, Record<string, Record<string, unknown
   },
   "arena:Tile 4 9": {
     "core::GltfContainer": {
-      "src": "assets/scene/models/Arena_Tile_04.glb",
+      "src": "assets/scene/models/Arena_Tile_01.glb",
       "visibleMeshesCollisionMask": 0,
       "invisibleMeshesCollisionMask": 3
     }
   },
   "arena:Tile 4 10": {
     "core::GltfContainer": {
-      "src": "assets/scene/models/Arena_Tile_08.glb",
+      "src": "assets/scene/models/Arena_Tile_02.glb",
       "visibleMeshesCollisionMask": 0,
       "invisibleMeshesCollisionMask": 3
     }
   },
   "arena:Tile 4 11": {
     "core::GltfContainer": {
-      "src": "assets/scene/models/Arena_Tile_12.glb",
+      "src": "assets/scene/models/Arena_Tile_03.glb",
       "visibleMeshesCollisionMask": 0,
       "invisibleMeshesCollisionMask": 3
     }
@@ -430,21 +430,21 @@ export const ARENA_CONTENT: Record<string, Record<string, Record<string, unknown
   },
   "arena:Tile 5 1": {
     "core::GltfContainer": {
-      "src": "assets/scene/models/Arena_Tile_05.glb",
+      "src": "assets/scene/models/Arena_Tile_02.glb",
       "visibleMeshesCollisionMask": 0,
       "invisibleMeshesCollisionMask": 3
     }
   },
   "arena:Tile 5 2": {
     "core::GltfContainer": {
-      "src": "assets/scene/models/Arena_Tile_09.glb",
+      "src": "assets/scene/models/Arena_Tile_03.glb",
       "visibleMeshesCollisionMask": 0,
       "invisibleMeshesCollisionMask": 3
     }
   },
   "arena:Tile 5 3": {
     "core::GltfContainer": {
-      "src": "assets/scene/models/Arena_Tile_13.glb",
+      "src": "assets/scene/models/Arena_Tile_00.glb",
       "visibleMeshesCollisionMask": 0,
       "invisibleMeshesCollisionMask": 3
     }
@@ -458,21 +458,21 @@ export const ARENA_CONTENT: Record<string, Record<string, Record<string, unknown
   },
   "arena:Tile 5 5": {
     "core::GltfContainer": {
-      "src": "assets/scene/models/Arena_Tile_05.glb",
+      "src": "assets/scene/models/Arena_Tile_02.glb",
       "visibleMeshesCollisionMask": 0,
       "invisibleMeshesCollisionMask": 3
     }
   },
   "arena:Tile 5 6": {
     "core::GltfContainer": {
-      "src": "assets/scene/models/Arena_Tile_09.glb",
+      "src": "assets/scene/models/Arena_Tile_03.glb",
       "visibleMeshesCollisionMask": 0,
       "invisibleMeshesCollisionMask": 3
     }
   },
   "arena:Tile 5 7": {
     "core::GltfContainer": {
-      "src": "assets/scene/models/Arena_Tile_13.glb",
+      "src": "assets/scene/models/Arena_Tile_00.glb",
       "visibleMeshesCollisionMask": 0,
       "invisibleMeshesCollisionMask": 3
     }
@@ -486,21 +486,21 @@ export const ARENA_CONTENT: Record<string, Record<string, Record<string, unknown
   },
   "arena:Tile 5 9": {
     "core::GltfContainer": {
-      "src": "assets/scene/models/Arena_Tile_05.glb",
+      "src": "assets/scene/models/Arena_Tile_02.glb",
       "visibleMeshesCollisionMask": 0,
       "invisibleMeshesCollisionMask": 3
     }
   },
   "arena:Tile 5 10": {
     "core::GltfContainer": {
-      "src": "assets/scene/models/Arena_Tile_09.glb",
+      "src": "assets/scene/models/Arena_Tile_03.glb",
       "visibleMeshesCollisionMask": 0,
       "invisibleMeshesCollisionMask": 3
     }
   },
   "arena:Tile 5 11": {
     "core::GltfContainer": {
-      "src": "assets/scene/models/Arena_Tile_13.glb",
+      "src": "assets/scene/models/Arena_Tile_00.glb",
       "visibleMeshesCollisionMask": 0,
       "invisibleMeshesCollisionMask": 3
     }
@@ -514,21 +514,21 @@ export const ARENA_CONTENT: Record<string, Record<string, Record<string, unknown
   },
   "arena:Tile 6 1": {
     "core::GltfContainer": {
-      "src": "assets/scene/models/Arena_Tile_06.glb",
+      "src": "assets/scene/models/Arena_Tile_03.glb",
       "visibleMeshesCollisionMask": 0,
       "invisibleMeshesCollisionMask": 3
     }
   },
   "arena:Tile 6 2": {
     "core::GltfContainer": {
-      "src": "assets/scene/models/Arena_Tile_10.glb",
+      "src": "assets/scene/models/Arena_Tile_00.glb",
       "visibleMeshesCollisionMask": 0,
       "invisibleMeshesCollisionMask": 3
     }
   },
   "arena:Tile 6 3": {
     "core::GltfContainer": {
-      "src": "assets/scene/models/Arena_Tile_14.glb",
+      "src": "assets/scene/models/Arena_Tile_01.glb",
       "visibleMeshesCollisionMask": 0,
       "invisibleMeshesCollisionMask": 3
     }
@@ -542,21 +542,21 @@ export const ARENA_CONTENT: Record<string, Record<string, Record<string, unknown
   },
   "arena:Tile 6 5": {
     "core::GltfContainer": {
-      "src": "assets/scene/models/Arena_Tile_06.glb",
+      "src": "assets/scene/models/Arena_Tile_03.glb",
       "visibleMeshesCollisionMask": 0,
       "invisibleMeshesCollisionMask": 3
     }
   },
   "arena:Tile 6 6": {
     "core::GltfContainer": {
-      "src": "assets/scene/models/Arena_Tile_10.glb",
+      "src": "assets/scene/models/Arena_Tile_00.glb",
       "visibleMeshesCollisionMask": 0,
       "invisibleMeshesCollisionMask": 3
     }
   },
   "arena:Tile 6 7": {
     "core::GltfContainer": {
-      "src": "assets/scene/models/Arena_Tile_14.glb",
+      "src": "assets/scene/models/Arena_Tile_01.glb",
       "visibleMeshesCollisionMask": 0,
       "invisibleMeshesCollisionMask": 3
     }
@@ -570,21 +570,21 @@ export const ARENA_CONTENT: Record<string, Record<string, Record<string, unknown
   },
   "arena:Tile 6 9": {
     "core::GltfContainer": {
-      "src": "assets/scene/models/Arena_Tile_06.glb",
+      "src": "assets/scene/models/Arena_Tile_03.glb",
       "visibleMeshesCollisionMask": 0,
       "invisibleMeshesCollisionMask": 3
     }
   },
   "arena:Tile 6 10": {
     "core::GltfContainer": {
-      "src": "assets/scene/models/Arena_Tile_10.glb",
+      "src": "assets/scene/models/Arena_Tile_00.glb",
       "visibleMeshesCollisionMask": 0,
       "invisibleMeshesCollisionMask": 3
     }
   },
   "arena:Tile 6 11": {
     "core::GltfContainer": {
-      "src": "assets/scene/models/Arena_Tile_14.glb",
+      "src": "assets/scene/models/Arena_Tile_01.glb",
       "visibleMeshesCollisionMask": 0,
       "invisibleMeshesCollisionMask": 3
     }
@@ -598,21 +598,21 @@ export const ARENA_CONTENT: Record<string, Record<string, Record<string, unknown
   },
   "arena:Tile 7 1": {
     "core::GltfContainer": {
-      "src": "assets/scene/models/Arena_Tile_07.glb",
+      "src": "assets/scene/models/Arena_Tile_00.glb",
       "visibleMeshesCollisionMask": 0,
       "invisibleMeshesCollisionMask": 3
     }
   },
   "arena:Tile 7 2": {
     "core::GltfContainer": {
-      "src": "assets/scene/models/Arena_Tile_11.glb",
+      "src": "assets/scene/models/Arena_Tile_01.glb",
       "visibleMeshesCollisionMask": 0,
       "invisibleMeshesCollisionMask": 3
     }
   },
   "arena:Tile 7 3": {
     "core::GltfContainer": {
-      "src": "assets/scene/models/Arena_Tile_15.glb",
+      "src": "assets/scene/models/Arena_Tile_02.glb",
       "visibleMeshesCollisionMask": 0,
       "invisibleMeshesCollisionMask": 3
     }
@@ -626,21 +626,21 @@ export const ARENA_CONTENT: Record<string, Record<string, Record<string, unknown
   },
   "arena:Tile 7 5": {
     "core::GltfContainer": {
-      "src": "assets/scene/models/Arena_Tile_07.glb",
+      "src": "assets/scene/models/Arena_Tile_00.glb",
       "visibleMeshesCollisionMask": 0,
       "invisibleMeshesCollisionMask": 3
     }
   },
   "arena:Tile 7 6": {
     "core::GltfContainer": {
-      "src": "assets/scene/models/Arena_Tile_11.glb",
+      "src": "assets/scene/models/Arena_Tile_01.glb",
       "visibleMeshesCollisionMask": 0,
       "invisibleMeshesCollisionMask": 3
     }
   },
   "arena:Tile 7 7": {
     "core::GltfContainer": {
-      "src": "assets/scene/models/Arena_Tile_15.glb",
+      "src": "assets/scene/models/Arena_Tile_02.glb",
       "visibleMeshesCollisionMask": 0,
       "invisibleMeshesCollisionMask": 3
     }
@@ -654,21 +654,21 @@ export const ARENA_CONTENT: Record<string, Record<string, Record<string, unknown
   },
   "arena:Tile 7 9": {
     "core::GltfContainer": {
-      "src": "assets/scene/models/Arena_Tile_07.glb",
+      "src": "assets/scene/models/Arena_Tile_00.glb",
       "visibleMeshesCollisionMask": 0,
       "invisibleMeshesCollisionMask": 3
     }
   },
   "arena:Tile 7 10": {
     "core::GltfContainer": {
-      "src": "assets/scene/models/Arena_Tile_11.glb",
+      "src": "assets/scene/models/Arena_Tile_01.glb",
       "visibleMeshesCollisionMask": 0,
       "invisibleMeshesCollisionMask": 3
     }
   },
   "arena:Tile 7 11": {
     "core::GltfContainer": {
-      "src": "assets/scene/models/Arena_Tile_15.glb",
+      "src": "assets/scene/models/Arena_Tile_02.glb",
       "visibleMeshesCollisionMask": 0,
       "invisibleMeshesCollisionMask": 3
     }
@@ -682,21 +682,21 @@ export const ARENA_CONTENT: Record<string, Record<string, Record<string, unknown
   },
   "arena:Tile 8 1": {
     "core::GltfContainer": {
-      "src": "assets/scene/models/Arena_Tile_04.glb",
+      "src": "assets/scene/models/Arena_Tile_01.glb",
       "visibleMeshesCollisionMask": 0,
       "invisibleMeshesCollisionMask": 3
     }
   },
   "arena:Tile 8 2": {
     "core::GltfContainer": {
-      "src": "assets/scene/models/Arena_Tile_08.glb",
+      "src": "assets/scene/models/Arena_Tile_02.glb",
       "visibleMeshesCollisionMask": 0,
       "invisibleMeshesCollisionMask": 3
     }
   },
   "arena:Tile 8 3": {
     "core::GltfContainer": {
-      "src": "assets/scene/models/Arena_Tile_12.glb",
+      "src": "assets/scene/models/Arena_Tile_03.glb",
       "visibleMeshesCollisionMask": 0,
       "invisibleMeshesCollisionMask": 3
     }
@@ -710,21 +710,21 @@ export const ARENA_CONTENT: Record<string, Record<string, Record<string, unknown
   },
   "arena:Tile 8 5": {
     "core::GltfContainer": {
-      "src": "assets/scene/models/Arena_Tile_04.glb",
+      "src": "assets/scene/models/Arena_Tile_01.glb",
       "visibleMeshesCollisionMask": 0,
       "invisibleMeshesCollisionMask": 3
     }
   },
   "arena:Tile 8 6": {
     "core::GltfContainer": {
-      "src": "assets/scene/models/Arena_Tile_08.glb",
+      "src": "assets/scene/models/Arena_Tile_02.glb",
       "visibleMeshesCollisionMask": 0,
       "invisibleMeshesCollisionMask": 3
     }
   },
   "arena:Tile 8 7": {
     "core::GltfContainer": {
-      "src": "assets/scene/models/Arena_Tile_12.glb",
+      "src": "assets/scene/models/Arena_Tile_03.glb",
       "visibleMeshesCollisionMask": 0,
       "invisibleMeshesCollisionMask": 3
     }
@@ -738,21 +738,21 @@ export const ARENA_CONTENT: Record<string, Record<string, Record<string, unknown
   },
   "arena:Tile 8 9": {
     "core::GltfContainer": {
-      "src": "assets/scene/models/Arena_Tile_04.glb",
+      "src": "assets/scene/models/Arena_Tile_01.glb",
       "visibleMeshesCollisionMask": 0,
       "invisibleMeshesCollisionMask": 3
     }
   },
   "arena:Tile 8 10": {
     "core::GltfContainer": {
-      "src": "assets/scene/models/Arena_Tile_08.glb",
+      "src": "assets/scene/models/Arena_Tile_02.glb",
       "visibleMeshesCollisionMask": 0,
       "invisibleMeshesCollisionMask": 3
     }
   },
   "arena:Tile 8 11": {
     "core::GltfContainer": {
-      "src": "assets/scene/models/Arena_Tile_12.glb",
+      "src": "assets/scene/models/Arena_Tile_03.glb",
       "visibleMeshesCollisionMask": 0,
       "invisibleMeshesCollisionMask": 3
     }
@@ -766,21 +766,21 @@ export const ARENA_CONTENT: Record<string, Record<string, Record<string, unknown
   },
   "arena:Tile 9 1": {
     "core::GltfContainer": {
-      "src": "assets/scene/models/Arena_Tile_05.glb",
+      "src": "assets/scene/models/Arena_Tile_02.glb",
       "visibleMeshesCollisionMask": 0,
       "invisibleMeshesCollisionMask": 3
     }
   },
   "arena:Tile 9 2": {
     "core::GltfContainer": {
-      "src": "assets/scene/models/Arena_Tile_09.glb",
+      "src": "assets/scene/models/Arena_Tile_03.glb",
       "visibleMeshesCollisionMask": 0,
       "invisibleMeshesCollisionMask": 3
     }
   },
   "arena:Tile 9 3": {
     "core::GltfContainer": {
-      "src": "assets/scene/models/Arena_Tile_13.glb",
+      "src": "assets/scene/models/Arena_Tile_00.glb",
       "visibleMeshesCollisionMask": 0,
       "invisibleMeshesCollisionMask": 3
     }
@@ -794,21 +794,21 @@ export const ARENA_CONTENT: Record<string, Record<string, Record<string, unknown
   },
   "arena:Tile 9 5": {
     "core::GltfContainer": {
-      "src": "assets/scene/models/Arena_Tile_05.glb",
+      "src": "assets/scene/models/Arena_Tile_02.glb",
       "visibleMeshesCollisionMask": 0,
       "invisibleMeshesCollisionMask": 3
     }
   },
   "arena:Tile 9 6": {
     "core::GltfContainer": {
-      "src": "assets/scene/models/Arena_Tile_09.glb",
+      "src": "assets/scene/models/Arena_Tile_03.glb",
       "visibleMeshesCollisionMask": 0,
       "invisibleMeshesCollisionMask": 3
     }
   },
   "arena:Tile 9 7": {
     "core::GltfContainer": {
-      "src": "assets/scene/models/Arena_Tile_13.glb",
+      "src": "assets/scene/models/Arena_Tile_00.glb",
       "visibleMeshesCollisionMask": 0,
       "invisibleMeshesCollisionMask": 3
     }
@@ -822,21 +822,21 @@ export const ARENA_CONTENT: Record<string, Record<string, Record<string, unknown
   },
   "arena:Tile 9 9": {
     "core::GltfContainer": {
-      "src": "assets/scene/models/Arena_Tile_05.glb",
+      "src": "assets/scene/models/Arena_Tile_02.glb",
       "visibleMeshesCollisionMask": 0,
       "invisibleMeshesCollisionMask": 3
     }
   },
   "arena:Tile 9 10": {
     "core::GltfContainer": {
-      "src": "assets/scene/models/Arena_Tile_09.glb",
+      "src": "assets/scene/models/Arena_Tile_03.glb",
       "visibleMeshesCollisionMask": 0,
       "invisibleMeshesCollisionMask": 3
     }
   },
   "arena:Tile 9 11": {
     "core::GltfContainer": {
-      "src": "assets/scene/models/Arena_Tile_13.glb",
+      "src": "assets/scene/models/Arena_Tile_00.glb",
       "visibleMeshesCollisionMask": 0,
       "invisibleMeshesCollisionMask": 3
     }
@@ -850,21 +850,21 @@ export const ARENA_CONTENT: Record<string, Record<string, Record<string, unknown
   },
   "arena:Tile 10 1": {
     "core::GltfContainer": {
-      "src": "assets/scene/models/Arena_Tile_06.glb",
+      "src": "assets/scene/models/Arena_Tile_03.glb",
       "visibleMeshesCollisionMask": 0,
       "invisibleMeshesCollisionMask": 3
     }
   },
   "arena:Tile 10 2": {
     "core::GltfContainer": {
-      "src": "assets/scene/models/Arena_Tile_10.glb",
+      "src": "assets/scene/models/Arena_Tile_00.glb",
       "visibleMeshesCollisionMask": 0,
       "invisibleMeshesCollisionMask": 3
     }
   },
   "arena:Tile 10 3": {
     "core::GltfContainer": {
-      "src": "assets/scene/models/Arena_Tile_14.glb",
+      "src": "assets/scene/models/Arena_Tile_01.glb",
       "visibleMeshesCollisionMask": 0,
       "invisibleMeshesCollisionMask": 3
     }
@@ -878,21 +878,21 @@ export const ARENA_CONTENT: Record<string, Record<string, Record<string, unknown
   },
   "arena:Tile 10 5": {
     "core::GltfContainer": {
-      "src": "assets/scene/models/Arena_Tile_06.glb",
+      "src": "assets/scene/models/Arena_Tile_03.glb",
       "visibleMeshesCollisionMask": 0,
       "invisibleMeshesCollisionMask": 3
     }
   },
   "arena:Tile 10 6": {
     "core::GltfContainer": {
-      "src": "assets/scene/models/Arena_Tile_10.glb",
+      "src": "assets/scene/models/Arena_Tile_00.glb",
       "visibleMeshesCollisionMask": 0,
       "invisibleMeshesCollisionMask": 3
     }
   },
   "arena:Tile 10 7": {
     "core::GltfContainer": {
-      "src": "assets/scene/models/Arena_Tile_14.glb",
+      "src": "assets/scene/models/Arena_Tile_01.glb",
       "visibleMeshesCollisionMask": 0,
       "invisibleMeshesCollisionMask": 3
     }
@@ -906,21 +906,21 @@ export const ARENA_CONTENT: Record<string, Record<string, Record<string, unknown
   },
   "arena:Tile 10 9": {
     "core::GltfContainer": {
-      "src": "assets/scene/models/Arena_Tile_06.glb",
+      "src": "assets/scene/models/Arena_Tile_03.glb",
       "visibleMeshesCollisionMask": 0,
       "invisibleMeshesCollisionMask": 3
     }
   },
   "arena:Tile 10 10": {
     "core::GltfContainer": {
-      "src": "assets/scene/models/Arena_Tile_10.glb",
+      "src": "assets/scene/models/Arena_Tile_00.glb",
       "visibleMeshesCollisionMask": 0,
       "invisibleMeshesCollisionMask": 3
     }
   },
   "arena:Tile 10 11": {
     "core::GltfContainer": {
-      "src": "assets/scene/models/Arena_Tile_14.glb",
+      "src": "assets/scene/models/Arena_Tile_01.glb",
       "visibleMeshesCollisionMask": 0,
       "invisibleMeshesCollisionMask": 3
     }
@@ -934,21 +934,21 @@ export const ARENA_CONTENT: Record<string, Record<string, Record<string, unknown
   },
   "arena:Tile 11 1": {
     "core::GltfContainer": {
-      "src": "assets/scene/models/Arena_Tile_07.glb",
+      "src": "assets/scene/models/Arena_Tile_00.glb",
       "visibleMeshesCollisionMask": 0,
       "invisibleMeshesCollisionMask": 3
     }
   },
   "arena:Tile 11 2": {
     "core::GltfContainer": {
-      "src": "assets/scene/models/Arena_Tile_11.glb",
+      "src": "assets/scene/models/Arena_Tile_01.glb",
       "visibleMeshesCollisionMask": 0,
       "invisibleMeshesCollisionMask": 3
     }
   },
   "arena:Tile 11 3": {
     "core::GltfContainer": {
-      "src": "assets/scene/models/Arena_Tile_15.glb",
+      "src": "assets/scene/models/Arena_Tile_02.glb",
       "visibleMeshesCollisionMask": 0,
       "invisibleMeshesCollisionMask": 3
     }
@@ -962,21 +962,21 @@ export const ARENA_CONTENT: Record<string, Record<string, Record<string, unknown
   },
   "arena:Tile 11 5": {
     "core::GltfContainer": {
-      "src": "assets/scene/models/Arena_Tile_07.glb",
+      "src": "assets/scene/models/Arena_Tile_00.glb",
       "visibleMeshesCollisionMask": 0,
       "invisibleMeshesCollisionMask": 3
     }
   },
   "arena:Tile 11 6": {
     "core::GltfContainer": {
-      "src": "assets/scene/models/Arena_Tile_11.glb",
+      "src": "assets/scene/models/Arena_Tile_01.glb",
       "visibleMeshesCollisionMask": 0,
       "invisibleMeshesCollisionMask": 3
     }
   },
   "arena:Tile 11 7": {
     "core::GltfContainer": {
-      "src": "assets/scene/models/Arena_Tile_15.glb",
+      "src": "assets/scene/models/Arena_Tile_02.glb",
       "visibleMeshesCollisionMask": 0,
       "invisibleMeshesCollisionMask": 3
     }
@@ -990,21 +990,21 @@ export const ARENA_CONTENT: Record<string, Record<string, Record<string, unknown
   },
   "arena:Tile 11 9": {
     "core::GltfContainer": {
-      "src": "assets/scene/models/Arena_Tile_07.glb",
+      "src": "assets/scene/models/Arena_Tile_00.glb",
       "visibleMeshesCollisionMask": 0,
       "invisibleMeshesCollisionMask": 3
     }
   },
   "arena:Tile 11 10": {
     "core::GltfContainer": {
-      "src": "assets/scene/models/Arena_Tile_11.glb",
+      "src": "assets/scene/models/Arena_Tile_01.glb",
       "visibleMeshesCollisionMask": 0,
       "invisibleMeshesCollisionMask": 3
     }
   },
   "arena:Tile 11 11": {
     "core::GltfContainer": {
-      "src": "assets/scene/models/Arena_Tile_15.glb",
+      "src": "assets/scene/models/Arena_Tile_02.glb",
       "visibleMeshesCollisionMask": 0,
       "invisibleMeshesCollisionMask": 3
     }
@@ -1018,21 +1018,21 @@ export const ARENA_CONTENT: Record<string, Record<string, Record<string, unknown
   },
   "arena:Tile 12 1": {
     "core::GltfContainer": {
-      "src": "assets/scene/models/Arena_Tile_04.glb",
+      "src": "assets/scene/models/Arena_Tile_01.glb",
       "visibleMeshesCollisionMask": 0,
       "invisibleMeshesCollisionMask": 3
     }
   },
   "arena:Tile 12 2": {
     "core::GltfContainer": {
-      "src": "assets/scene/models/Arena_Tile_08.glb",
+      "src": "assets/scene/models/Arena_Tile_02.glb",
       "visibleMeshesCollisionMask": 0,
       "invisibleMeshesCollisionMask": 3
     }
   },
   "arena:Tile 12 3": {
     "core::GltfContainer": {
-      "src": "assets/scene/models/Arena_Tile_12.glb",
+      "src": "assets/scene/models/Arena_Tile_03.glb",
       "visibleMeshesCollisionMask": 0,
       "invisibleMeshesCollisionMask": 3
     }
@@ -1046,21 +1046,21 @@ export const ARENA_CONTENT: Record<string, Record<string, Record<string, unknown
   },
   "arena:Tile 12 5": {
     "core::GltfContainer": {
-      "src": "assets/scene/models/Arena_Tile_04.glb",
+      "src": "assets/scene/models/Arena_Tile_01.glb",
       "visibleMeshesCollisionMask": 0,
       "invisibleMeshesCollisionMask": 3
     }
   },
   "arena:Tile 12 6": {
     "core::GltfContainer": {
-      "src": "assets/scene/models/Arena_Tile_08.glb",
+      "src": "assets/scene/models/Arena_Tile_02.glb",
       "visibleMeshesCollisionMask": 0,
       "invisibleMeshesCollisionMask": 3
     }
   },
   "arena:Tile 12 7": {
     "core::GltfContainer": {
-      "src": "assets/scene/models/Arena_Tile_12.glb",
+      "src": "assets/scene/models/Arena_Tile_03.glb",
       "visibleMeshesCollisionMask": 0,
       "invisibleMeshesCollisionMask": 3
     }
@@ -1074,21 +1074,21 @@ export const ARENA_CONTENT: Record<string, Record<string, Record<string, unknown
   },
   "arena:Tile 12 9": {
     "core::GltfContainer": {
-      "src": "assets/scene/models/Arena_Tile_04.glb",
+      "src": "assets/scene/models/Arena_Tile_01.glb",
       "visibleMeshesCollisionMask": 0,
       "invisibleMeshesCollisionMask": 3
     }
   },
   "arena:Tile 12 10": {
     "core::GltfContainer": {
-      "src": "assets/scene/models/Arena_Tile_08.glb",
+      "src": "assets/scene/models/Arena_Tile_02.glb",
       "visibleMeshesCollisionMask": 0,
       "invisibleMeshesCollisionMask": 3
     }
   },
   "arena:Tile 12 11": {
     "core::GltfContainer": {
-      "src": "assets/scene/models/Arena_Tile_12.glb",
+      "src": "assets/scene/models/Arena_Tile_03.glb",
       "visibleMeshesCollisionMask": 0,
       "invisibleMeshesCollisionMask": 3
     }
@@ -1102,21 +1102,21 @@ export const ARENA_CONTENT: Record<string, Record<string, Record<string, unknown
   },
   "arena:Tile 13 1": {
     "core::GltfContainer": {
-      "src": "assets/scene/models/Arena_Tile_05.glb",
+      "src": "assets/scene/models/Arena_Tile_02.glb",
       "visibleMeshesCollisionMask": 0,
       "invisibleMeshesCollisionMask": 3
     }
   },
   "arena:Tile 13 2": {
     "core::GltfContainer": {
-      "src": "assets/scene/models/Arena_Tile_09.glb",
+      "src": "assets/scene/models/Arena_Tile_03.glb",
       "visibleMeshesCollisionMask": 0,
       "invisibleMeshesCollisionMask": 3
     }
   },
   "arena:Tile 13 3": {
     "core::GltfContainer": {
-      "src": "assets/scene/models/Arena_Tile_13.glb",
+      "src": "assets/scene/models/Arena_Tile_00.glb",
       "visibleMeshesCollisionMask": 0,
       "invisibleMeshesCollisionMask": 3
     }
@@ -1130,21 +1130,21 @@ export const ARENA_CONTENT: Record<string, Record<string, Record<string, unknown
   },
   "arena:Tile 13 5": {
     "core::GltfContainer": {
-      "src": "assets/scene/models/Arena_Tile_05.glb",
+      "src": "assets/scene/models/Arena_Tile_02.glb",
       "visibleMeshesCollisionMask": 0,
       "invisibleMeshesCollisionMask": 3
     }
   },
   "arena:Tile 13 6": {
     "core::GltfContainer": {
-      "src": "assets/scene/models/Arena_Tile_09.glb",
+      "src": "assets/scene/models/Arena_Tile_03.glb",
       "visibleMeshesCollisionMask": 0,
       "invisibleMeshesCollisionMask": 3
     }
   },
   "arena:Tile 13 7": {
     "core::GltfContainer": {
-      "src": "assets/scene/models/Arena_Tile_13.glb",
+      "src": "assets/scene/models/Arena_Tile_00.glb",
       "visibleMeshesCollisionMask": 0,
       "invisibleMeshesCollisionMask": 3
     }
@@ -1158,21 +1158,21 @@ export const ARENA_CONTENT: Record<string, Record<string, Record<string, unknown
   },
   "arena:Tile 13 9": {
     "core::GltfContainer": {
-      "src": "assets/scene/models/Arena_Tile_05.glb",
+      "src": "assets/scene/models/Arena_Tile_02.glb",
       "visibleMeshesCollisionMask": 0,
       "invisibleMeshesCollisionMask": 3
     }
   },
   "arena:Tile 13 10": {
     "core::GltfContainer": {
-      "src": "assets/scene/models/Arena_Tile_09.glb",
+      "src": "assets/scene/models/Arena_Tile_03.glb",
       "visibleMeshesCollisionMask": 0,
       "invisibleMeshesCollisionMask": 3
     }
   },
   "arena:Tile 13 11": {
     "core::GltfContainer": {
-      "src": "assets/scene/models/Arena_Tile_13.glb",
+      "src": "assets/scene/models/Arena_Tile_00.glb",
       "visibleMeshesCollisionMask": 0,
       "invisibleMeshesCollisionMask": 3
     }
@@ -1186,21 +1186,21 @@ export const ARENA_CONTENT: Record<string, Record<string, Record<string, unknown
   },
   "arena:Tile 14 1": {
     "core::GltfContainer": {
-      "src": "assets/scene/models/Arena_Tile_06.glb",
+      "src": "assets/scene/models/Arena_Tile_03.glb",
       "visibleMeshesCollisionMask": 0,
       "invisibleMeshesCollisionMask": 3
     }
   },
   "arena:Tile 14 2": {
     "core::GltfContainer": {
-      "src": "assets/scene/models/Arena_Tile_10.glb",
+      "src": "assets/scene/models/Arena_Tile_00.glb",
       "visibleMeshesCollisionMask": 0,
       "invisibleMeshesCollisionMask": 3
     }
   },
   "arena:Tile 14 3": {
     "core::GltfContainer": {
-      "src": "assets/scene/models/Arena_Tile_14.glb",
+      "src": "assets/scene/models/Arena_Tile_01.glb",
       "visibleMeshesCollisionMask": 0,
       "invisibleMeshesCollisionMask": 3
     }
@@ -1214,21 +1214,21 @@ export const ARENA_CONTENT: Record<string, Record<string, Record<string, unknown
   },
   "arena:Tile 14 5": {
     "core::GltfContainer": {
-      "src": "assets/scene/models/Arena_Tile_06.glb",
+      "src": "assets/scene/models/Arena_Tile_03.glb",
       "visibleMeshesCollisionMask": 0,
       "invisibleMeshesCollisionMask": 3
     }
   },
   "arena:Tile 14 6": {
     "core::GltfContainer": {
-      "src": "assets/scene/models/Arena_Tile_10.glb",
+      "src": "assets/scene/models/Arena_Tile_00.glb",
       "visibleMeshesCollisionMask": 0,
       "invisibleMeshesCollisionMask": 3
     }
   },
   "arena:Tile 14 7": {
     "core::GltfContainer": {
-      "src": "assets/scene/models/Arena_Tile_14.glb",
+      "src": "assets/scene/models/Arena_Tile_01.glb",
       "visibleMeshesCollisionMask": 0,
       "invisibleMeshesCollisionMask": 3
     }
@@ -1242,21 +1242,21 @@ export const ARENA_CONTENT: Record<string, Record<string, Record<string, unknown
   },
   "arena:Tile 14 9": {
     "core::GltfContainer": {
-      "src": "assets/scene/models/Arena_Tile_06.glb",
+      "src": "assets/scene/models/Arena_Tile_03.glb",
       "visibleMeshesCollisionMask": 0,
       "invisibleMeshesCollisionMask": 3
     }
   },
   "arena:Tile 14 10": {
     "core::GltfContainer": {
-      "src": "assets/scene/models/Arena_Tile_10.glb",
+      "src": "assets/scene/models/Arena_Tile_00.glb",
       "visibleMeshesCollisionMask": 0,
       "invisibleMeshesCollisionMask": 3
     }
   },
   "arena:Tile 14 11": {
     "core::GltfContainer": {
-      "src": "assets/scene/models/Arena_Tile_14.glb",
+      "src": "assets/scene/models/Arena_Tile_01.glb",
       "visibleMeshesCollisionMask": 0,
       "invisibleMeshesCollisionMask": 3
     }
@@ -1270,21 +1270,21 @@ export const ARENA_CONTENT: Record<string, Record<string, Record<string, unknown
   },
   "arena:Tile 15 1": {
     "core::GltfContainer": {
-      "src": "assets/scene/models/Arena_Tile_07.glb",
+      "src": "assets/scene/models/Arena_Tile_00.glb",
       "visibleMeshesCollisionMask": 0,
       "invisibleMeshesCollisionMask": 3
     }
   },
   "arena:Tile 15 2": {
     "core::GltfContainer": {
-      "src": "assets/scene/models/Arena_Tile_11.glb",
+      "src": "assets/scene/models/Arena_Tile_01.glb",
       "visibleMeshesCollisionMask": 0,
       "invisibleMeshesCollisionMask": 3
     }
   },
   "arena:Tile 15 3": {
     "core::GltfContainer": {
-      "src": "assets/scene/models/Arena_Tile_15.glb",
+      "src": "assets/scene/models/Arena_Tile_02.glb",
       "visibleMeshesCollisionMask": 0,
       "invisibleMeshesCollisionMask": 3
     }
@@ -1298,21 +1298,21 @@ export const ARENA_CONTENT: Record<string, Record<string, Record<string, unknown
   },
   "arena:Tile 15 5": {
     "core::GltfContainer": {
-      "src": "assets/scene/models/Arena_Tile_07.glb",
+      "src": "assets/scene/models/Arena_Tile_00.glb",
       "visibleMeshesCollisionMask": 0,
       "invisibleMeshesCollisionMask": 3
     }
   },
   "arena:Tile 15 6": {
     "core::GltfContainer": {
-      "src": "assets/scene/models/Arena_Tile_11.glb",
+      "src": "assets/scene/models/Arena_Tile_01.glb",
       "visibleMeshesCollisionMask": 0,
       "invisibleMeshesCollisionMask": 3
     }
   },
   "arena:Tile 15 7": {
     "core::GltfContainer": {
-      "src": "assets/scene/models/Arena_Tile_15.glb",
+      "src": "assets/scene/models/Arena_Tile_02.glb",
       "visibleMeshesCollisionMask": 0,
       "invisibleMeshesCollisionMask": 3
     }
@@ -1326,21 +1326,21 @@ export const ARENA_CONTENT: Record<string, Record<string, Record<string, unknown
   },
   "arena:Tile 15 9": {
     "core::GltfContainer": {
-      "src": "assets/scene/models/Arena_Tile_07.glb",
+      "src": "assets/scene/models/Arena_Tile_00.glb",
       "visibleMeshesCollisionMask": 0,
       "invisibleMeshesCollisionMask": 3
     }
   },
   "arena:Tile 15 10": {
     "core::GltfContainer": {
-      "src": "assets/scene/models/Arena_Tile_11.glb",
+      "src": "assets/scene/models/Arena_Tile_01.glb",
       "visibleMeshesCollisionMask": 0,
       "invisibleMeshesCollisionMask": 3
     }
   },
   "arena:Tile 15 11": {
     "core::GltfContainer": {
-      "src": "assets/scene/models/Arena_Tile_15.glb",
+      "src": "assets/scene/models/Arena_Tile_02.glb",
       "visibleMeshesCollisionMask": 0,
       "invisibleMeshesCollisionMask": 3
     }

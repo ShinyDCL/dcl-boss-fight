@@ -4,6 +4,7 @@ import {
 } from '@dcl/sdk/ecs'
 import { Color3, Color4, Vector3 } from '@dcl/sdk/math'
 
+import { LIT_GLOW } from './keyLook'
 import { hueNow } from './keys'
 import { LOBBY } from '../shared/layout'
 
@@ -31,8 +32,7 @@ const HIGH = 1.2
 const LINGER_MS = 80
 const DOWN_MS = 60
 const UP_MS = 140
-/** the glow: as bright as the arena's lit keys, fading out over FADE_MS once the key is let go */
-const GLOW_INTENSITY = 1.1
+/** the glow (as bright as the arena's lit keys: LIT_GLOW) fades out over FADE_MS once the key is let go */
 const FADE_MS = 300
 /** the glow box: this much bigger than the key every way (inside its ink outline, 2.5 cm out) */
 const GROW = 0.006
@@ -48,7 +48,7 @@ let acc = 0
 
 function paint(k: Key, v: number) {
   if (!k.glow) return
-  const f = v / GLOW_INTENSITY
+  const f = v / LIT_GLOW
   Material.setPbrMaterial(k.glow, {
     // its own colour goes back to the white key's as the glow fades, so a fading key pales into the key under it
     // rather than darkening (a dim glow over the coloured slab read as a dark key)
@@ -99,7 +99,7 @@ function step(now: number) {
         k.col = hueNow(r.id)
         move(k, true)
         if (k.glow) {
-          paint(k, GLOW_INTENSITY)
+          paint(k, LIT_GLOW)
           VisibilityComponent.getMutable(k.glow).visible = true
         }
       }
@@ -116,7 +116,7 @@ function step(now: number) {
         k.upAt = 0
         if (k.glow) VisibilityComponent.getMutable(k.glow).visible = false
       } else {
-        paint(k, GLOW_INTENSITY * Math.pow(0.03, t))
+        paint(k, LIT_GLOW * Math.pow(0.03, t))
       }
     }
   }

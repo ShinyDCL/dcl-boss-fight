@@ -1,35 +1,33 @@
-import { engine, Entity, GltfNodeModifiers, Material, Transform, VisibilityComponent } from '@dcl/sdk/ecs'
+import { engine, Entity, GltfNodeModifiers, Transform, VisibilityComponent } from '@dcl/sdk/ecs'
 import { Color3, Quaternion, Vector3 } from '@dcl/sdk/math'
 
-import { ATK, Atk, Attack, TC, TR, rng, tileAt, tileCentre, tileState, tileTimes, underPad } from '../shared/attacks'
+import {
+  ATK, Atk, Attack, TC, TILE, TR, rng, tileAt, tileCentre, tileState, tileTimes, underPad
+} from '../shared/attacks'
 import { ARENA, PADS } from '../shared/layout'
 import { Phase } from '../shared/schemas'
 import { arenaLoaded, onArenaLoad } from './arena'
-import { DANGER, attackNow, impacts } from './attackFx'
-import { candyColor } from './keys'
+import { attackNow, impacts } from './attackFx'
+import { LIT_GLOW, RED, candyColor, keyLook } from './keyLook'
 import { currentPlace } from './places'
 import { stageHue } from './sky'
 import { bossPose, partyPhase, serverNow } from './state'
 
 /**
  * The arena's floor, tile by tile (3 x 3 keys each, entities arena:Tile <column> <row>: asset_pipeline/scene.py):
- * - the keyboard collapse (shared/attacks.ts COLLAPSE): a tile about to fall glows red and shakes, drops away (a jump
- *   pad in its middle with it), and comes back up later; the panda stands on its little stage (arena:Stage) meanwhile. Red wins over everything: a
- *   tile that is red, falling or coming back shows no light show, and no footsteps light its keys (src/client/keys.ts)
+ * - the keyboard collapse (shared/attacks.ts COLLAPSE): a tile about to fall lights up red (as a key lit by feet)
+ *   and shakes, drops away (a jump pad in its middle with it), and comes back up later; the panda stands on its
+ *   little stage (arena:Stage) meanwhile. Red wins over everything: a tile that is red, falling or coming back shows
+ *   no light show, and no footsteps light its keys (src/client/keys.ts)
  * - the light show, like an RGB keyboard's effects, for the big moments (a player landing on the way in lights the
  *   keys themselves: src/client/keys.ts landingRipple): the fight starting (a rainbow ripple swirling out from the middle), phases 2 and 3 (a ripple out from the panda in the
  *   phase's colour - its sky's hue: src/client/sky.ts - then tiles twinkling in it), victory (three rainbow ripples
  *   from the panda, then rainbow twinkles)
- * A tile is lit by swapping its one material (GltfNodeModifiers) for the keys' atlas glowing through their glow mask,
- * as a lit key is; a new paint shows a few frames late, which a ripple and a warning can take. Only tiles whose look
+ * A tile is lit by swapping its one material for the lit keys' look (src/client/keyLook.ts); a new paint shows a few
+ * frames late, which a ripple and a warning can take. Only tiles whose look
  * changes are painted again.
  */
 
-const ATLAS = 'assets/scene/models/textures/keycaps.png'
-const GLOW = 'assets/scene/models/textures/keys_lit_glow.png'
-/** how much a red (about to fall) tile glows: as much as the boss's warning circles (src/client/attackFx.ts
- * DANGER_GLOW, a touch more on the dark keys): more washes the red out to a pale pink */
-const RED_GLOW = 0.7
 /** how far a fallen tile drops (out of sight below the floor), and how far below it starts coming back up */
 const DROP = 26
 const RISE_FROM = 5
@@ -40,6 +38,8 @@ const TICK = 1 / 20
  * it falls with it) */
 type Tile = { e: Entity; c: number; r: number; look: string; state: string; at: Vector3; pad: Entity | null; shaken: boolean }
 let tiles: Tile[] = []
+/** the tiles by tileIndex */
+const byIndex = new Map<number, Tile>()
 let stage: Entity | null = null
 let acc = 0
 
@@ -50,12 +50,14 @@ let lastPhase = -1
 
 function find() {
   tiles = []
+  byIndex.clear()
   for (let c = 0; c < TC; c++) {
     for (let r = 0; r < TR; r++) {
       const e = engine.getEntityOrNullByName('arena:Tile ' + c + ' ' + r)
       if (!e) continue
       const p = tileCentre(c, r)
       tiles.push({ e, c, r, look: '', state: 'up', at: Vector3.create(p.x, ARENA.y, p.z), pad: null, shaken: false })
+      byIndex.set(tileIndex(c, r), tiles[tiles.length - 1])
     }
   }
   for (let i = 0; i < PADS.at.length; i++) {
@@ -67,34 +69,21 @@ function find() {
   stage = engine.getEntityOrNullByName('arena:Stage')
 }
 
+/** Tile (column, row)'s place in the lists: row * TC + column. */
+const tileIndex = (c: number, r: number) => r * TC + c
+
+/** A tile lit up (`look` names the look: only a new one is painted). */
 function paint(t: Tile, look: string, color: Color3, glow: number) {
   if (t.look === look) return
   t.look = look
-  if (look === '') {
-    GltfNodeModifiers.deleteFrom(t.e)
-    return
-  }
-  GltfNodeModifiers.createOrReplace(t.e, {
-    modifiers: [{
-      path: '',
-      castShadows: false,
-      material: {
-        material: {
-          $case: 'pbr',
-          pbr: {
-            texture: Material.Texture.Common({ src: ATLAS }),
-            emissiveTexture: Material.Texture.Common({ src: GLOW }),
-            emissiveColor: color,
-            emissiveIntensity: glow,
-            albedoColor: look === 'red' ? { r: DANGER.r, g: DANGER.g, b: DANGER.b, a: 1 } : undefined,
-            roughness: 0.4,
-            specularIntensity: 0.2,
-            metallic: 0
-          }
-        }
-      }
-    }]
-  })
+  keyLook(t.e, color, glow)
+}
+
+/** A tile back to its plain keys. */
+function plain(t: Tile) {
+  if (t.look === '') return
+  t.look = ''
+  GltfNodeModifiers.deleteFrom(t.e)
 }
 
 // --- the light show --------------------------------------------------------------------------------------------
@@ -127,7 +116,7 @@ function showOn(t: Tile, now: number): { color: Color3; glow: number; key: strin
         // (a new look only every twelfth of the run: fewer repaints)
         const x = Math.floor((d / 80 + k / 3000) * 12) / 12
         const color = s.kind === 'rainbow' ? candyColor(x) : s.color
-        return { color, glow: 1.1, key: s.kind + (s.kind === 'rainbow' ? x : s.color.r) }
+        return { color, glow: LIT_GLOW, key: s.kind + (s.kind === 'rainbow' ? x : s.color.r) }
       }
     } else {
       // twinkles: a few tiles at a time, each lit a quarter of a second
@@ -225,7 +214,13 @@ const busy = new Set<number>()
 
 /** Whether the tile under floor key (column, row) is red, fallen or coming back (no footsteps light it then). */
 export function keyBusy(c: number, r: number) {
-  return busy.has(Math.floor(r / 3) * TC + Math.floor(c / 3))
+  return busy.has(tileIndex(Math.floor(c / TILE), Math.floor(r / TILE)))
+}
+
+/** The tile under floor key (column, row): its entity and where it rests, or null (src/client/keys.ts puts a lit key
+ * on it, so it shakes with it). */
+export function keyTile(c: number, r: number): { e: Entity; at: Vector3 } | null {
+  return byIndex.get(tileIndex(Math.floor(c / TILE), Math.floor(r / TILE))) ?? null
 }
 
 /** The nearest place to stand to (x, z): the middle of a tile that is up and not about to fall. */
@@ -233,7 +228,7 @@ export function safeSpot(x: number, z: number) {
   let best: Vector3 | null = null
   let bd = 1e9
   for (const t of tiles) {
-    if (busy.has(t.r * TC + t.c) || underPad(t.c, t.r)) continue
+    if (busy.has(tileIndex(t.c, t.r)) || underPad(t.c, t.r)) continue
     const d = Math.hypot(t.at.x - x, t.at.z - z)
     if (d < bd) {
       bd = d
@@ -252,7 +247,7 @@ export function safeSpotAway(x: number, z: number, avoid: { x: number; z: number
   let far: Vector3 | null = null
   let fd = -1
   for (const t of tiles) {
-    if (busy.has(t.r * TC + t.c) || underPad(t.c, t.r)) continue
+    if (busy.has(tileIndex(t.c, t.r)) || underPad(t.c, t.r)) continue
     let gap = 1e9
     for (const a of avoid) gap = Math.min(gap, Math.hypot(t.at.x - a.x, t.at.z - a.z))
     if (gap > fd) {
@@ -289,7 +284,7 @@ export function setupFloor() {
     busy.clear()
     for (const t of tiles) {
       const st = a ? tileState(a, t.c, t.r, ms) : 'up'
-      if (st !== 'up') busy.add(t.r * TC + t.c)
+      if (st !== 'up') busy.add(tileIndex(t.c, t.r))
       collapse(t, a, ms, st)
     }
     quake(a0 ? impacts(a0.attack, a0.t) : [])
@@ -298,14 +293,15 @@ export function setupFloor() {
     if (acc < TICK) return
     acc = 0
     for (const t of tiles) {
-      if (busy.has(t.r * TC + t.c)) {
-        const red = t.state === 'warn'
-        paint(t, red ? 'red' : '', DANGER, red ? RED_GLOW : 0)
+      if (busy.has(tileIndex(t.c, t.r))) {
+        // red while about to fall: as bright as a key lit by feet
+        if (t.state === 'warn') paint(t, 'red', RED, LIT_GLOW)
+        else plain(t)
         continue
       }
       const s = showOn(t, now)
       if (s) paint(t, s.key, s.color, s.glow)
-      else paint(t, '', DANGER, 0)
+      else plain(t)
     }
   })
 }

@@ -9,8 +9,7 @@ from tex import (BLUSH, BUBBLE, CREAM, CYAN, INK, INK2, LAV, LEMON, LILAC, MINT,
 
 PBLACK = hexc("231a36")      # the panda's black: a deep plum, so it reads as black next to the navy ink
 BERRY = hexc("c2187a")
-DANGER = hexc("ff3b6b")      # the boss's danger red, a pinkish red (its horde; src/client/attackFx.ts DANGER)
-KEY_RED = hexc("f0205a")     # the horde's keycaps: the danger red a little deeper (lit by the sun, it pales)
+DANGER = hexc("ff3b6b")      # the boss's danger red, a pinkish red (src/client/attackFx.ts DANGER)
 WARM = hexc("fff0d2")        # warm white (the disco spin's glitter, the players' own aiming circles)
 
 
@@ -219,19 +218,18 @@ def model_textures():
         "keycaps": keycaps(),
         "swirl_bw": swirl(512, (PBLACK, WHITE, WHITE), ink=PBLACK),
         # the disco spin's spiral of glitter; the walls of light round the warnings on the floor (red) and the players'
-        # aiming circles (warm white); the horde's angry keycaps
+        # aiming circles (warm white)
         "spiral": spiral_band(),
         "wall_danger": wall_glow(DANGER),
         "wall_aim": wall_glow(WARM),
-        "key_angry": key_angry(),
     }
 
 
 # --- the arena's keycaps: dark slate caps with white legends, like a real keyboard ---------------------------------
 # The legends come from lib/legends.png (rendered by asset_pipeline/legends.py): LEGEND_GRID x LEGEND_GRID cells in
-# the order of KEY_LEGENDS.
-KEY_LEGENDS = list("ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789") + ["UP", "", ">:("]
-LEGEND_GRID = 8
+# the order of KEY_LEGENDS (models/arena_layout.py: the floor's characters, the pads' arrow, a blank, the horde's X).
+from arena_layout import HORDE, KEY_LEGENDS, LEGEND_GRID  # noqa: E402
+
 KEY_BODY = hexc("2b313c")
 KEY_TEXT = hexc("ffffff")
 _legend_mask = None
@@ -252,31 +250,38 @@ def legend_mask():
     return _legend_mask
 
 
-def legend_at(i, size):
-    """Legend i's coverage resampled to size x size."""
+def cell_box(i, size):
+    """Legend i's cell in a size x size atlas: (y0, y1, x0, x1) px, top row first. Its edges are rounded to whole px
+    (the atlas's size need not divide by LEGEND_GRID), so cells differ by a px at most."""
+    r, k = divmod(i, LEGEND_GRID)
+    e = lambda j: round(j * size / LEGEND_GRID)      # noqa: E731
+    return e(r), e(r + 1), e(k), e(k + 1)
+
+
+def legend_at(i, h, w):
+    """Legend i's coverage resampled to h x w."""
     m = legend_mask()
-    c = m.shape[0] // LEGEND_GRID
-    r, k = i // LEGEND_GRID, i % LEGEND_GRID
-    m = m[r * c:(r + 1) * c, k * c:(k + 1) * c]
-    if m.shape[0] != size:
-        idx = (np.arange(size) * m.shape[0] / size).astype(int)
-        m = m[idx][:, idx]
+    y0, y1, x0, x1 = cell_box(i, m.shape[0])
+    m = m[y0:y1, x0:x1]
+    if m.shape != (h, w):
+        m = m[(np.arange(h) * m.shape[0] / h).astype(int)][:, (np.arange(w) * m.shape[1] / w).astype(int)]
     return m
 
 
 def keycaps(size=1024):
     """The keys' atlas: cell i (row-major, LEGEND_GRID per row, top row first) is KEY_LEGENDS[i] on a slate face a
-    touch lighter towards the middle; each cell's corner is plain body colour (the keys' sides use it)."""
-    c = size // LEGEND_GRID
+    touch lighter towards the middle; each cell's corner is plain body colour (the keys' sides use it). The horde's
+    X (HORDE) is in the body's own slate: the scene lights the body red round it (keys_lit_glow), so it shows dark
+    on red."""
     img = canvas(size, size, KEY_BODY)
-    x, y = coords(c, c, -1, 1, -1, 1)
-    shade = (0.94 + 0.1 * np.clip(1 - np.hypot(x, y) * 0.8, 0, 1))[..., None]
     for i in range(len(KEY_LEGENDS)):
-        r, k = i // LEGEND_GRID, i % LEGEND_GRID
-        cell = canvas(c, c, KEY_BODY)
-        cell[..., :3] = np.clip(cell[..., :3] * shade, 0, 1)
-        blend(cell, legend_at(i, c), KEY_TEXT)
-        img[r * c:(r + 1) * c, k * c:(k + 1) * c] = cell
+        y0, y1, x0, x1 = cell_box(i, size)
+        h, w = y1 - y0, x1 - x0
+        x, y = coords(w, h, -1, 1, -1, 1)
+        cell = canvas(w, h, KEY_BODY)
+        cell[..., :3] = np.clip(cell[..., :3] * (0.94 + 0.1 * np.clip(1 - np.hypot(x, y) * 0.8, 0, 1))[..., None], 0, 1)
+        blend(cell, legend_at(i, h, w), KEY_BODY if KEY_LEGENDS[i] == HORDE else KEY_TEXT)
+        img[y0:y1, x0:x1] = cell
     return img
 
 
@@ -284,16 +289,15 @@ def keys_lit_glow(size=1024):
     """Where a lit key glows, cell for cell with the keycaps atlas (the scene multiplies it by the key's colour):
     strongest over the top, a hair less towards its rim, the sides (the cell's corner) at 85 %, the
     legend not at all - a translucent cap lit from inside, its letter untouched."""
-    c = size // LEGEND_GRID
-    x, y = coords(c, c, -1, 1, -1, 1)
-    d = (np.abs(x) ** 4 + np.abs(y) ** 4) ** 0.25          # a rounded-square distance from the middle
-    g = 0.97 + 0.03 * np.clip(1 - (d / 0.7) ** 2, 0, 1)    # the top spans d < ~0.6, its bevel to ~0.66
-    g = np.where(d > 0.9, 0.85, g)                         # the corner: the key's sides
     img = canvas(size, size, np.array([0.85, 0.85, 0.85]))
     for i in range(len(KEY_LEGENDS)):
-        r, k = i // LEGEND_GRID, i % LEGEND_GRID
-        v = g * (1 - np.clip(legend_at(i, c), 0, 1))
-        img[r * c:(r + 1) * c, k * c:(k + 1) * c, :3] = v[..., None]
+        y0, y1, x0, x1 = cell_box(i, size)
+        h, w = y1 - y0, x1 - x0
+        x, y = coords(w, h, -1, 1, -1, 1)
+        d = (np.abs(x) ** 4 + np.abs(y) ** 4) ** 0.25          # a rounded-square distance from the middle
+        g = 0.97 + 0.03 * np.clip(1 - (d / 0.7) ** 2, 0, 1)    # the top spans d < ~0.6, its bevel to ~0.66
+        g = np.where(d > 0.9, 0.85, g)                         # the corner: the key's sides
+        img[y0:y1, x0:x1, :3] = (g * (1 - np.clip(legend_at(i, h, w), 0, 1)))[..., None]
     return img
 
 
@@ -313,18 +317,6 @@ def scene_textures():
         "ui_hud.png": hud_icons(),
         "ui_vignette.png": vignette(),
     }
-
-
-def key_angry(size=256):
-    """The horde's keycaps (one cell: the whole image): the danger red, a touch lighter towards the middle, an angry
-    face typed on it in white (>:( turned on its side: brows, eyes, a frown; legends.py), its corner plain red (the
-    keys' sides)."""
-    img = canvas(size, size, KEY_RED)
-    x, y = coords(size, size, -1, 1, -1, 1)
-    shade = (0.92 + 0.12 * np.clip(1 - np.hypot(x, y) * 0.8, 0, 1))[..., None]
-    img[..., :3] = np.clip(img[..., :3] * shade, 0, 1)
-    blend(img, legend_at(KEY_LEGENDS.index(">:("), size), WHITE)
-    return img
 
 
 def spiral_band(w=512, h=128, seed=11):

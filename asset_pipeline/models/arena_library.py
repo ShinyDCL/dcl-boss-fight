@@ -10,7 +10,7 @@ import geo as G
 
 
 def _keycap(m):
-    m.add(A.keycap(A.KEY_HALF, A.KEY_HALF, 0, 0, "Q"), "Keycaps")
+    m.add(A.keycap(A.KEY_HALF, A.KEY_HALF, 0, 0, "B"), "Keycaps")
 
 
 def _tower(m):

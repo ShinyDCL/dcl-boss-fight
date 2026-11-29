@@ -1,11 +1,12 @@
 import {
-  AssetLoad, engine, Entity, GltfContainer, GltfNodeModifiers, Material, Physics, PlayerIdentityData, Transform,
-  VisibilityComponent
+  AssetLoad, engine, Entity, GltfContainer, Physics, PlayerIdentityData, Transform, VisibilityComponent
 } from '@dcl/sdk/ecs'
-import { Color3, Color4, Vector2, Vector3 } from '@dcl/sdk/math'
+import { Color3, Vector3 } from '@dcl/sdk/math'
 
 import { arenaLoaded, onArenaLoad, onArenaUnload } from './arena'
-import { keyBusy } from './floor'
+import { keyBusy, keyTile } from './floor'
+import { KEYS_ATLAS, KEYS_GLOW, LIT_GLOW, candyColor, keyLook } from './keyLook'
+import { TILE } from '../shared/attacks'
 import { ARENA, KEYS, PADS, keyCell, keyCentre } from '../shared/layout'
 
 /**
@@ -15,11 +16,10 @@ import { ARENA, KEYS, PADS, keyCell, keyCentre } from '../shared/layout'
  * so nothing is sent.
  *
  * The floor's keys are merged into one model per tile of 3 x 3 keys, so a lit key is a copy of a key (Arena_KeyLit,
- * a hair larger all round) laid over it, from a pool made while the arena is loaded. Kept cheap:
- * - two textures shared by every lit key, the key's cell picked by their offset / tiling, preloaded: the keycaps atlas
- *   (the floor keys' own: slate body, white letter; never tinted, so the letter keeps its colour) and its glow mask
- *   (keys_lit_glow.png: bright in the middle, dimmer to the rim and sides, nothing on the letter). The key's colour
- *   is all glow, through the mask: lit from inside
+ * a hair larger all round) laid over it, from a pool made while the arena is loaded, put on the key's tile so it shakes
+ * with it when the floor jolts (src/client/floor.ts). Kept cheap:
+ * - one look shared by every lit key (src/client/keyLook.ts: two textures, the key's cell picked by their offset /
+ *   tiling, preloaded), the key's colour all glow
  * - a copy just painted (GltfNodeModifiers) goes on showing its old look for a few frames, so a copy is always painted
  *   out of sight and shown only READY_MS later: keys a runner comes near are painted ahead, sunk inside the floor key,
  *   and pop up in place when stood on; each step of a fade is painted ahead on a copy tucked inside the shown one,
@@ -36,8 +36,6 @@ import { ARENA, KEYS, PADS, keyCell, keyCentre } from '../shared/layout'
  */
 
 const MODEL = 'assets/scene/models/Arena_KeyLit.glb'
-const ATLAS = 'assets/scene/models/textures/keycaps.png'
-const GLOW = 'assets/scene/models/textures/keys_lit_glow.png'
 
 /** copies of a key shared by all lit keys: one shown per lit key, the steps readied after it, and keys about to light */
 const POOL = 256
@@ -69,18 +67,8 @@ const TUCK_DROP = 0.01
 const TICK = 1 / 30
 /** a step falls due this much early, so steps one tick apart are not pushed to the tick after by timer jitter */
 const SLACK_MS = 8
-/**
- * how bright a lit key glows: its colour times its glow mask times this. The scene's materials use another scale than
- * the models' (whose glow is capped at 0.6): this is the value tuned in-world in the boss-fight scene
- */
-const GLOW_INTENSITY = 1.1
-/** about how bright the plain key looks beside that glow (its lit slate body); sets the fade's tail */
+/** about how bright the plain key looks beside a lit key's glow (LIT_GLOW; its lit slate body): the fade's tail */
 const PLAIN = 0.1
-/** the atlas's legends in cell order (asset_pipeline/lib/paint.py KEY_LEGENDS), LEGEND_GRID cells a row */
-const LEGENDS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789'
-const LEGEND_GRID = 8
-const CELL = Vector2.create(1 / LEGEND_GRID, 1 / LEGEND_GRID)
-const QWERTY = ['ZXCVBNM', 'ASDFGHJKL', 'QWERTYUIOP', '1234567890']
 /** keys this close to a pad's centre are under it: never lit */
 const UNDER_PAD = PADS.radius + 0.6
 /** the landing's rings of keys: a new one every ringMs, each lit for `lit` rings' time, this many rings out */
@@ -113,49 +101,22 @@ let acc = 0
 
 const parked = () => Vector3.create(ARENA.x, ARENA.y - 3, ARENA.z)
 
-/** The letter printed on floor key (c, r): every block the same (asset_pipeline/models/arena.py letter()). */
+/** The letter printed on floor key (c, r): the row's word along it (the rows take turns), shifted TILE keys along
+ * every TILE rows (asset_pipeline/models/arena_layout.py letter()). */
 function letter(c: number, r: number) {
-  const bc = c % KEYS.block
-  const br = r % KEYS.block
-  const row = QWERTY[br % QWERTY.length]
-  return row[(bc + 2 * Math.floor(br / QWERTY.length)) % row.length]
+  const w = KEYS.words[r % KEYS.words.length]
+  return w[(c + TILE * Math.floor(r / TILE)) % w.length]
 }
 
-/** Where a letter's face sits in the atlas (texture offset: the cell's bottom-left corner, uv origin bottom-left). */
-function cellOffset(ch: string) {
-  const i = Math.max(0, LEGENDS.indexOf(ch))
-  return Vector2.create((i % LEGEND_GRID) / LEGEND_GRID, 1 - (Math.floor(i / LEGEND_GRID) + 1) / LEGEND_GRID)
-}
-
-function hsv(h: number, s: number, v: number) {
-  const i = Math.floor(h * 6)
-  const f = h * 6 - i
-  const p = v * (1 - s)
-  const q = v * (1 - f * s)
-  const t = v * (1 - (1 - f) * s)
-  const [r, g, b] = [[v, t, p], [q, v, p], [p, v, t], [p, q, v], [t, p, v], [v, p, q]][((i % 6) + 6) % 6]
-  return Color3.create(r, g, b)
-}
-
-/** the colours lit keys run through: round the colour wheel from golden yellow over green, blue and violet to hot
- * pink, and back the same way (never through red: the boss's danger colour), so it changes smoothly all along */
-const HUE_FROM = 0.12
-const HUE_TO = 0.9
-
-/** A colour of that run, x of the way (one there-and-back for every 1). */
-export function candyColor(x: number) {
-  const p = (((x % 1) + 1) % 1) * 2
-  return hsv(HUE_FROM + (HUE_TO - HUE_FROM) * (p < 1 ? p : 2 - p), 0.85, 1)
-}
-
-/** The colour now, for a runner (each starts at their own place in the run). */
+/** The colour now, for a runner (each starts at their own place in the run: keyLook.ts candyColor). */
 export function hueNow(runner: string) {
   let off = 0
   for (let i = 0; i < runner.length; i++) off = (off * 31 + runner.charCodeAt(i)) % 997
   return candyColor(Date.now() / HUE_MS + off / 997)
 }
 
-function underPad(c: number, r: number) {
+/** Whether floor key (c, r) is under a jump pad (by the key; shared/attacks.ts underPad goes by the tile). */
+function nearPad(c: number, r: number) {
   const k = keyCentre(c, r)
   return PADS.at.some(([px, pz]) => Math.hypot(k.x - px, k.z - pz) < UNDER_PAD)
 }
@@ -165,34 +126,13 @@ function underPad(c: number, r: number) {
  * key's whole brightness (glow + plain body), from full glow down to the plain key one step past FADE_STEPS.
  */
 function glowAt(level: number) {
-  if (level <= 0) return GLOW_INTENSITY
-  const q = Math.pow(PLAIN / (PLAIN + GLOW_INTENSITY), 1 / (FADE_STEPS + 1))
-  return Math.max(0, (PLAIN + GLOW_INTENSITY) * Math.pow(q, level) - PLAIN)
+  if (level <= 0) return LIT_GLOW
+  const q = Math.pow(PLAIN / (PLAIN + LIT_GLOW), 1 / (FADE_STEPS + 1))
+  return Math.max(0, (PLAIN + LIT_GLOW) * Math.pow(q, level) - PLAIN)
 }
 
 function paint(e: Entity, c: number, r: number, col: Color3, level: number) {
-  const cell = cellOffset(letter(c, r))
-  GltfNodeModifiers.createOrReplace(e, {
-    modifiers: [{
-      path: '',
-      castShadows: false,
-      material: {
-        material: {
-          $case: 'pbr',
-          pbr: {
-            texture: Material.Texture.Common({ src: ATLAS, offset: cell, tiling: CELL }),
-            albedoColor: Color4.White(),
-            emissiveTexture: Material.Texture.Common({ src: GLOW, offset: cell, tiling: CELL }),
-            emissiveColor: col,
-            emissiveIntensity: glowAt(level),
-            roughness: 0.4,
-            specularIntensity: 0.2,      // little shine: a grey sheen washes the colour out
-            metallic: 0
-          }
-        }
-      }
-    }]
-  })
+  keyLook(e, col, glowAt(level), letter(c, r))
 }
 
 function keyTop(c: number, r: number) {
@@ -200,8 +140,21 @@ function keyTop(c: number, r: number) {
   return Vector3.create(ARENA.x + k.x, ARENA.y, ARENA.z + k.z)
 }
 
+/** Put a copy on key (c, r), `down` below its top, at `scale`: on the key's tile (moving with it). */
+function onKey(e: Entity, c: number, r: number, down: number, scale: number) {
+  const top = keyTop(c, r)
+  const tile = keyTile(c, r)
+  const t = Transform.getMutable(e)
+  t.parent = tile?.e
+  t.position = tile
+    ? Vector3.create(top.x - tile.at.x, top.y - tile.at.y - down, top.z - tile.at.z)
+    : Vector3.create(top.x, top.y - down, top.z)
+  t.scale = Vector3.create(scale, scale, scale)
+}
+
 function release(cp: Copy) {
   const t = Transform.getMutable(cp.e)
+  t.parent = undefined
   t.position = parked()
   t.scale = Vector3.One()
   VisibilityComponent.getMutable(cp.e).visible = false
@@ -241,15 +194,8 @@ function ready(l: Lit, level: number, now: number, must: boolean) {
   const cp = take(l, must)
   if (!cp) return false
   paint(cp.e, l.c, l.r, l.col, level)
-  const top = keyTop(l.c, l.r)
-  const t = Transform.getMutable(cp.e)
-  if (l.front) {
-    t.position = Vector3.create(top.x, top.y - TUCK_DROP, top.z)
-    t.scale = Vector3.create(TUCK_SCALE, TUCK_SCALE, TUCK_SCALE)
-  } else {
-    t.position = Vector3.create(top.x, top.y - SINK, top.z)
-    t.scale = Vector3.One()
-  }
+  if (l.front) onKey(cp.e, l.c, l.r, TUCK_DROP, TUCK_SCALE)
+  else onKey(cp.e, l.c, l.r, SINK, 1)
   VisibilityComponent.getMutable(cp.e).visible = true
   l.queue.push({ cp, level, ready: now + READY_MS })
   return true
@@ -260,9 +206,7 @@ function swap(l: Lit, now: number) {
   const s = l.queue.shift()
   if (!s) return
   if (l.front) release(l.front)
-  const t = Transform.getMutable(s.cp.e)
-  t.position = keyTop(l.c, l.r)
-  t.scale = Vector3.One()
+  onKey(s.cp.e, l.c, l.r, 0, 1)
   l.front = s.cp
   l.level = s.level
   l.shownAt = now
@@ -296,7 +240,7 @@ function feet(id: string, x: number, y: number, z: number, now: number) {
       if (c < 0 || r < 0 || c >= KEYS.nx || r >= KEYS.nz) continue
       const k = keyCentre(c, r)
       const d = Math.hypot(k.x - lx, k.z - lz)
-      if (d > NEAR_R || underPad(c, r) || keyBusy(c, r)) continue
+      if (d > NEAR_R || nearPad(c, r) || keyBusy(c, r)) continue
       touch(c, r, id, now, d <= LIT_R)
     }
   }
@@ -407,12 +351,11 @@ function rippleTick(now: number) {
       for (let c = rp.c - k; c <= rp.c + k; c++) {
         for (let r = rp.r - k; r <= rp.r + k; r++) {
           if (Math.max(Math.abs(c - rp.c), Math.abs(r - rp.r)) !== k) continue
-          if (c < 0 || r < 0 || c >= KEYS.nx || r >= KEYS.nz || underPad(c, r) || keyBusy(c, r) || lit.has(c + ':' + r)) continue
+          if (c < 0 || r < 0 || c >= KEYS.nx || r >= KEYS.nz || nearPad(c, r) || keyBusy(c, r) || lit.has(c + ':' + r)) continue
           const cp = take(null, false)
           if (!cp) break
           paint(cp.e, c, r, col, 0)
-          const top = keyTop(c, r)
-          Transform.getMutable(cp.e).position = Vector3.create(top.x, top.y - SINK, top.z)
+          onKey(cp.e, c, r, SINK, 1)
           VisibilityComponent.getMutable(cp.e).visible = true
           ring.copies.push(cp)
         }
@@ -422,7 +365,7 @@ function rippleTick(now: number) {
       ring.up = true
       for (const cp of ring.copies) {
         const t = Transform.getMutable(cp.e)
-        t.position = Vector3.create(t.position.x, ARENA.y, t.position.z)
+        t.position = Vector3.create(t.position.x, t.position.y + SINK, t.position.z)
       }
     }
     if (!ring.done && now >= from + RIPPLE.lit * RIPPLE.ringMs) {
@@ -470,7 +413,7 @@ function makePool() {
   }
   // the textures, so the first key lit shows at once
   preload = engine.addEntity()
-  AssetLoad.create(preload, { assets: [ATLAS, GLOW] })
+  AssetLoad.create(preload, { assets: [KEYS_ATLAS, KEYS_GLOW] })
 }
 
 function dropPool() {

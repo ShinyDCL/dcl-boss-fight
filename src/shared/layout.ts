@@ -12,9 +12,10 @@ export const LOBBY = Vector3.create(96, 24, 96)
 /** the arena's floor centre (the keys' tops), 16 m right under the lobby */
 export const ARENA = Vector3.create(96, 8, 96)
 
-/** the floor: NX x NZ keys PITCH apart, the letters repeating every BLOCK keys (in tiles of 3 x 3 keys, each one
- * model: shared/attacks.ts TILE) */
-export const KEYS = { pitch: 1.6, nx: 48, nz: 36, block: 12 }
+/** the floor: NX x NZ keys PITCH apart (in tiles of 3 x 3 keys, each one model: shared/attacks.ts TILE), the rows
+ * taking turns at `words`, each spelt over and over, shifted 3 keys along every 3 rows
+ * (asset_pipeline/models/arena_layout.py letter()) */
+export const KEYS = { pitch: 1.6, nx: 48, nz: 36, words: ['DECENTRALAND', 'GAMEOVER2026', 'THEFINALBOSS'] }
 
 /**
  * the jump pads: their centres (arena-local x, z: placed at random, evenly spread, by asset_pipeline/models/
