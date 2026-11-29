@@ -8,7 +8,8 @@ import { ARENA } from './layout'
  * - phase 2 (at 2/3 of its health): headphones on - a bubble shield (no damage gets through), held up by three heart
  *   amps floating round the floor; popping all three drops the shield and leaves it dizzy
  * - phase 3 (at 1/3): the last stretch; it calls its horde of evil keycaps and is immune until every one is down
- * All along it attacks the players (shared/attacks.ts), who have three hearts each. Dizzy, it takes double damage.
+ * All along it attacks the players (shared/attacks.ts), who have 100 HP each (shared/attacks.ts HP). Dizzy, it takes
+ * double damage.
  * (Its belly heart is only how it looks: it plays no part in the fight.)
  * Keep the boss's geometry in step with asset_pipeline/models/boss.py and scene.py.
  */
@@ -104,7 +105,7 @@ export const SHIELD = {
 }
 
 /** The horde: how many of its evil keycap trios (for one player, and more per other player), how fast they hop after
- * the nearest player, how close is a touch (a heart lost: a trio is about 3 m across), how much further than a
+ * the nearest player, how close is a touch (health lost: a trio is about 3 m across), how much further than a
  * skill's circle they are caught, how far apart they keep, how long after the last horde is down the boss calls the
  * next, the server's sync rate. */
 export const HORDE = {

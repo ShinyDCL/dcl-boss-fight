@@ -118,8 +118,8 @@ export const Member = engine.defineComponent('boss::Member', {
   name: Schemas.String,
   /** damage dealt to the boss this fight */
   damage: Schemas.Int,
-  /** hearts left (shared/attacks.ts HEARTS), and out until (server time; 0: in) */
-  hearts: Schemas.Int,
+  /** health left (shared/attacks.ts HP), and knocked out until (server time; 0: in) */
+  hp: Schemas.Int,
   outUntil: Schemas.Int64
 })
 

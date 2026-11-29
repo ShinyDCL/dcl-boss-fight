@@ -26,7 +26,7 @@ let ent: Entity
 let tornadoEnt: Entity
 let cur: Attack | null = null
 /** the last attack that ended, and when (a player's hit may arrive just after) */
-let last: { id: number; endAt: number } = { id: 0, endAt: 0 }
+let last: { id: number; kind: Atk; endAt: number } = { id: 0, kind: Atk.NONE, endAt: 0 }
 let nextAt = 0
 let nextId = 1
 let lastKind = 0
@@ -83,7 +83,7 @@ export function resetAttacks(now: number) {
 /** No attack (the fight ended, or the boss is dizzy); the next one `after` ms from now. */
 export function stopAttack(now: number, after = 0) {
   if (cur) {
-    last = { id: cur.id, endAt: now }
+    last = { id: cur.id, kind: cur.kind, endAt: now }
     cur = null
     write()
     endTornadoes(now)
@@ -97,8 +97,8 @@ export function attacking() {
 
 /** Whether attack `id` is on now or just ended (a player says it hit them), and the attack itself while it is on. */
 export function attackFor(id: number, now: number) {
-  if (cur && cur.id === id) return { ok: true, attack: cur }
-  return { ok: last.id === id && now - last.endAt < 1500, attack: null }
+  if (cur && cur.id === id) return { ok: true, attack: cur, kind: cur.kind }
+  return { ok: last.id === id && now - last.endAt < 1500, attack: null, kind: last.kind }
 }
 
 const pick = <T>(xs: T[]) => xs[Math.floor(Math.random() * xs.length)]

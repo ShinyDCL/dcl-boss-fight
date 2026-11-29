@@ -4,7 +4,7 @@ import { room } from '../shared/messages'
 import { Horde, Phase, inArenaPhase } from '../shared/schemas'
 import { state as announce } from '../ui/Announce'
 import { state as hud } from '../ui/FightHud'
-import { state as hearts } from '../ui/Hearts'
+import { state as health } from '../ui/Health'
 import { state as horde } from '../ui/HordeHud'
 import { state as bar } from '../ui/SkillBar'
 import { dropping } from './drop'
@@ -13,18 +13,18 @@ import { amps, boss, inParty, party } from './state'
 
 /**
  * Drives the fight's HUD: the boss's panel (src/ui/FightHud.tsx: its health, the phases' pips) sliding down as the
- * fight starts while the skill slots and hearts slide up (src/ui/SkillBar.tsx, src/ui/Hearts.tsx); what must be taken
+ * fight starts while the skill slots and health bar slide up (src/ui/SkillBar.tsx, src/ui/Health.tsx); what must be taken
  * out first (src/ui/HordeHud.tsx: its shield's three hearts, or its horde of keycaps) sliding out from under the boss's
  * panel while there is any; and the announcements
  * (src/ui/Announce.tsx: the server's, and the call to fight at the end of the way in), each sliding out from under
  * them for a few seconds, coloured by its tone.
  */
 
-/** the boss's panel's place (UI px from the top) shown and put away, its height; the skill slots' and hearts' place
+/** the boss's panel's place (UI px from the top) shown and put away, its height; the skill slots' and health bar's place
  * (from the bottom) shown and put away; how fast they slide (per second) */
 const PANEL = { top: 24, away: -130, h: 104 }
 const SLOTS = { bottom: 36, away: -150 }
-const HEARTS = { bottom: 146, away: -60 }
+const HEALTH = { bottom: 146, away: -60 }
 const SLIDE = 7
 /** the horde's panel's height, and the gap under the panel it comes out from */
 const HORDE_H = 76
@@ -118,7 +118,7 @@ export function setupFightHud() {
     hud.hidden = open === 0
     hud.top = lerp(PANEL.away, PANEL.top, open)
     bar.bottom = lerp(SLOTS.away, SLOTS.bottom, open)
-    hearts.bottom = lerp(HEARTS.away, HEARTS.bottom, open)
+    health.bottom = lerp(HEALTH.away, HEALTH.bottom, open)
     const under = hud.top + PANEL.h
     // what must be taken out, out from under the boss's panel
     const h = show ? objective() : null

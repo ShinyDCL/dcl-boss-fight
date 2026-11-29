@@ -6,7 +6,7 @@ import { ARENA } from '../shared/layout'
 import { Horde } from '../shared/schemas'
 import { arenaLoaded, onArenaLoad, onArenaUnload } from './arena'
 import { confettiBurst } from './fx'
-import { takeHit } from './hearts'
+import { takeHit } from './health'
 import { LIT_GLOW, RED, keyLook } from './keyLook'
 import { currentPlace } from './places'
 
@@ -15,7 +15,8 @@ import { currentPlace } from './places'
  * keycaps as big as the floor's, an X on each top, lit up red just as the floor's tiles about to fall
  * are (src/client/keyLook.ts; Boss_MinionKeys on its feet, Boss_Minion), hopping after the players, glided
  * between the synced spots, turned the way they go; one taken out bursts into confetti. One touching the local player
- * costs a heart (src/client/hearts.ts). Their count is on the HUD (src/client/fightHud.ts).
+ * takes some health (src/client/health.ts, shared/attacks.ts HP.touch). Their count is on the HUD
+ * (src/client/fightHud.ts).
  */
 
 const MODEL = 'assets/scene/models/Boss_Minion.glb'

@@ -14,15 +14,16 @@ import { BOSS, CHASE } from './fight'
  * - GLITCH: the panda glitches into three copies round the floor, standing still, each turned its own way and
  *   flickering; they burst, and it is back at one of them; again, two or three times
  * - COLLAPSE: the keyboard falls apart in groups of 3 x 3 keys (red and shaking first) in one of seven patterns, and
- *   is put back together; the panda stands on a little stage meanwhile. Falling through costs a heart
+ *   is put back together; the panda stands on a little stage meanwhile. Falling through knocks a player out
  * - BARS: walls of red lightning (1.5 m: a running or double jump clears them) sweep straight over the floor from
  *   its sides
  * - BOMB: the panda throws disco balls high over the floor; each blows up the moment it lands on its big red circle,
  *   in a cloud of red smoke, throwing whoever is in the circle
  * - SLAM: the panda raises its paws and slams them down, its arms stretching far out in front of it or out to its
  *   sides (red circles where they land), turning between slams, fast, again and again, throwing whoever is there up
- * A hit costs a heart (src/client/hearts.ts); see HEARTS. In phases 2 and 3 tornadoes may come with the disco, the
- * bomb, the glitter or the slam (shared/tornado.ts): they hurt no one, but slow down whoever is in one.
+ * A hit takes some of a player's health (src/client/health.ts); see HP and DAMAGE. In phases 2 and 3 tornadoes may
+ * come with the disco, the bomb, the glitter or the slam (shared/tornado.ts): they hurt no one, but slow down whoever
+ * is in one.
  */
 
 export enum Atk {
@@ -36,9 +37,23 @@ export enum Atk {
   BOMB = 7
 }
 
-/** The players' hearts: how many, how long a player hit can't be hit again, how long a player out of hearts is out,
- * and how long one just back in can't be hit (more than safeMs: they land, look round and get away). */
-export const HEARTS = { max: 3, safeMs: 1500, outMs: 8000, backSafeMs: 3000 }
+/** The players' health: how much, how long a player hit can't be hit again, how long a player knocked out (no health
+ * left, or fallen through the floor) sits out, how long one just back in can't be hit (more than safeMs: they land,
+ * look round and get away), and what a touch of the horde takes. */
+export const HP = { max: 100, safeMs: 1500, outMs: 8000, backSafeMs: 3000, touch: 10 }
+
+/** What each of the boss's attacks takes when it hits (the collapse hurts only by the fall through the floor). */
+export const DAMAGE: Partial<Record<Atk, number>> = {
+  [Atk.GLITTER]: 15, [Atk.BARS]: 20, [Atk.GLITCH]: 20, [Atk.DISCO]: 25, [Atk.SLAM]: 30, [Atk.BOMB]: 35
+}
+
+/** What a hit takes off a player: src 0 the boss's attack of `kind`, 1 a fall through the floor (all of it: they are
+ * knocked out), 2 a touch of the horde. */
+export function damageOf(src: number, kind: number) {
+  if (src === 1) return HP.max
+  if (src === 2) return HP.touch
+  return DAMAGE[kind as Atk] ?? 0
+}
 
 /** The attacks each phase picks from (phase index 0..2), the pause after one before the next, the first one's delay. */
 export const ATTACKS = {

@@ -3,7 +3,7 @@ import ReactEcs, { UiEntity, ReactEcsRenderer, ScreenInsetArea } from '@dcl/sdk/
 import { Announce } from './Announce'
 import { FightHud } from './FightHud'
 import { Flash } from './Flash'
-import { Hearts } from './Hearts'
+import { Health } from './Health'
 import { HordeHud } from './HordeHud'
 import { Letterbox } from './Letterbox'
 import { PartyHud } from './PartyHud'
@@ -20,7 +20,7 @@ export function setupUi() {
         <HordeHud />
         <FightHud />
         <SkillBar />
-        <Hearts />
+        <Health />
       </ScreenInsetArea>
       <Letterbox />
       <Flash />

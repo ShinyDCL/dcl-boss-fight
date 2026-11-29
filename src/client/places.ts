@@ -8,7 +8,7 @@ import { inArenaPhase } from '../shared/schemas'
 import { arenaLoaded, arenaReady, loadArena, unloadArena } from './arena'
 import { dropping, startDrop } from './drop'
 import { safeSpot } from './floor'
-import { amOut, takeHit } from './hearts'
+import { amOut, takeHit } from './health'
 import { inParty, isServerAlive, local, partyPhase } from './state'
 
 /**
@@ -24,9 +24,9 @@ import { inParty, isServerAlive, local, partyPhase } from './state'
  * - the LEAVE button on the party panel (src/client/partyPanel.tsx: leaveArena) leaves the party and returns to the
  *   lobby's spawn; when the fight ends the party is emptied, and everyone still in the arena returns too. Back in the
  *   lobby, the arena is unloaded again
- * - falling off a place (4 m below the lobby's floor, 7 m below the arena's): back onto the arena (in the party; in the fight, a fall through the
- *   collapsing keyboard or off its edge costs a heart, and they are put back on the nearest tile still standing) or
- *   the lobby
+ * - falling off a place (4 m below the lobby's floor, 7 m below the arena's): back onto the arena (in the party; in the
+ *   fight, a fall through the collapsing keyboard or off its edge knocks them out instead, onto the respawn cloud:
+ *   health.ts) or the lobby
  *
  * Keep the numbers in step with asset_pipeline/scene.py and models/lobby.py / arena_layout.py (shared/layout.ts).
  */
@@ -222,9 +222,9 @@ export function setupPlaces() {
     // fallen off: back onto the arena's rim (in the party), back onto the launch pad (queued) or to the lobby's spawn
     if (pos.y < FALL_Y[current]) {
       if (current === 'arena' && inParty()) {
-        // (out of hearts: src/client/hearts.ts puts them back on the respawn cloud)
-        if (amOut()) return
-        takeHit(1, 0, null)
+        // in the fight a fall knocks them out (src/client/health.ts sends them to the respawn cloud, and puts them back
+        // there if they fall off it); otherwise back onto the rim
+        if (amOut() || takeHit(1, 0, null)) return
         goToArena(pos)
       }
       else if (current === 'lobby' && inParty()) goToLobby(Vector3.create(LAUNCH_PAD.x, LAUNCH_PAD.top + 0.3, LAUNCH_PAD.z - 3))

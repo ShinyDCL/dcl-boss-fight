@@ -3,7 +3,7 @@ import { engine } from '@dcl/sdk/ecs'
 import { Color4 } from '@dcl/sdk/math'
 import ReactEcs, { Label, ReactEcsRenderer, UiEntity } from '@dcl/sdk/react-ecs'
 
-import { HEARTS } from '../shared/attacks'
+import { HP } from '../shared/attacks'
 import { Member } from '../shared/schemas'
 import { hudSlide } from './fightHud'
 import { leaveArena } from './places'
@@ -11,9 +11,9 @@ import { local, serverNow } from './state'
 
 /**
  * The party panel on the right of the screen during the fight, a white sticker in thick navy ink like the rest of the
- * HUD: "PARTY" and how many, then a row per player (the most damage first; you in pink): their name, their hearts (or
- * OUT while they sit one out) and the damage they have done; under it a LEAVE button (click it, then again to be sure)
- * that takes you out of the party and back to the lobby. It slides in from the right with the boss's panel
+ * HUD: "PARTY" and how many, then a row per player (the most damage first; you in pink): their name, their health (a
+ * little bar; OUT while they sit one out) and the damage they have done; under it a LEAVE button (click it, then again
+ * to be sure) that takes you out of the party and back to the lobby. It slides in from the right with the boss's panel
  * (src/client/fightHud.ts hudSlide).
  *
  * Coded UI, not the Creator Hub's editable kind (src/ui/): its rows are the players, as many as there are, so it is
@@ -24,9 +24,9 @@ const INK = Color4.create(0.14, 0.08, 0.32, 1)
 const PINK = Color4.create(1, 0.42, 0.74, 1)
 const WHITE = Color4.White()
 const DIM = Color4.create(0.42, 0.36, 0.6, 1)
-const HUD = 'assets/scene/models/textures/ui_hud.png'
-const FULL = [0, 0, 0, 1, 0.5, 1, 0.5, 0]
-const EMPTY = [0.5, 0, 0.5, 1, 1, 1, 1, 0]
+const LILAC = Color4.create(0.93, 0.9, 1, 1)
+/** a row's health bar: its size, and its inside full (UI px) */
+const BAR = { w: 64, h: 14, inside: 60 }
 /** the panel's width, where it sits (UI px from the right, from the top), how far off the screen it goes, the most rows */
 const W = 330
 const RIGHT = 26
@@ -45,16 +45,22 @@ function onLeave() {
   } else sureUntil = now + SURE_MS
 }
 
-function Heart(props: { full: boolean; key?: number }) {
+/** A player's health, a little bar in navy ink, its pink emptying to the left. */
+function HpBar(props: { hp: number }) {
   return (
     <UiEntity
-      uiTransform={{ width: 22, height: 22, margin: { left: 2 } }}
-      uiBackground={{ textureMode: 'stretch', texture: { src: HUD }, uvs: props.full ? FULL : EMPTY }}
-    />
+      uiTransform={{ width: BAR.w, height: BAR.h, borderRadius: BAR.h / 2, borderWidth: 2, borderColor: INK, overflow: 'hidden' }}
+      uiBackground={{ color: LILAC }}
+    >
+      <UiEntity
+        uiTransform={{ width: Math.round((BAR.inside * props.hp) / HP.max), height: '100%' }}
+        uiBackground={{ color: PINK }}
+      />
+    </UiEntity>
   )
 }
 
-function Row(props: { name: string; me: boolean; hearts: number; out: boolean; damage: number; key?: string }) {
+function Row(props: { name: string; me: boolean; hp: number; out: boolean; damage: number; key?: string }) {
   const name = props.name.length > 14 ? props.name.slice(0, 13) + '.' : props.name
   return (
     <UiEntity uiTransform={{ width: W - 32, height: 34, flexDirection: 'row', alignItems: 'center' }}>
@@ -72,7 +78,7 @@ function Row(props: { name: string; me: boolean; hearts: number; out: boolean; d
             <Label value="<b>OUT</b>" fontSize={13} color={WHITE} uiTransform={{ width: 52, height: 22 }} />
           </UiEntity>
         ) : (
-          [0, 1, 2].map((i) => <Heart key={i} full={props.hearts > i} />)
+          <HpBar hp={props.hp} />
         )}
       </UiEntity>
       <Label
@@ -91,12 +97,12 @@ function PartyPanel() {
   const k = hudSlide()
   if (k <= 0) return null
   const now = serverNow()
-  const list: { name: string; me: boolean; hearts: number; out: boolean; damage: number }[] = []
+  const list: { name: string; me: boolean; hp: number; out: boolean; damage: number }[] = []
   for (const [, m] of engine.getEntitiesWith(Member)) {
     list.push({
       name: m.name,
       me: m.address === local.address,
-      hearts: Math.min(HEARTS.max, m.hearts),
+      hp: Math.max(0, Math.min(HP.max, m.hp)),
       out: m.outUntil > now,
       damage: m.damage
     })

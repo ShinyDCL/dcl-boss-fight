@@ -1,9 +1,9 @@
 /** @jsx ReactEcs.createElement */
 import ReactEcs, { UiEntity } from '@dcl/sdk/react-ecs'
 
-// Washes over the whole screen: while the local player is out of hearts, a grey veil with a darker grey frame (they
-// wait on the respawn cloud, unable to move); and a frame round the screen's edge in the danger red each time they lose
-// a heart, fading out (a frame, so the middle stays clear). Coloured and faded by src/client/hearts.ts. Nothing here
+// Washes over the whole screen: while the local player is knocked out, a grey veil with a darker grey frame (they
+// wait on the respawn cloud, unable to move); and a frame round the screen's edge in the danger red each time they are
+// hurt, fading out (a frame, so the middle stays clear). Coloured and faded by src/client/health.ts. Nothing here
 // catches the pointer.
 
 export interface State {

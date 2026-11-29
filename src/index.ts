@@ -10,7 +10,7 @@ import { setupDrop } from './client/drop'
 import { setupFightHud } from './client/fightHud'
 import { setupFloor } from './client/floor'
 import { setupFx } from './client/fx'
-import { setupHearts } from './client/hearts'
+import { setupHealth } from './client/health'
 import { setupHorde } from './client/horde'
 import { setupTornado } from './client/tornado'
 import { setupLaunchRings } from './client/launchRings'
@@ -53,7 +53,7 @@ export function main() {
   setupSkillFx()
   setupFloor()
   setupAttackFx()
-  setupHearts()
+  setupHealth()
   setupHorde()
   setupTornado()
   setupLaunchRings()

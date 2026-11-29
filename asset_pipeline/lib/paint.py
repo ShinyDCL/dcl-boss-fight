@@ -318,7 +318,6 @@ def scene_textures():
         "fx_rings.png": np.concatenate([target_ring(), shock_ring()], axis=1),
         "ui_skills.png": skill_icons(),
         "fx_glint.png": glint(),
-        "ui_hud.png": hud_icons(),
         "ui_vignette.png": vignette(),
     }
 
@@ -594,31 +593,6 @@ def glint(size=512):
     a *= np.clip((1 - r) / 0.08, 0, 1)                 # nothing reaching the edge
     img[..., 3] = a
     return img
-
-
-def hud_icons(size=128):
-    """The fight's little HUD icons side by side, each a size square on clear, stickers in thick navy ink like the
-    skills' icons: a full heart (pink, a white glint), an empty heart (a dark hollow)."""
-    out = canvas(size * 2, size, WHITE, 0.0)
-    x, y = coords(size, size, -1.15, 1.15, -1.15, 1.15)
-    px = 3 / size
-
-    def sticker(img, sdf, fill, alpha=1.0, ink=0.09):
-        blend(img, cover(sdf(x - 0.06, y - 0.07) - ink, px * 3) * 0.35, INK, 1)
-        blend(img, cover(sdf(x, y) - ink, px), INK, 1)
-        blend(img, cover(sdf(x, y), px) * alpha, fill)
-
-    def cell():
-        return canvas(size, size, WHITE, 0.0)
-
-    img = cell()
-    sticker(img, lambda a, b: sd_heart(a, b, 0, -0.06, 1.5), PINK)
-    blend(img, cover(sd_circle(x, y, -0.34, -0.36, 0.13), px), WHITE)
-    out[:, :size] = img
-    img = cell()
-    sticker(img, lambda a, b: sd_heart(a, b, 0, -0.06, 1.5), hexc("3a2c5c"), 0.85)
-    out[:, size:2 * size] = img
-    return out
 
 
 def glitter(size=256):

@@ -1,7 +1,7 @@
 import { engine, Entity, PlayerIdentityData, Transform } from '@dcl/sdk/ecs'
 import { syncEntity } from '@dcl/sdk/network'
 
-import { HEARTS, attackLength, hitAt } from '../shared/attacks'
+import { HP, attackLength, damageOf, hitAt } from '../shared/attacks'
 import { FIGHT_TIMING, HORDE, SKILLS, TEXT } from '../shared/fight'
 import { ARENA, LAUNCH_PAD } from '../shared/layout'
 import { room } from '../shared/messages'
@@ -18,13 +18,14 @@ import { PLACEHOLDER, lookUpName } from './names'
  * The Multiplayer Server: it runs the party and its fight. Players step onto the lobby's launch pad to join; the first
  * starts a countdown, and when it runs out everyone in the party goes to the arena, where Megapaw wakes once
  * everyone's way in has reached its end (or after FIGHT_TIMING.introMaxMs; players joining mid-fight go straight
- * there, and the boss grows). The fight runs through three phases (shared/fight.ts) to a
- * victory (no time limit: it goes on until the boss is down or everyone has left); then the party is emptied and everyone returns to the lobby. All the while the boss
- * attacks (attacks.ts), each player has three hearts (out of them, they sit out a moment and come back with all
- * three), and in phase 3 the boss calls its horde (horde.ts) and is immune until it is down. Phases 2 and 3 open
- * with a calm (FIGHT_TIMING.switchMs): no attacks, the boss dancing on the spot. Clients only send intent
- * (join, leave, a skill cast here, that hit me, my way in is done); the server decides what it did. Names come from players' profiles
- * (names.ts), not from them. It keeps nothing in Storage yet.
+ * there, and the boss grows). The fight runs through three phases (shared/fight.ts) to a victory (no time limit: it
+ * goes on until the boss is down or everyone has left); then the party is emptied and everyone returns to the lobby.
+ * All the while the boss attacks (attacks.ts), each player has health (shared/attacks.ts HP: knocked out when it runs
+ * out or they fall through the floor, they sit out a moment and come back with all of it), and in phase 3 the boss
+ * calls its horde (horde.ts) and is immune until it is down. Phases 2 and 3 open with a calm (FIGHT_TIMING.switchMs):
+ * no attacks, the boss dancing on the spot. Clients only send intent (join, leave, a skill cast here, that hit me, my
+ * way in is done); the server decides what it did. Names come from players' profiles (names.ts), not from them. It
+ * keeps nothing in Storage yet.
  */
 
 type Mem = {
@@ -32,7 +33,7 @@ type Mem = {
   name: string
   /** when each skill (SKILLS index) was last cast */
   lastSkillAt: number[]
-  /** when they last lost a heart */
+  /** when they were last hurt */
   lastHitAt: number
 }
 
@@ -104,7 +105,7 @@ function join(address: string) {
     }
   } else noPosition(address, 'join')
   const entity = engine.addEntity()
-  Member.create(entity, { address, name: PLACEHOLDER, damage: 0, hearts: HEARTS.max, outUntil: 0 })
+  Member.create(entity, { address, name: PLACEHOLDER, damage: 0, hp: HP.max, outUntil: 0 })
   syncEntity(entity, [Member.componentId])
   members.set(address, { entity, name: PLACEHOLDER, lastSkillAt: SKILLS.map(() => 0), lastHitAt: 0 })
   seenAt.set(address, Date.now())
@@ -153,7 +154,7 @@ function endFight(now: number) {
   hordeWasOut = false
 }
 
-/** Whether a member is sitting out (no hearts left). */
+/** Whether a member is sitting out (knocked out). */
 function isOut(m: Mem, now: number) {
   return (Member.getOrNull(m.entity)?.outUntil ?? 0) > now
 }
@@ -169,28 +170,31 @@ function targets(now: number): Target[] {
   return out
 }
 
-/** Every member's hearts back (a new fight), those sitting out back in too. */
-function refillHearts() {
+/** Every member's health back (a new fight), those sitting out back in too. */
+function refillHp() {
   for (const m of members.values()) {
     const mm = Member.getMutableOrNull(m.entity)
     if (!mm) continue
-    mm.hearts = HEARTS.max
+    mm.hp = HP.max
     mm.outUntil = 0
   }
 }
 
 /** A player says the boss hurt them (src: 0 its attack `id`, 1 a fall through the floor, 2 keycap `id` of the
- * horde): a heart less, unless just hit; out of hearts, they sit out a while. */
+ * horde): health off (shared/attacks.ts damageOf), unless just hit (a fall counts anyway); with none left, they sit
+ * out a while. */
 function onHurt(address: string, d: { src: number; id: number }) {
   const m = members.get(address)
   const mm = m ? Member.getMutableOrNull(m.entity) : null
   const now = Date.now()
   if (!m || !mm || !isCombat(phase()) || mm.outUntil > now) return
-  if (now - m.lastHitAt < HEARTS.safeMs - 300) return
+  if (d.src !== 1 && now - m.lastHitAt < HP.safeMs - 300) return
   const p = positionOf(address)
+  let kind = 0
   if (d.src === 0) {
     const f = attackFor(d.id, now)
     if (!f.ok) return
+    kind = f.kind
     // when the server sees them, roughly where it hit (it sees players a moment late: a generous check)
     if (f.attack && p) {
       const t = now - f.attack.at
@@ -209,11 +213,13 @@ function onHurt(address: string, d: { src: number; id: number }) {
   } else if (d.src === 2) {
     if (p ? !minionNear(d.id, p.x, p.z, 3.5) : !minionUp(d.id)) return
   } else if (d.src !== 1) return
+  const dmg = damageOf(d.src, kind)
+  if (!dmg) return
   m.lastHitAt = now
-  mm.hearts = Math.max(0, mm.hearts - 1)
-  if (mm.hearts === 0) {
-    mm.outUntil = now + HEARTS.outMs
-    log('out', m.name)
+  mm.hp = Math.max(0, mm.hp - dmg)
+  if (mm.hp === 0) {
+    mm.outUntil = now + HP.outMs
+    log('out', m.name, d.src === 1 ? '(fell)' : '')
   }
 }
 
@@ -250,7 +256,7 @@ function startFight(t: number) {
   const party = Party.getMutable(partyEnt)
   party.fightStartedAt = t
   resetAttacks(t)
-  refillHearts()
+  refillHp()
   // (the call to fight goes up on each player's screen as their way in ends: src/client/drop.ts)
   setPhase(Phase.P1)
 }
@@ -273,15 +279,15 @@ function fightTick(t: number, dt: number, ph: Phase, tg: Target[]) {
     announce(TEXT.hordeDown[0], TEXT.hordeDown[1], 3)
   }
   hordeWasOut = out
-  // back in: those whose time out is up, all their hearts back
+  // back in: those whose time out is up, all their health back
   for (const m of members.values()) {
     const mm = Member.getOrNull(m.entity)
     if (mm && mm.outUntil > 0 && mm.outUntil <= t) {
       const w = Member.getMutable(m.entity)
       w.outUntil = 0
-      w.hearts = HEARTS.max
-      // safe for a moment after coming back (no heart lost the moment they land)
-      m.lastHitAt = t + HEARTS.backSafeMs
+      w.hp = HP.max
+      // safe for a moment after coming back (not hurt the moment they land)
+      m.lastHitAt = t + HP.backSafeMs
     }
   }
   return out

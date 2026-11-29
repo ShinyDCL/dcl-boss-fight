@@ -2,11 +2,11 @@ import { engine, InputModifier, Physics, Transform } from '@dcl/sdk/ecs'
 import { Vector3 } from '@dcl/sdk/math'
 import { movePlayerTo } from '~system/RestrictedActions'
 
-import { Atk, HEARTS, hitAt } from '../shared/attacks'
+import { Atk, HP, damageOf, hitAt } from '../shared/attacks'
 import { ARENA, RESPAWN } from '../shared/layout'
 import { room } from '../shared/messages'
 import { Horde, Member, isCombat } from '../shared/schemas'
-import { state as hud } from '../ui/Hearts'
+import { state as hud } from '../ui/Health'
 import { state as screen } from '../ui/Screen'
 import { attackNow } from './attackFx'
 import { dropping } from './drop'
@@ -15,14 +15,16 @@ import { currentPlace } from './places'
 import { bossPose, inParty, local, partyPhase, serverNow } from './state'
 
 /**
- * The local player's hearts (shared/attacks.ts HEARTS; the server keeps the count: Member.hearts). This client tests
- * its own player against the boss's attack every frame (shared/attacks.ts hitAt; the horde's touches: horde.ts, falls:
- * places.ts): hit, the player is pushed away from it (and up, by a slam; not by a glitter star or a wall, which only
- * sting; not by the hit that knocks them out either, so they arrive on the respawn cloud standing still) and the server
- * is told. As the server takes the heart a red frame flashes round the screen and a "-1" pops up over the hearts. None
- * again for a moment after. Out of hearts, they wait on the respawn cloud off the floor's south edge (arena:Respawn),
- * unable to move (they can still look round), the screen veiled grey and a panel counting down (src/ui/Hearts.tsx);
- * then they are back on the floor with all three, on a spot clear of the horde and the panda, and safe for a moment.
+ * The local player's health (shared/attacks.ts HP; the server keeps it: Member.hp). This client tests its own player
+ * against the boss's attack every frame (shared/attacks.ts hitAt; the horde's touches: horde.ts, falls: places.ts):
+ * hit, the player is pushed away from it (and up, by a slam; not by a glitter star or a wall, which only sting; not by
+ * the hit that knocks them out either, so they arrive on the respawn cloud standing still) and the server is told,
+ * which takes what that hit takes (shared/attacks.ts damageOf). As it does a red frame flashes round the screen and
+ * what was taken ("-25") pops up over the health bar. Not hurt again for a moment after. With no health left, or
+ * fallen through the floor (sent there at once, not waiting for the server), they wait on the respawn cloud off the
+ * floor's south edge (arena:Respawn), unable to move (they can still look round), the screen veiled grey and a panel
+ * counting down (src/ui/Health.tsx); then they are back on the floor with all their health, on a spot clear of the
+ * horde and the panda, and safe for a moment.
  */
 
 /** where a player waits out: on the respawn cloud (put back there if they are ever off it) */
@@ -34,8 +36,12 @@ const BACK = { x: ARENA.x, z: ARENA.z - 22, clear: 9 }
  * strength while they are out, and how fast they come and go (per second) */
 const HURT = { a: 0.55, ms: 700 }
 const GREY = { a: 0.38, frame: 0.7, rate: 4 }
-/** the "-1": how long it shows (ms), how far it rises (UI px) from just over the hearts */
-const LOST = { ms: 900, rise: 50, over: 56 }
+/** what was taken: how long it shows (ms), how far it rises (UI px) from just over the health bar */
+const LOST = { ms: 900, rise: 50, over: 40 }
+/** the health bar's inside, full (UI px: src/ui/Health.tsx) */
+const BAR_PX = 252
+/** after telling the server of a fall they count as out this long, until its answer comes (ms) */
+const FELL_MS = 2000
 
 let lastHitAt = 0
 let wasOut = false
@@ -43,19 +49,21 @@ let wasOut = false
 let frozen = false
 let sentAt = 0
 let grey = 0
-/** the hearts the server last gave, and when it last took one */
-let shownHearts = -1
+/** the health the server last gave, and when it last took some */
+let shownHp = -1
 let lostAt = 0
+/** when this client last told the server of a fall */
+let fellAt = 0
 
 function me() {
   for (const [, m] of engine.getEntitiesWith(Member)) if (m.address === local.address) return m
   return null
 }
 
-/** Whether the local player is sitting out (no hearts left). */
+/** Whether the local player is sitting out (knocked out, or just fallen through the floor). */
 export function amOut() {
   const m = me()
-  return !!m && m.outUntil > serverNow()
+  return !!m && (m.outUntil > serverNow() || Date.now() - fellAt < FELL_MS)
 }
 
 function inFight() {
@@ -63,23 +71,26 @@ function inFight() {
 }
 
 /**
- * The boss hurt the local player (src: 0 its attack `id`, 1 a fall, 2 keycap `id` of its horde), from (x, z), `up`
- * how hard it throws them up (0..1; null: no push): pushed and the server told. Not again for a moment.
+ * The boss hurt the local player (src: 0 its attack `id` of `kind`, 1 a fall, 2 keycap `id` of its horde), from
+ * (x, z), `up` how hard it throws them up (0..1; null: no push): pushed and the server told. Not again for a moment
+ * (a fall counts anyway). Whether it was told.
  */
-export function takeHit(src: number, id: number, from: { x: number; z: number; up: number } | null) {
+export function takeHit(src: number, id: number, from: { x: number; z: number; up: number } | null, kind = 0) {
   const now = Date.now()
-  if (!inFight() || amOut() || now - lastHitAt < HEARTS.safeMs) return
+  if (!inFight() || amOut() || (src !== 1 && now - lastHitAt < HP.safeMs)) return false
   lastHitAt = now
+  if (src === 1) fellAt = now
   void room.send('hurt', { src, id })
   const m = me()
   const p = Transform.getOrNull(engine.PlayerEntity)?.position
   // (the hit that knocks them out pushes nobody: they are sent to the cloud next)
-  if (!from || !p || (m && m.hearts <= 1)) return
+  if (!from || !p || (m && m.hp <= damageOf(src, kind))) return true
   const dx = p.x - from.x
   const dz = p.z - from.z
   const l = Math.hypot(dx, dz) || 1
   const dir = Vector3.normalize(Vector3.create(dx / l, 0.45 + from.up, dz / l))
   Physics.applyImpulseToPlayer(dir, 12 + 14 * from.up)
+  return true
 }
 
 function face() {
@@ -108,7 +119,7 @@ function freeze(on: boolean) {
   } else if (InputModifier.has(engine.PlayerEntity)) InputModifier.deleteFrom(engine.PlayerEntity)
 }
 
-/** The red frame and the "-1" fading after a heart is lost, the grey veil while out. */
+/** The red frame and what was taken fading after a hit, the grey veil while out. */
 function washes(dt: number, out: boolean) {
   const now = Date.now()
   const k = Math.max(0, 1 - (now - lostAt) / HURT.ms)
@@ -127,15 +138,18 @@ function washes(dt: number, out: boolean) {
   }
 }
 
-export function setupHearts() {
-  engine.addSystem(function heartsSystem(dt: number) {
+export function setupHealth() {
+  engine.addSystem(function healthSystem(dt: number) {
     const m = me()
     const fight = inFight()
     const now = serverNow()
-    const out = fight && !!m && m.outUntil > now
-    // a heart taken (the server's count went down): the red frame and the "-1"
-    if (m && fight && shownHearts >= 0 && m.hearts < shownHearts) lostAt = Date.now()
-    shownHearts = m && fight ? m.hearts : -1
+    const out = fight && amOut()
+    // health taken (the server's count went down): the red frame and what was taken
+    if (m && fight && shownHp >= 0 && m.hp < shownHp) {
+      lostAt = Date.now()
+      hud.lostText = '-' + (shownHp - m.hp)
+    }
+    shownHp = m && fight ? m.hp : -1
     washes(dt, out)
     freeze(out)
     hud.hidden = !fight || !m
@@ -144,10 +158,10 @@ export function setupHearts() {
       wasOut = false
       return
     }
-    hud.full1 = m.hearts >= 1
-    hud.full2 = m.hearts >= 2
-    hud.full3 = m.hearts >= 3
-    if (out) hud.outText = 'Back in ' + Math.max(1, Math.ceil((m.outUntil - now) / 1000))
+    hud.fillPx = Math.round((BAR_PX * Math.max(0, Math.min(HP.max, m.hp))) / HP.max)
+    hud.hpText = m.hp + ' / ' + HP.max
+    // (just fallen, before the server's answer: the whole time out)
+    if (out) hud.outText = 'Back in ' + Math.max(1, Math.ceil((m.outUntil > now ? m.outUntil - now : HP.outMs) / 1000))
     const p = Transform.getOrNull(engine.PlayerEntity)?.position
     // out: onto the respawn cloud (again if they are ever off it, a fall too); back in: onto the floor, facing the
     // panda, safe for a moment (as on the server)
@@ -157,7 +171,7 @@ export function setupHearts() {
     }
     // (also when the fight ends while they wait: the victory is watched from the floor)
     if (!out && wasOut && currentPlace() === 'arena') {
-      lastHitAt = Date.now() + HEARTS.backSafeMs
+      lastHitAt = Date.now() + HP.backSafeMs
       void movePlayerTo({ newRelativePosition: backSpot(), cameraTarget: face(), avatarTarget: face() })
     }
     wasOut = out
@@ -166,6 +180,7 @@ export function setupHearts() {
     if (!n || !p) return
     const hit = hitAt(n.attack, n.t, p)
     // (glitter stars and walls sting without a push; the disco balls and the slams throw)
-    if (hit) takeHit(0, n.attack.id, n.attack.kind === Atk.GLITTER || n.attack.kind === Atk.BARS ? null : hit)
+    const kind = n.attack.kind
+    if (hit) takeHit(0, n.attack.id, kind === Atk.GLITTER || kind === Atk.BARS ? null : hit, kind)
   })
 }
