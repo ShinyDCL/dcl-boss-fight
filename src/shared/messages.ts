@@ -17,6 +17,8 @@ export const Messages = {
   skill: Schemas.Map({ kind: Schemas.Int, x: Schemas.Number, z: Schemas.Number }),
   /** the boss hurt me: src 0 its attack (id: the attack's), 1 I fell through the floor, 2 one of its horde (id: which) */
   hurt: Schemas.Map({ src: Schemas.Int, id: Schemas.Int }),
+  /** my way in has reached its end, the camera held on the boss (the fight starts once everyone's has) */
+  ready: Schemas.Map({}),
 
   // server -> client
   /** to everyone else in the party: someone cast a skill here (draw it) */

@@ -1,10 +1,11 @@
-import { ColorGradient, engine, EnvironmentFog, Skybox, SkyboxTime, Sun } from '@dcl/sdk/ecs'
+import { ColorGradient, engine, EnvironmentFog, Skybox, SkyboxTime, Sun, TransitionMode } from '@dcl/sdk/ecs'
 import { Color3, Color4, Vector3 } from '@dcl/sdk/math'
 
+import { FIGHT_TIMING } from '../shared/fight'
 import { Phase } from '../shared/schemas'
 import { dropping } from './drop'
 import { currentPlace } from './places'
-import { inParty, party, partyPhase } from './state'
+import { inParty, party, partyPhase, serverNow } from './state'
 
 /**
  * The sky: Decentraland's own sky (its clouds and sun) at a fixed afternoon, recoloured hyperpop: a cobalt-violet zenith
@@ -13,7 +14,9 @@ import { inParty, party, partyPhase } from './state'
  * deeper in phase 2, dark in phase 3 (the sun weaker, a little more haze). Each party draws its three hues (pink,
  * purple, red, green, sky blue, teal, indigo) from its run number, so everyone in it sees the same skies, and no hue
  * comes twice in one fight. Victory is a golden candy sky; back to the afternoon in the lobby. Changes blend over a
- * few seconds. Desktop only (mobile keeps the default sky).
+ * few seconds. In the calm opening phases 2 and 3 (shared/fight.ts FIGHT_TIMING.switchMs) the sky turns: its clock
+ * runs once round the day (the sun sets, night, it rises again) while the clouds whirl. Desktop only (mobile keeps
+ * the default sky).
  */
 
 type Palette = {
@@ -32,6 +35,7 @@ const c = (r: number, g: number, b: number) => Color4.create(r, g, b, 1)
 
 /** 14:00, in seconds (scene.json skyboxConfig.fixedTime holds the same, for before the code runs) */
 const TIME = 14 * 3600
+const DAY = 24 * 3600
 const SUN_DIR = Vector3.create(-0.4, -0.8, 0.45)
 
 export const LOBBY_SKY: Palette = {
@@ -83,13 +87,16 @@ export function settleSky(k: number, ms: number) {
   }, k < 1 ? CLOUDS_WHIRL : CLOUDS_SPEED)
 }
 
-export function setSky(p: Palette, cloudsSpeed = CLOUDS_SPEED) {
+/** (`sunFree`: the sun goes where the sky's clock puts it, not fixed at SUN_DIR) */
+export function setSky(p: Palette, cloudsSpeed = CLOUDS_SPEED, sunFree = false) {
   Skybox.createOrReplace(engine.RootEntity, {
     skyColors: { zenith: g(p.zenith), horizon: g(p.horizon), nadir: g(p.nadir), rim: g(p.rim) },
     clouds: { opacity: 0.9, speed: cloudsSpeed, color: g(p.clouds) }
   })
   EnvironmentFog.createOrReplace(engine.RootEntity, { color: g(p.fog), density: p.fogDensity })
-  Sun.createOrReplace(engine.RootEntity, { color: g(p.sun), intensity: p.sunIntensity, visible: true, direction: SUN_DIR })
+  Sun.createOrReplace(engine.RootEntity, {
+    color: g(p.sun), intensity: p.sunIntensity, visible: true, direction: sunFree ? undefined : SUN_DIR
+  })
 }
 
 const VICTORY_SKY: Palette = {
@@ -194,6 +201,34 @@ function mixPalette(a: Palette, b: Palette, k: number): Palette {
   }
 }
 
+/**
+ * The sky turning once round the day: its clock moved on half a day at the calm's start and again `stepMs` later,
+ * forwards (the client sweeps the sky through the times in between in one go, about a quarter of a day a second, so
+ * each half takes about 2 s)
+ */
+const TURN = { steps: 2, stepMs: 2500 }
+/** the time the sky's clock was last set to */
+let clock = TIME
+
+/** How long the calm opening this phase has been going (ms), or -1 outside one (or not in the arena's fight). */
+function calmMs() {
+  const ph = partyPhase()
+  if ((ph !== Phase.P2 && ph !== Phase.P3) || currentPlace() !== 'arena' || !inParty()) return -1
+  const ms = serverNow() - (party()?.phaseStartedAt ?? 0)
+  return ms >= 0 && ms < FIGHT_TIMING.switchMs ? ms : -1
+}
+
+/** The sky's clock `ms` into a calm (-1: none, back to the afternoon by the shorter way round). */
+function turnClock(ms: number) {
+  const step = ms < 0 ? TURN.steps : Math.min(TURN.steps, Math.floor(ms / TURN.stepMs) + 1)
+  const want = (TIME + (step * DAY) / TURN.steps) % DAY
+  if (want === clock) return
+  const forward = (want - clock + DAY) % DAY
+  const transitionMode = forward <= DAY / 2 ? TransitionMode.TM_FORWARD : TransitionMode.TM_BACKWARD
+  SkyboxTime.createOrReplace(engine.RootEntity, { fixedTime: want, transitionMode })
+  clock = want
+}
+
 export function setupSky() {
   SkyboxTime.createOrReplace(engine.RootEntity, { fixedTime: TIME })
   setSky(LOBBY_SKY)
@@ -202,6 +237,7 @@ export function setupSky() {
   let to = LOBBY_SKY
   let since = 0
   let acc = 0
+  let turning = false
   engine.addSystem(function skySystem(dt: number) {
     acc += dt
     if (acc < STEP) return
@@ -209,8 +245,12 @@ export function setupSky() {
     // (the drop's entrance has the sky meanwhile: settleSky, ending on the afternoon's)
     if (dropping()) {
       shown = from = to = LOBBY_SKY
+      turning = false
+      turnClock(-1)
       return
     }
+    const ms = calmMs()
+    turnClock(ms)
     const target = currentPlace() === 'arena' && inParty() ? phaseSky(partyPhase()) : LOBBY_SKY
     const now = Date.now()
     if (target !== to) {
@@ -218,9 +258,10 @@ export function setupSky() {
       to = target
       since = now
     }
-    if (shown === to) return
+    if (shown === to && turning === ms >= 0) return
+    turning = ms >= 0
     const k = Math.min(1, (now - since) / BLEND_MS)
     shown = k >= 1 ? to : mixPalette(from, to, k)
-    setSky(shown)
+    setSky(shown, turning ? CLOUDS_WHIRL : CLOUDS_SPEED, turning)
   })
 }

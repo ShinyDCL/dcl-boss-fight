@@ -186,8 +186,8 @@ export function setImmune(on: boolean) {
   Boss.getMutable(bossEnt).immune = on
 }
 
-/** Headphones on: the shield goes up, three amps appear round the floor (`say`: announce it). */
-export function shieldUp(n: number, now: number, say = true) {
+/** Headphones on: the shield goes up, three amps appear round the floor, announced. */
+export function shieldUp(n: number, now: number) {
   const hp = SHIELD.ampHp + SHIELD.ampPerExtra * Math.max(0, n - 1)
   const a = Amps.getMutable(ampsEnt)
   a.active = true
@@ -196,7 +196,7 @@ export function shieldUp(n: number, now: number, say = true) {
   a.pts = ampPositions(Math.floor(Math.random() * 360))
   Boss.getMutable(bossEnt).shielded = true
   shieldUpAt = now
-  if (say) announce(TEXT.shield[0], TEXT.shield[1], 2)
+  announce(TEXT.shield[0], TEXT.shield[1], 2)
   log('shield up')
 }
 
@@ -210,6 +210,11 @@ function shieldDown(now: number, popped: boolean) {
     announce(TEXT.stagger[0], TEXT.stagger[1], 3)
   } else announce(TEXT.burst[0], TEXT.burst[1], 4)
   log('shield down', popped ? '(popped)' : '(burst)')
+}
+
+/** The shield is next due at `at` (phase 2's first: once the phase's calm is over). */
+export function shieldFrom(at: number) {
+  shieldUpAt = shieldDownAt = at - SHIELD.againMs
 }
 
 /** Whether the shield is due again in phase 2 (it went down long enough ago). */

@@ -20,8 +20,10 @@ import { bossPose, partyPhase, serverNow } from './state'
  *   little stage (arena:Stage) meanwhile. Red wins over everything: a tile that is red, falling or coming back shows
  *   no light show, and no footsteps light its keys (src/client/keys.ts)
  * - the light show, like an RGB keyboard's effects, for the big moments (a player landing on the way in lights the
- *   keys themselves: src/client/keys.ts landingRipple): the fight starting (a rainbow ripple swirling out from the middle), phases 2 and 3 (a ripple out from the panda in the
- *   phase's colour - its sky's hue: src/client/sky.ts - then tiles twinkling in it), victory (three rainbow ripples
+ *   keys themselves: src/client/keys.ts landingRipple): the fight starting (a rainbow ripple swirling out from the middle,
+ *   begun in the way in's last shot: src/client/drop.ts), phases 2 and 3 (a ripple out from the panda in the
+ *   phase's colour - its sky's hue: src/client/sky.ts - then tiles twinkling in it, 5 s in all: the phase's calm,
+ *   shared/fight.ts FIGHT_TIMING.switchMs, lasts as long), victory (three rainbow ripples
  *   from the panda, then rainbow twinkles)
  * A tile is lit by swapping its one material for the lit keys' look (src/client/keyLook.ts); a new paint shows a few
  * frames late, which a ripple and a warning can take. Only tiles whose look
@@ -47,6 +49,8 @@ let acc = 0
 type Show = { kind: 'ripple' | 'rainbow' | 'twinkle'; at: number; x: number; z: number; color: Color3; until: number }
 let shows: Show[] = []
 let lastPhase = -1
+/** the fight's light show already began in the way in's last shot (it doesn't start again when the fight does) */
+let fightShowEarly = false
 
 function find() {
   tiles = []
@@ -94,7 +98,7 @@ function startShows(ph: number, now: number) {
   if (ph === Phase.P2 || ph === Phase.P3) {
     const color = stageHue(ph - Phase.P1)
     shows.push({ kind: 'ripple', at: now, x: b.x, z: b.z, color, until: now + 3000 })
-    shows.push({ kind: 'twinkle', at: now + 1200, x: b.x, z: b.z, color, until: now + 6000 })
+    shows.push({ kind: 'twinkle', at: now + 1200, x: b.x, z: b.z, color, until: now + 5000 })
   }
   if (ph === Phase.VICTORY) {
     for (let i = 0; i < 3; i++) {
@@ -102,6 +106,13 @@ function startShows(ph: number, now: number) {
     }
     shows.push({ kind: 'twinkle', at: now + 2500, x: b.x, z: b.z, color: Color3.White(), until: now + 12000 })
   }
+}
+
+/** The fight's light show, started a moment before the fight does (src/client/drop.ts: in the way in's last shot). */
+export function startFightShow() {
+  if (fightShowEarly || partyPhase() !== Phase.INTRO) return
+  fightShowEarly = true
+  startShows(Phase.P1, serverNow())
 }
 
 /** The light show's colour and glow on a tile now, or null. */
@@ -274,7 +285,8 @@ export function setupFloor() {
     const now = serverNow()
     const ph = partyPhase()
     if (ph !== lastPhase) {
-      if (lastPhase !== -1) startShows(ph, now)
+      if (lastPhase !== -1 && !(ph === Phase.P1 && fightShowEarly)) startShows(ph, now)
+      fightShowEarly = false
       lastPhase = ph
     }
     shows = shows.filter((s) => s.until > now)

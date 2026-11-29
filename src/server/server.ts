@@ -9,19 +9,21 @@ import { Heartbeat, Member, Party, Phase, SYNC, TIMING, canJoin, isCombat } from
 import { Target, attackFor, attacking, initAttacks, resetAttacks, stopAttack, tickAttacks } from './attacks'
 import {
   announce, bossDown, bossGrows, bossShare, clearShield, dizzy, initBoss, resetBoss, setImmune,
-  shieldDue, shieldUp, shielded, castSkill, stopChase, tickChase, tickSkills, tickShield
+  shieldDue, shieldFrom, shieldUp, shielded, castSkill, stopChase, tickChase, tickSkills, tickShield
 } from './fight'
 import { clearHorde, hordeActive, initHorde, minionNear, minionUp, startHorde, tickHorde } from './horde'
 import { PLACEHOLDER, lookUpName } from './names'
 
 /**
  * The Multiplayer Server: it runs the party and its fight. Players step onto the lobby's launch pad to join; the first
- * starts a countdown, and when it runs out everyone in the party goes to the arena, where Megapaw wakes (players
- * joining mid-fight go straight there, and the boss grows). The fight runs through three phases (shared/fight.ts) to a
+ * starts a countdown, and when it runs out everyone in the party goes to the arena, where Megapaw wakes once
+ * everyone's way in has reached its end (or after FIGHT_TIMING.introMaxMs; players joining mid-fight go straight
+ * there, and the boss grows). The fight runs through three phases (shared/fight.ts) to a
  * victory (no time limit: it goes on until the boss is down or everyone has left); then the party is emptied and everyone returns to the lobby. All the while the boss
  * attacks (attacks.ts), each player has three hearts (out of them, they sit out a moment and come back with all
- * three), and in phase 3 the boss calls its horde (horde.ts) and is immune until it is down. Clients only send intent
- * (join, leave, a skill cast here, that hit me); the server decides what it did. Names come from players' profiles
+ * three), and in phase 3 the boss calls its horde (horde.ts) and is immune until it is down. Phases 2 and 3 open
+ * with a calm (FIGHT_TIMING.switchMs): no attacks, the boss dancing on the spot. Clients only send intent
+ * (join, leave, a skill cast here, that hit me, my way in is done); the server decides what it did. Names come from players' profiles
  * (names.ts), not from them. It keeps nothing in Storage yet.
  */
 
@@ -48,6 +50,8 @@ const noTransform = new Set<string>()
 /** when the boss calls its next horde (phase 3), and whether one was out last tick */
 let nextHordeAt = 0
 let hordeWasOut = false
+/** the players whose way in has reached its end (the intro) */
+const ready = new Set<string>()
 
 const log = (...a: unknown[]) => console.log('[SERVER]', ...a)
 
@@ -123,6 +127,7 @@ function leave(address: string, why: string) {
   if (!m) return
   members.delete(address)
   seenAt.delete(address)
+  ready.delete(address)
   try {
     engine.removeEntity(m.entity)
   } catch {
@@ -253,8 +258,12 @@ function startFight(t: number) {
 /** The fight's tick, every phase alike (`tg`: the players still in); whether the horde is out. */
 function fightTick(t: number, dt: number, ph: Phase, tg: Target[]) {
   tickShield(t)
-  tickAttacks(t, ph - Phase.P1, tg, dizzy(t) || hordeActive(), shielded())
-  tickChase(dt, t, tg.map((v) => v.address), positionOf, attacking())
+  // the calm at a new phase's start: an attack on stops, the next waits for its end, the boss stays where it is
+  const calmEnd = Party.get(partyEnt).phaseStartedAt + FIGHT_TIMING.switchMs
+  const calm = ph !== Phase.P1 && t < calmEnd
+  if (calm) stopAttack(t, calmEnd - t)
+  else tickAttacks(t, ph - Phase.P1, tg, dizzy(t) || hordeActive(), shielded())
+  tickChase(dt, t, tg.map((v) => v.address), positionOf, calm || attacking())
   tickSkills(t)
   const out = tickHorde(dt, t, tg)
   if (hordeWasOut && !out) {
@@ -296,12 +305,21 @@ function tick(t: number, dt: number) {
       if (!members.size) setPhase(Phase.IDLE)
       else if (elapsed >= TIMING.countdownMs) {
         resetBoss(members.size)
+        ready.clear()
+        Party.getMutable(partyEnt).goAt = 0
         setPhase(Phase.INTRO)
       }
       break
-    case Phase.INTRO:
-      if (elapsed >= FIGHT_TIMING.introMs) startFight(t)
+    case Phase.INTRO: {
+      // everyone's way in at its end (or waited for long enough): the last shot, then the fight
+      const all = [...members.keys()].every((a) => ready.has(a))
+      if (!party.goAt && (all || elapsed >= FIGHT_TIMING.introMaxMs)) {
+        Party.getMutable(partyEnt).goAt = t + FIGHT_TIMING.revealMs
+        log('intro over', all ? 'everyone ready' : 'waited too long', 'after', elapsed, 'ms')
+      }
+      if (party.goAt && t >= party.goAt) startFight(t)
       break
+    }
     case Phase.P1:
     case Phase.P2:
     case Phase.P3: {
@@ -315,12 +333,14 @@ function tick(t: number, dt: number) {
       } else if (ph === Phase.P1 && bossShare() <= 2 / 3) {
         setPhase(Phase.P2)
         announce(TEXT.p2[0], TEXT.p2[1], 1)
-        shieldUp(members.size, t, false)
-      } else if (ph === Phase.P2 && bossShare() <= 1 / 3 && !shielded()) {
+        // its first shield once the calm is over
+        shieldFrom(t + FIGHT_TIMING.switchMs)
+      } else if (ph === Phase.P2 && bossShare() <= 1 / 3 && !shielded() && elapsed > FIGHT_TIMING.switchMs) {
+        // (not in the calm: its first shield has to go up first)
         setPhase(Phase.P3)
         announce(TEXT.p3[0], TEXT.p3[1], 1)
-        // its horde a moment after the phase's announcement
-        nextHordeAt = t + 3000
+        // its horde once the phase's calm is over
+        nextHordeAt = t + FIGHT_TIMING.switchMs
       } else if (ph === Phase.P2 && shieldDue(t)) shieldUp(members.size, t)
       else if (ph === Phase.P3 && !out && t >= nextHordeAt) {
         startHorde(members.size, t)
@@ -342,7 +362,7 @@ export function startServer() {
   Heartbeat.create(hbEnt, { at: Date.now() })
   syncEntity(hbEnt, [Heartbeat.componentId], SYNC.heartbeat)
   partyEnt = engine.addEntity()
-  Party.create(partyEnt, { phase: Phase.IDLE, phaseStartedAt: Date.now(), runId: 0, fightStartedAt: 0 })
+  Party.create(partyEnt, { phase: Phase.IDLE, phaseStartedAt: Date.now(), runId: 0, fightStartedAt: 0, goAt: 0 })
   syncEntity(partyEnt, [Party.componentId], SYNC.party)
   initBoss()
   initAttacks()
@@ -352,6 +372,10 @@ export function startServer() {
   room.onMessage('leave', guard('leave', (_d, ctx) => ctx && leave(ctx.from.toLowerCase(), 'left')))
   room.onMessage('skill', guard('skill', (d, ctx) => ctx && onSkill(ctx.from.toLowerCase(), ctx.from, d)))
   room.onMessage('hurt', guard('hurt', (d, ctx) => ctx && onHurt(ctx.from.toLowerCase(), d)))
+  room.onMessage('ready', guard('ready', (_d, ctx) => {
+    const address = ctx?.from.toLowerCase()
+    if (address && members.has(address) && phase() === Phase.INTRO) ready.add(address)
+  }))
 
   engine.addSystem(guard('tick', () => {
     const t = Date.now()

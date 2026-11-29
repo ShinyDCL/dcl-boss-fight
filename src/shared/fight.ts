@@ -115,14 +115,22 @@ export const HORDE = {
 export const DIZZY_DAMAGE = 2
 
 export const FIGHT_TIMING = {
-  /** the party drops in (src/client/drop.ts: the flash, the fall, the landing, the boss's entrance), then it wakes */
-  introMs: 14000,
-  victoryMs: 14000
+  /** the party drops in (src/client/drop.ts: the flash, the fall, the landing, the boss's entrance), each player's
+   * camera held on the boss at its end till everyone's way in has got there; then the last shot (behind the player)
+   * for revealMs and the fight starts. Nobody waits longer than introMaxMs in: a way in takes about 10 s (measured in a
+   * local preview), and the rest get 4 s more */
+  introMaxMs: 14000,
+  revealMs: 1600,
+  victoryMs: 14000,
+  /** the calm at the start of phases 2 and 3: no attacks, the panda only dances, the keyboard's light show
+   * (src/client/floor.ts: 5 s) plays out and the sky turns (src/client/sky.ts); then the attacks start again (and in
+   * phase 2 its headphones shield goes up) */
+  switchMs: 5000
 }
 
 export const TEXT = {
   wake: ['DEFEAT MEGAPAW!', ''],
-  p2: ['PHASE 2', 'Headphones on - pop the three hearts!'],
+  p2: ['PHASE 2', ''],
   p3: ['PHASE 3', 'Finish it off!'],
   shield: ['HEADPHONES ON', 'Pop the three hearts!'],
   stagger: ['DIZZY!', 'It stopped - hit it now!'],

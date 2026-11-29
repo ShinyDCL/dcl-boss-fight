@@ -46,7 +46,9 @@ export const Party = engine.defineComponent('boss::Party', {
   /** counts up with every countdown, so clients can tell one party from the next */
   runId: Schemas.Int,
   /** the first strike (server time) */
-  fightStartedAt: Schemas.Int64
+  fightStartedAt: Schemas.Int64,
+  /** when the fight starts (server time), set once every player's way in has reached its end (0 until then) */
+  goAt: Schemas.Int64
 })
 
 /** The boss (one, sync id SYNC.boss): its health, its shield, immune (while its horde is out), dizzy until (server

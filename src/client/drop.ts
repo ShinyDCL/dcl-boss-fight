@@ -6,16 +6,18 @@ import {
 import { Color3, Color4, Quaternion, Vector2, Vector3 } from '@dcl/sdk/math'
 import { movePlayerTo } from '~system/RestrictedActions'
 
-import { BOSS, TEXT } from '../shared/fight'
+import { BOSS, FIGHT_TIMING, TEXT } from '../shared/fight'
 import { ARENA } from '../shared/layout'
+import { room } from '../shared/messages'
 import { Phase } from '../shared/schemas'
 import { state as flash } from '../ui/Flash'
 import { state as letterbox } from '../ui/Letterbox'
 import { showAnnounce } from './fightHud'
+import { startFightShow } from './floor'
 import { landingRipple } from './keys'
 import { confettiBurst } from './fx'
 import { LOBBY_SKY, setSky, settleSky } from './sky'
-import { party } from './state'
+import { party, serverNow } from './state'
 
 /**
  * The way into the arena, a little cinematic. When the party goes (the countdown ran out, or a late joiner steps on
@@ -24,16 +26,18 @@ import { party } from './state'
  *    hidden floor; the flash holds until they are there, then the floor goes, and once they are falling the flash
  *    clears, so neither the move nor a standing start shows
  * 2. they fall through the sky, unable to move, glitter left behind them and a ring of speed lines racing up round
- *    them, while a camera in front of them, at their face's height, sways from side to side watching them (fixed to
- *    the player, so it keeps up with them exactly: placed from their position each frame, it lagged a frame and they
- *    seemed to shake)
+ *    them, while a camera in front of them, at their face's height, watches them (fixed to the player, so it keeps up
+ *    with them exactly: placed from their position each frame, it lagged a frame and they seemed to shake)
  * 3. past the speed lines' bottom they are gone, and the camera cuts to high above them, watching them land (a puff
  *    of pink dust, and the keys lighting up in a rainbow ring racing out from them)
  * 4. the boss's entrance (only for the party's way in, not for a late joiner: the fight is on): quick cuts round
  *    Megapaw, a glow turning round it and confetti, while the sky flashes through candy colours and its clouds whirl,
- *    settling back to day; the last shot closes in on its head from the front, the whole head in view
- * 5. the camera behind them shows the boss, then the player's own camera (turned to look up at it) and controls come
- *    back, and the call to fight goes up across the screen
+ *    settling back to day; the last shot closes in on its head from the front, the whole head in view, and holds
+ *    there till everyone's way in has got that far (the server is told, and says when the fight starts:
+ *    shared/fight.ts FIGHT_TIMING)
+ * 5. the camera behind them shows the boss, and once it has pulled back the fight's light show starts on the keys
+ *    (src/client/floor.ts); as the fight starts the player's own camera (turned to look up at the boss) and controls
+ *    come back, and the call to fight goes up across the screen, with the fight's HUD (src/client/fightHud.ts)
  * Black cinema bars slide in at the top and bottom of the screen from the moment they start falling to the end
  * (src/ui/Letterbox.tsx).
  * Everything is released by a deadline too, so nobody is ever left stuck in a cinematic.
@@ -67,9 +71,8 @@ const FALLING_M = 0.4
 const FALLING_MAX_MS = 800
 /** the player's position is this far over their feet */
 const FEET = 0.8
-/** the fall's camera: this far in front of the player, this far over their position; it sways this many degrees
- * either side of straight in front, once every periodMs */
-const ORBIT = { radius: 3.4, up: 0.3, sway: 65, periodMs: 6000 }
+/** the fall's camera: this far in front of the player, this far over their position */
+const ORBIT = { radius: 3.4, up: 0.3 }
 /** the flash's colours: white-hot at its peak, then pink, fading out through lilac; the burst's widest (UI px) */
 const FLASH = {
   hot: { r: 1, g: 0.93, b: 0.97 }, pink: { r: 1, g: 0.56, b: 0.82 }, lilac: { r: 0.72, g: 0.6, b: 1 }, burst: 2600
@@ -77,9 +80,11 @@ const FLASH = {
 /** the top camera: this high over the arena */
 const TOP_HIGH = 13
 /** after landing: the top shot holds this long (the keys' rings of light out from the landing: src/client/keys.ts
- * landingRipple), then the boss reveal this long */
+ * landingRipple); the boss reveal lasts till the fight starts (a late joiner's this long), the fight's light show starting
+ * this far into it (its camera has pulled back by then: cams.reveal's transition) */
 const TOP_HOLD_MS = 1700
 const REVEAL_MS = 1400
+const REVEAL_SHOW_MS = 800
 /** the reveal's camera: this far behind the player, this high over them; it and the player's own camera after it look
  * at this point on the boss (its head) */
 const REVEAL = { back: 6, up: 2.4, lookUp: 3.5 * BOSS.scale }
@@ -97,8 +102,9 @@ const CUTS = [
   { angle: 0, dist: 10, high: 0.6 },
   { angle: 140, dist: 20, high: 14 }
 ]
-/** the last shot, on its head from in front (the player's side): held `ms`, the camera this far from its head's middle
- * easing in to `near` (full size: far enough that the whole head is in view), a little over it; the panda's head's
+/** the last shot, on its head from in front (the player's side): over `ms` the camera eases from this far from its
+ * head's middle in to `near` (full size: far enough that the whole head is in view), a little over it, then holds
+ * there till the server says the fight is coming; the panda's head's
  * middle over its own (full size: asset_pipeline/models/boss.py HEAD) */
 const HEAD_SHOT = { ms: 1700, far: 15.5, near: 13.5, up: 0.4 }
 const HEAD_UP = 3.25
@@ -138,6 +144,8 @@ let cut = 0
 let cutSpots: Vector3[] = []
 /** what the cut camera looks at (moved per cut) */
 let cutTarget: Entity | null = null
+/** the server has been told this way in reached its end */
+let toldReady = false
 let enter: (() => void) | null = null
 
 /** Whether the drop is under way (the place's other checks wait). */
@@ -377,16 +385,15 @@ function jump() {
   // the party's way in (not a late joiner's): the boss's entrance after the landing
   entrance = party()?.phase === Phase.INTRO
   skyAt = 0
-  placeOrbit(0)
   useCamera(cams.orbit)
 }
 
-/** The fall's camera, `ms` into the fall: in front of the player (they face the boss) at their face's height, swaying
- * side to side; fixed to the player (its place is in the player's own frame). */
-function placeOrbit(ms: number) {
-  if (!cams.orbit) return
-  const a = Math.sin((ms / ORBIT.periodMs) * Math.PI * 2) * ORBIT.sway * (Math.PI / 180)
-  Transform.getMutable(cams.orbit).position = Vector3.create(Math.sin(a) * ORBIT.radius, ORBIT.up, Math.cos(a) * ORBIT.radius)
+/** Whether the last shot can start: the fight is starting in about its length (everyone was ready), or it is on (or
+ * there's no party). */
+function revealDue() {
+  const p = party()
+  if (!p || p.phase !== Phase.INTRO) return true
+  return p.goAt > 0 && serverNow() >= p.goAt - FIGHT_TIMING.revealMs
 }
 
 /**
@@ -418,7 +425,6 @@ function step(now: number) {
     // under the full flash until they are at the top of the fall; then the floor goes at once, and the flash clears
     // once they are falling (never on them standing there)
     flashAfter(now)
-    placeOrbit(sinceMove)
     if (!arrivedAt && (Vector3.distance(p, topAt) < ARRIVED_M || sinceMove > ARRIVE_MAX_MS)) {
       arrivedAt = now
       setTopFloor(null)
@@ -430,7 +436,6 @@ function step(now: number) {
 
   if (stage === 'fall') {
     if (p.y > FALL.bottom + 5) seenFalling = true
-    placeOrbit(sinceMove)
     glitter(seenFalling, p)
     // past the speed lines' bottom: they go, the camera cuts to high above them
     if (seenFalling && p.y < FALL.bottom - 1) {
@@ -471,19 +476,30 @@ function step(now: number) {
       return
     }
     const ms = since - CUTS.length * CUT_MS
-    if (ms >= HEAD_SHOT.ms) {
-      startReveal(p, now)
-      return
-    }
     if (cut !== CUTS.length) {
       cut = CUTS.length
       showAura(false)   // the head shot: no glow in the way
+    }
+    if (ms >= HEAD_SHOT.ms) {
+      // at the end: tell the server, hold on the boss till it says the fight is coming
+      if (!toldReady) {
+        toldReady = true
+        void room.send('ready', {})
+      }
+      if (revealDue()) {
+        startReveal(p, now)
+        return
+      }
     }
     headShot(ms, p)
     return
   }
 
-  if (stage === 'reveal' && since > REVEAL_MS) handBack()
+  if (stage === 'reveal') {
+    if (entrance && since > REVEAL_SHOW_MS) startFightShow()
+    // back to them as the fight starts (a late joiner's is on already)
+    if (since > REVEAL_MS && party()?.phase !== Phase.INTRO) handBack()
+  }
 }
 
 /** The boss's entrance: quick cuts round it (from the player's side first), the glow turning round it. */
@@ -496,6 +512,7 @@ function startEntrance(p: Vector3, now: number) {
     return Vector3.create(BOSS.x + Math.sin(a) * d, ARENA.y + c.high * BOSS.scale, BOSS.z + Math.cos(a) * d)
   })
   cut = 0
+  toldReady = false
   placeCut(0)
   useCamera(cams.cut)
   showAura(true)
@@ -541,7 +558,10 @@ function startReveal(p: Vector3, now: number) {
 
 export function setupDrop() {
   cams.orbit = camera(72, 0.2, engine.PlayerEntity)
-  Transform.getMutable(cams.orbit).parent = engine.PlayerEntity
+  // in front of the player (they face the boss) at their face's height, in the player's own frame
+  const t = Transform.getMutable(cams.orbit)
+  t.parent = engine.PlayerEntity
+  t.position = Vector3.create(0, ORBIT.up, ORBIT.radius)
   cams.top = camera(60, 0.6, engine.PlayerEntity)
   cutTarget = engine.addEntity()
   Transform.create(cutTarget, { position: Vector3.create(BOSS.x, BOSS.y, BOSS.z) })
