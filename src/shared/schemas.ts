@@ -120,7 +120,9 @@ export const Member = engine.defineComponent('boss::Member', {
   damage: Schemas.Int,
   /** health left (shared/attacks.ts HP), and knocked out until (server time; 0: in) */
   hp: Schemas.Int,
-  outUntil: Schemas.Int64
+  outUntil: Schemas.Int64,
+  /** their shield (shared/fight.ts SKILLS: the Shield) is up until (server time; 0: none) */
+  shieldUntil: Schemas.Int64
 })
 
 /** Explicit sync ids of the singletons. */

@@ -4,7 +4,8 @@ import { ARENA } from './layout'
  * Every number the boss fight is tuned by, shared by the server (the rules) and the clients (visuals). The fight:
  * MEGAPAW, a giant rave panda, stands in the middle of the arena's floor; the party takes it down (no time limit),
  * while it stomps after one of them (a new one every so often, at random), in three phases:
- * - phase 1: cast skills at it, each aimed with a circle on the floor (SKILLS: the Shockwave, the Lightning)
+ * - phase 1: cast skills at it, each aimed with a circle on the floor (SKILLS: the Shockwave, the Lightning, the
+ *   Spikes), or put up a shield round yourself (the Shield)
  * - phase 2 (at 2/3 of its health): headphones on - a bubble shield (no damage gets through), held up by three heart
  *   amps floating round the floor; popping all three drops the shield and leaves it dizzy
  * - phase 3 (at 1/3): the last stretch; it calls its horde of evil keycaps and is immune until every one is down
@@ -60,10 +61,12 @@ export const HP = {
 }
 
 /**
- * The players' skills, each on a number key (1, 2: src/client/skills.ts), aimed with a circle on the floor (up to
+ * The players' skills, each on a number key (1 to 4: src/client/skills.ts), aimed with a circle on the floor (up to
  * `range` from the player, the circle `radius`): it lands `delayMs` after it is cast; the boss takes `damage` if its
- * feet are in the circle then (its centre within radius + BOSS_REACH), any heart amp in it `amp`. Again after
- * `cooldownMs`. Their index is their kind in the messages.
+ * feet are in the circle then (its centre within radius + BOSS_REACH), any heart amp in it `amp`, any of the horde in
+ * it is taken out. Again after `cooldownMs`. A skill with `shieldMs` is not aimed: it puts a shield round the caster
+ * for that long instead, which every hit but a fall leaves them unhurt by (and unpushed). Their index is their kind in
+ * the messages.
  */
 export type Skill = {
   name: string
@@ -73,12 +76,17 @@ export type Skill = {
   damage: number
   amp: number
   cooldownMs: number
+  shieldMs?: number
 }
 export const SKILLS: Skill[] = [
   /** the Shockwave: pink shockwaves bursting out where it lands, lightning round its middle */
   { name: 'SHOCKWAVE', range: 24, radius: 4, delayMs: 250, damage: 160, amp: 60, cooldownMs: 7000 },
   /** the Lightning: a thick bolt from the sky, dark smoke spreading over the floor */
-  { name: 'LIGHTNING', range: 30, radius: 3, delayMs: 350, damage: 260, amp: 90, cooldownMs: 12000 }
+  { name: 'LIGHTNING', range: 30, radius: 3, delayMs: 350, damage: 260, amp: 90, cooldownMs: 12000 },
+  /** the Spikes: rings of green spikes shooting up out of the floor, one ring after another, racing outwards */
+  { name: 'SPIKES', range: 24, radius: 3.5, delayMs: 200, damage: 110, amp: 45, cooldownMs: 9000 },
+  /** the Shield: a blue bubble round the caster */
+  { name: 'SHIELD', range: 0, radius: 0, delayMs: 0, damage: 0, amp: 0, cooldownMs: 20000, shieldMs: 4000 }
 ]
 /** how far past a circle's edge the boss's centre may be and still be caught (its feet reach out this far) */
 const BOSS_REACH = 2

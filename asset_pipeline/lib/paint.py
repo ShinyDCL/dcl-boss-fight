@@ -224,7 +224,50 @@ def model_textures():
         # the boss's tornadoes: their brush strokes (on their inner sheet), and their deep blue sheets of wind
         "tornado": tornado_strokes_map(),
         "tornado_core": tornado_column(),
+        # the players' Spikes skill's crystal spike
+        "spike": spike_crystal(),
     }
+
+
+def _noise(rng, w, h, gw, gh):
+    """Smooth value noise (0..1) over w x h pixels, from a gw x gh grid of random values."""
+    g = rng.random((gh + 1, gw + 1))
+    x, y = coords(w, h, 0, gw, 0, gh)
+    x0, y0 = np.minimum(x.astype(int), gw - 1), np.minimum(y.astype(int), gh - 1)
+    fx, fy = x - x0, y - y0
+    fx, fy = fx * fx * (3 - 2 * fx), fy * fy * (3 - 2 * fy)
+    top = g[y0, x0] * (1 - fx) + g[y0, x0 + 1] * fx
+    bot = g[y0 + 1, x0] * (1 - fx) + g[y0 + 1, x0 + 1] * fx
+    return top * (1 - fy) + bot * fy
+
+
+# the spike's greens, light to dark (electric: a white-hot lime to a deep green), and which each facet takes round it
+# (light and dark side by side)
+SPIKE_TONES = [hexc("b6ff5a"), hexc("7cff36"), hexc("39ff14"), hexc("1fcf0c"), hexc("0b8a06")]
+SPIKE_FACETS = (0, 3, 1, 4, 2, 3)
+
+
+def spike_crystal(w=192, h=512, seed=23):
+    """The Spikes' crystal spike's six facets side by side (models/arena.py spike: each facet its sixth across, its
+    height up), its point at the top: each facet its own electric green (SPIKE_FACETS), clouded lighter and darker,
+    bright lime-white wisps running up it, a little darker at its edges (so the facets part), glowing white-hot at its
+    foot."""
+    rng = np.random.default_rng(seed)
+    img = canvas(w, h, WHITE)
+    x, y = coords(w, h)
+    k = np.minimum((x * 6).astype(int), 5)
+    t = x * 6 - k
+    tone = np.array([SPIKE_TONES[i] for i in SPIKE_FACETS])[k]
+    cloud = 0.6 * _noise(rng, w, h, 10, 14) + 0.4 * _noise(rng, w, h, 20, 26)
+    col = tone * (0.78 + 0.45 * cloud[..., None])
+    col *= (0.82 + 0.18 * np.sin(np.pi * t))[..., None]
+    wisps = 0.65 * _noise(rng, w, h, 48, 5) + 0.35 * _noise(rng, w, h, 96, 9)
+    hi = np.clip((wisps - 0.56) / 0.2, 0, 1) * (0.35 + 0.65 * cloud)
+    col = col * (1 - hi[..., None] * 0.75) + hexc("efffc8") * hi[..., None] * 0.75
+    foot = np.clip((y - 0.78) / 0.22, 0, 1) ** 2 * 0.55
+    col = col * (1 - foot[..., None]) + hexc("f4ffd8") * foot[..., None]
+    img[..., :3] = np.clip(col, 0, 1)
+    return img
 
 
 # --- the arena's keycaps: dark slate caps with white legends, like a real keyboard ---------------------------------
@@ -690,13 +733,16 @@ def swirl(size=512):
 
 
 def skill_icons(size=256):
-    """The skills' icons for their slots at the bottom of the screen, side by side (the Shockwave's on the left, the
-    Lightning's on the right; the UI crops each), each filling its square: candy stickers like the rest of the game -
-    flat shapes in thick navy ink with a soft shadow under them and white glints, on a light lilac tile of halftone
-    dots (so the pink and the blue stand out)
+    """The skills' icons for their slots at the bottom of the screen, side by side in the skills' order (the Shockwave,
+    the Lightning, the Spikes, the Shield; the UI crops each), each filling its square: candy stickers like the rest of
+    the game - flat shapes in thick navy ink with a soft shadow under them and white glints, on a light lilac tile of
+    halftone dots (so the colours stand out)
     - Shockwave: a spiky pink star, lighter at its heart, white in the middle (the burst it makes)
-    - Lightning: a blue bolt striking down into a dark cloud"""
-    out = canvas(size * 2, size, WHITE, 1.0)
+    - Lightning: a blue bolt striking down into a dark cloud
+    - Spikes: a fan of five green spikes shooting up, the middle one tallest, a lighter streak up each
+    - Shield: a knight's shield in blue, its top edge dipping a little, straight sides curving in to a point at the
+      bottom, a light blue rim round it and a light blue star on it, a white glint"""
+    out = canvas(size * 4, size, WHITE, 1.0)
     # y runs down; the shapes drawn from -1 to 1, the tile reaching a little past that (room round them)
     x, y = coords(size, size, -1.2, 1.2, -1.2, 1.2)
     px = 3 / size
@@ -737,6 +783,39 @@ def skill_icons(size=256):
     for cx, cy, r in ((-0.24, 0.56, 0.1), (0.16, 0.6, 0.08)):                 # lighter lumps on its top
         blend(img, cover(sd_circle(x, y, cx, cy, r), px) * 0.8, hexc("6e6690"))
     glints(img, ((-0.66, -0.6, 0.15), (0.64, -0.2, 0.11)))
-    out[:, size:] = img
+    out[:, size:2 * size] = img
+    # the Spikes
+    img = tile()
+    fan = [(0.0, -0.95, 0.2), (-0.42, -0.6, 0.17), (0.42, -0.6, 0.17), (-0.78, -0.2, 0.14), (0.78, -0.2, 0.14)]
+
+    def spikes(a, b):
+        d = sd_box(a, b, 0.0, 0.82, 0.9, 0.1, 0.06)                # the floor they burst out of
+        for tx, ty, w in fan:
+            bx = tx * 0.55
+            d = np.minimum(d, sd_poly(a, b, [(tx, ty), (bx + w, 0.8), (bx - w, 0.8)]))
+        return d
+    sticker(img, spikes, hexc("3dff5a"))
+    for tx, ty, w in fan:                                            # a lighter streak up each
+        bx = tx * 0.55
+        blend(img, cover(sd_poly(x, y, [(tx, ty + 0.12), (bx + w * 0.3, 0.7), (bx - w * 0.15, 0.7)]), px) * 0.8,
+              hexc("c8ffc8"))
+    glints(img, ((-0.7, -0.78, 0.13),))
+    out[:, 2 * size:3 * size] = img
+    # the Shield
+    img = tile()
+
+    def crest(s):
+        """The shield's outline at size s: the top dipping a little to its middle, the sides straight down a way, then
+        curving in to the point (a curve from the side's foot, pulled on down, to the point)."""
+        top = [(-0.76 + 1.52 * t, -0.84 + 0.1 * math.sin(math.pi * t)) for t in np.linspace(0, 1, 9)]
+        side = [(0.76 * (1 - t * t), -0.05 + 1.0 * (2 * t * (1 - t) * 0.55 + t * t)) for t in np.linspace(0, 1, 11)]
+        side = [(0.76, -0.84)] + side
+        pts = top + side[1:] + [(-px_, py_) for px_, py_ in reversed(side[:-1])]
+        return [(px_ * s, py_ * s + 0.04 * (1 - s)) for px_, py_ in pts]
+    sticker(img, lambda a, b: sd_poly(a, b, crest(1.0)) - 0.03, hexc("9fd2ff"))
+    blend(img, cover(sd_poly(x, y, crest(0.8)), px), hexc("2f6fff"))
+    blend(img, cover(sd_star(x, y, 0, -0.1, 0.34, 0.15, n=5) - 0.02, px), hexc("9fd2ff"))
+    glints(img, ((-0.42, -0.46, 0.14), (0.72, 0.66, 0.11)))
+    out[:, 3 * size:] = img
     return out
 

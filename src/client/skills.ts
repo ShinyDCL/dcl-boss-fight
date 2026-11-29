@@ -18,10 +18,11 @@ import { boss, inParty, local, partyPhase } from './state'
 
 /**
  * The players' skills (shared/fight.ts SKILLS), each on its number key: press it and a warm white circle lies on
- * the floor where you look (up to its range from you), in a see-through warm white wall of light (Arena_WallAim); click to cast it there (its key again, or right-click: never
- * mind; the other skill's key: aim that one instead). It lands with its effects (src/client/skillFx.ts) - the server
- * decides what it hit, shown to whoever cast it; other players' skills show the same way. Their slots at the bottom of
- * the screen (src/ui/SkillBar.tsx: their icons) show them cooling down.
+ * the floor where you look (up to its range from you), in a see-through warm white wall of light (Arena_WallAim);
+ * click to cast it there (its key again, or right-click: never mind; another skill's key: aim that one instead). It
+ * lands with its effects (src/client/skillFx.ts) - the server decides what it hit, shown to whoever cast it; other
+ * players' skills show the same way. The Shield is not aimed: its key puts it up at once (src/client/shields.ts).
+ * Their slots at the bottom of the screen (src/ui/SkillBar.tsx: their icons) show them cooling down.
  */
 
 const TEX = 'assets/scene/models/textures/fx_rings.png'
@@ -32,9 +33,11 @@ const FLOOR = ARENA.y + 0.07
 const HIDDEN = Vector3.create(ARENA.x, ARENA.y - 30, ARENA.z)
 /** the slots' outline when not aimed: the navy ink of the game's stickers */
 const INK = { r: 0.14, g: 0.08, b: 0.32, a: 1 }
-const KEYS = [InputAction.IA_ACTION_3, InputAction.IA_ACTION_4]
+const KEYS = [InputAction.IA_ACTION_3, InputAction.IA_ACTION_4, InputAction.IA_ACTION_5, InputAction.IA_ACTION_6]
 /** the icon's height inside its slot's frame (the cooldown mask covers this much at most) */
 const SLOT_PX = 90
+/** the damage a skill did, floating up, in its colour (by kind: pink, blue, green) */
+const DAMAGE_COLORS = [Color4.create(1, 0.45, 0.5, 1), Color4.create(0.5, 0.8, 1, 1), Color4.create(0.45, 1, 0.45, 1)]
 
 /** the skill being aimed (SKILLS index), -1 none */
 let aiming = -1
@@ -130,6 +133,14 @@ function cast(kind: number) {
   void room.send('skill', { kind, x: target.x, z: target.z })
 }
 
+/** The Shield: up at once round the player (the server puts it up; every client draws it: src/client/shields.ts). */
+function raiseShield(kind: number) {
+  stopAiming()
+  cooldown[kind] = SKILLS[kind].cooldownMs / 1000
+  const p = Transform.getOrNull(engine.PlayerEntity)?.position ?? target
+  void room.send('skill', { kind, x: p.x, z: p.z })
+}
+
 function listen() {
   room.onMessage('skillCast', (d) => {
     if (d.from.toLowerCase() === local.address || currentPlace() !== 'arena' || !SKILLS[d.kind]) return
@@ -141,7 +152,7 @@ function listen() {
     const up = Vector3.create(d.x, ARENA.y + 4, d.z)
     if (d.kills > 0) floatText(Vector3.create(d.x, ARENA.y + 2.5, d.z), d.kills + ' DOWN', Color4.create(1, 0.88, 0.3, 1), 5)
     if (d.hit === 2) floatText(up, boss()?.immune ? 'IMMUNE' : 'SHIELDED', Color4.create(0.75, 0.6, 1, 1), 4)
-    else if (d.dmg > 0) floatText(up, String(d.dmg), d.kind ? Color4.create(0.5, 0.8, 1, 1) : Color4.create(1, 0.45, 0.5, 1), 7)
+    else if (d.dmg > 0) floatText(up, String(d.dmg), DAMAGE_COLORS[d.kind] ?? DAMAGE_COLORS[0], 7)
   })
 }
 
@@ -159,10 +170,16 @@ function drawBar() {
   bar.cooldown1 = secs(0)
   bar.shade2 = shade(1)
   bar.cooldown2 = secs(1)
+  bar.shade3 = shade(2)
+  bar.cooldown3 = secs(2)
+  bar.shade4 = shade(3)
+  bar.cooldown4 = secs(3)
   const f1 = frame(0)
   const f2 = frame(1)
+  const f3 = frame(2)
   if (bar.frame1.r !== f1.r || bar.frame1.b !== f1.b) bar.frame1 = f1
   if (bar.frame2.r !== f2.r || bar.frame2.b !== f2.b) bar.frame2 = f2
+  if (bar.frame3.r !== f3.r || bar.frame3.b !== f3.b) bar.frame3 = f3
 }
 
 export function setupSkills() {
@@ -179,7 +196,9 @@ export function setupSkills() {
     for (let k = 0; k < SKILLS.length; k++) {
       if (!inputSystem.isTriggered(KEYS[k], PointerEventType.PET_DOWN)) continue
       if (aiming === k) stopAiming()
-      else if (cooldown[k] <= 0) aiming = k
+      else if (cooldown[k] > 0) continue
+      else if (SKILLS[k].shieldMs) raiseShield(k)
+      else aiming = k
     }
     if (aiming >= 0 && inputSystem.isTriggered(InputAction.IA_SECONDARY, PointerEventType.PET_DOWN)) stopAiming()
     if (aiming < 0) return

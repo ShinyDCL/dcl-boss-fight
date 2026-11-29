@@ -10,8 +10,8 @@ static set for now: what stands in the arena all the time.
   each band of 3 rows shifted 3 keys along from the band before, so tile model k's rows show letters 3k..3k+2 of
   the three words
   The keys have no case round them and nothing under them: off their edge, or through a fallen tile, is a fall
-- Arena_Respawn: the respawn cloud off the south rim, up over the floor, where a player out of hearts waits (unable
-  to move) watching the fight until they are back in (src/client/hearts.ts); its flat top at its origin
+- Arena_Respawn: the respawn cloud off the south rim, up over the floor, where a knocked out player waits (unable
+  to move) watching the fight until they are back in (src/client/health.ts); its flat top at its origin
 - Arena_Pad: a jump pad, a round key printed with an arrow pointing up, on a glowing ring (src/client/arena.ts throws a player standing on it up); placed
   at arena_layout.PADS
 - Arena_KeyLit: one floor key a hair larger all round, its top the whole image: src/client/arena.ts lays copies over the keys
@@ -28,6 +28,9 @@ static set for now: what stands in the arena all the time.
 - Arena_WallDanger, Arena_WallAim: a see-through wall of light standing round a mark on the floor, red round the
   boss's warnings (src/client/attackFx.ts), warm white round the players' aiming circles (src/client/skills.ts):
   radius 1 and 1 m tall (the code scales it to the mark), on the origin
+- Arena_Spike: one crystal spike of the players' Spikes skill (src/client/skillFx.ts sprouts rings of them, scaled):
+  six flat glowing facets in electric greens (lighter and darker, cloudy: the Spike texture), rising from a short
+  collar to a point; 1 m tall, its foot on the origin
 - Arena_Tornado: the boss's tornado (src/client/tornado.ts moves them over the floor and turns them): two
   see-through sheets of wind along one smooth surface, splashing out over the floor at its foot, a column, flaring out
   into a crown at its top: the inner one painted with white and cyan brush strokes in a scatter of glitter winding up
@@ -546,6 +549,36 @@ def mark_wall(m, mat):
         m.add(bm, mat)
 
 
+def spike(m):
+    """A crystal spike, 1 m tall on the origin: six flat facets rising from a short collar to a point, in electric
+    greens (the Spike texture: each facet its own green, from a white-hot lime to a deep green, cloudy, with bright
+    wisps running up it)."""
+    b = G.lathe([(0.2, 0.0), (0.24, 0.16), (0.0, 1.0)], seg=6)
+    for e in b.edges:
+        e.smooth = False                     # crystal facets: flat
+    # each facet its sixth of the texture across (its corners at its edges, the point in its middle), its height up it
+    uv = b.loops.layers.uv.active
+    step = G.TAU / 6
+    for f in b.faces:
+        c = f.calc_center_median()
+        i = int((math.atan2(c.z, c.x) % G.TAU) / step)      # (its middle half way between two corners)
+        for lp in f.loops:
+            x, y, z = lp.vert.co
+            if math.hypot(x, z) < 1e-4:
+                t = 0.5
+            else:
+                t = ((math.atan2(z, x) % G.TAU) - i * step) / step
+                t = t + 6 if t < -0.01 else t
+            lp[uv].uv = ((i + min(1.0, max(0.0, t))) / 6, y)
+    m.add(b, "Spike")
+
+
+def build_spike(col):
+    m = G.Model("Arena_Spike")
+    spike(m)
+    return m.build(col)
+
+
 def build_mark_walls(col):
     out = []
     for name, mat in (("Arena_WallDanger", "WallDanger"), ("Arena_WallAim", "WallAim")):
@@ -626,5 +659,6 @@ def build_clouds(col):
 def build_all(col):
     return (build_tiles(col) + [build_pad(col), build_key_lit(col), build_respawn(col),
                                 build_decor(col), build_disco(col), build_clouds(col),
-                                build_stage(col), build_spiral(col)] + build_mark_walls(col) + build_tornado(col)
+                                build_stage(col), build_spiral(col), build_spike(col)] + build_mark_walls(col)
+            + build_tornado(col)
             + build_floaties(col))

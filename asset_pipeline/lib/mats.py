@@ -47,6 +47,7 @@ DEFS = {
     "Mirror": ("swatch", 0.0, 0.08, None),        # the disco balls' mirror tiles: metallic (METALLIC), reflecting the sky      # the light legends glow faintly; the dark bodies next to nothing
     "Tornado": ("tornado", 0.6, 0.5, "BLEND"),         # the boss's tornadoes' brush strokes and glitter
     "TornadoCore": ("tornado_core", 0.45, 0.5, "BLEND"),  # their see-through sheets of wind
+    "Spike": ("spike", 0.6, 0.4, None),           # the players' Spikes skill's crystal spikes, glowing electric green
 }
 
 INK_RGB = tuple(paint.INK)

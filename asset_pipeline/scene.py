@@ -173,7 +173,7 @@ for i in range(3):
     ent("arena:Copy Model %d" % i, (0, 0, 0), parent=copy, **scenery("Boss"), **HIDDEN)
 ent("arena:Decor", ARENA, **scenery("Arena_Decor"), **HIDDEN)
 ent("arena:Clouds", ARENA, **scenery("Arena_Clouds"), **HIDDEN)
-# the respawn cloud, off the floor's south edge and up over it (src/client/hearts.ts sends a player out of hearts there)
+# the respawn cloud, off the floor's south edge and up over it (src/client/health.ts sends a knocked out player there)
 R = AL.RESPAWN
 ent("arena:Respawn", (ax, ay + R["up"], az - AL.HZ - R["off"]), **glb("Arena_Respawn"), **HIDDEN)
 

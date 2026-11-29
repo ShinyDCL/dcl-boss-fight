@@ -17,8 +17,9 @@ import { bossPose, inParty, local, partyPhase, serverNow } from './state'
 /**
  * The local player's health (shared/attacks.ts HP; the server keeps it: Member.hp). This client tests its own player
  * against the boss's attack every frame (shared/attacks.ts hitAt; the horde's touches: horde.ts, falls: places.ts):
- * hit, the player is pushed away from it (and up, by a slam; not by a glitter star or a wall, which only sting; not by
- * the hit that knocks them out either, so they arrive on the respawn cloud standing still) and the server is told,
+ * hit (unless behind their shield: src/client/shields.ts; a fall gets through it), the player is pushed away from it
+ * (and up, by a slam; not by a glitter star or a wall, which only sting; not by the hit that knocks them out either,
+ * so they arrive on the respawn cloud standing still) and the server is told,
  * which takes what that hit takes (shared/attacks.ts damageOf). As it does a red frame flashes round the screen and
  * what was taken ("-25") pops up over the health bar. Not hurt again for a moment after. With no health left, or
  * fallen through the floor (sent there at once, not waiting for the server), they wait on the respawn cloud off the
@@ -77,7 +78,8 @@ function inFight() {
  */
 export function takeHit(src: number, id: number, from: { x: number; z: number; up: number } | null, kind = 0) {
   const now = Date.now()
-  if (!inFight() || amOut() || (src !== 1 && now - lastHitAt < HP.safeMs)) return false
+  if (!inFight() || amOut()) return false
+  if (src !== 1 && (now - lastHitAt < HP.safeMs || (me()?.shieldUntil ?? 0) > serverNow())) return false
   lastHitAt = now
   if (src === 1) fellAt = now
   void room.send('hurt', { src, id })

@@ -105,7 +105,7 @@ function join(address: string) {
     }
   } else noPosition(address, 'join')
   const entity = engine.addEntity()
-  Member.create(entity, { address, name: PLACEHOLDER, damage: 0, hp: HP.max, outUntil: 0 })
+  Member.create(entity, { address, name: PLACEHOLDER, damage: 0, hp: HP.max, outUntil: 0, shieldUntil: 0 })
   syncEntity(entity, [Member.componentId])
   members.set(address, { entity, name: PLACEHOLDER, lastSkillAt: SKILLS.map(() => 0), lastHitAt: 0 })
   seenAt.set(address, Date.now())
@@ -177,18 +177,19 @@ function refillHp() {
     if (!mm) continue
     mm.hp = HP.max
     mm.outUntil = 0
+    mm.shieldUntil = 0
   }
 }
 
 /** A player says the boss hurt them (src: 0 its attack `id`, 1 a fall through the floor, 2 keycap `id` of the
- * horde): health off (shared/attacks.ts damageOf), unless just hit (a fall counts anyway); with none left, they sit
- * out a while. */
+ * horde): health off (shared/attacks.ts damageOf), unless just hit or behind their shield (a fall counts anyway);
+ * with none left, they sit out a while. */
 function onHurt(address: string, d: { src: number; id: number }) {
   const m = members.get(address)
   const mm = m ? Member.getMutableOrNull(m.entity) : null
   const now = Date.now()
   if (!m || !mm || !isCombat(phase()) || mm.outUntil > now) return
-  if (d.src !== 1 && now - m.lastHitAt < HP.safeMs - 300) return
+  if (d.src !== 1 && (now - m.lastHitAt < HP.safeMs - 300 || mm.shieldUntil > now)) return
   const p = positionOf(address)
   let kind = 0
   if (d.src === 0) {
@@ -219,12 +220,13 @@ function onHurt(address: string, d: { src: number; id: number }) {
   mm.hp = Math.max(0, mm.hp - dmg)
   if (mm.hp === 0) {
     mm.outUntil = now + HP.outMs
+    mm.shieldUntil = 0
     log('out', m.name, d.src === 1 ? '(fell)' : '')
   }
 }
 
 /** A skill cast at (x, z): a known one, in the fight, off cooldown, on the floor and within reach of where the server
- * sees them. */
+ * sees them (the Shield: not aimed, up round them at once, not while they sit out). */
 function onSkill(address: string, from: string, d: { kind: number; x: number; z: number }) {
   const m = members.get(address)
   const skill = SKILLS[d.kind]
@@ -232,6 +234,13 @@ function onSkill(address: string, from: string, d: { kind: number; x: number; z:
   const now = Date.now()
   // (a little slack: the client's cooldown started when it sent the last one)
   if (now - m.lastSkillAt[d.kind] < skill.cooldownMs - 400) return
+  if (skill.shieldMs) {
+    const mm = Member.getMutableOrNull(m.entity)
+    if (!mm || mm.outUntil > now) return
+    m.lastSkillAt[d.kind] = now
+    mm.shieldUntil = now + skill.shieldMs
+    return
+  }
   if (Math.abs(d.x - ARENA.x) > 40 || Math.abs(d.z - ARENA.z) > 30) return
   const p = positionOf(address)
   if (p && Math.hypot(d.x - p.x, d.z - p.z) > skill.range + 3) {

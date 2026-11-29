@@ -1,5 +1,6 @@
 import {
-  Billboard, BillboardMode, engine, Entity, LightSource, Material, MaterialTransparencyMode, MeshRenderer,
+  Billboard, BillboardMode, engine, Entity, GltfContainer, LightSource, Material, MaterialTransparencyMode,
+  MeshRenderer,
   ParticleSystem, PBParticleSystem_BlendMode, PBParticleSystem_SimulationSpace, Transform
 } from '@dcl/sdk/ecs'
 import { Color3, Color4, Quaternion, Vector3 } from '@dcl/sdk/math'
@@ -12,13 +13,19 @@ import { ARENA } from '../shared/layout'
  * others' when the server tells them) - the impact exactly when it lands, not waiting for the server's word, which
  * only brings the damage. Sized for the panda (it stands over a skill's circle, hiding what lies on the floor under it,
  * so most of it rises or spreads out past it). Each piece is a glowing picture on a plane, moved, turned, grown and
- * faded frame by frame, then gone: the bolts and the burst in their own colours (AI-generated pictures),
+ * faded frame by frame, then gone (but the Spikes' spikes, which are models): the bolts and the burst in their own
+ * colours (AI-generated pictures),
  * the rings and the aiming circle white, tinted here (asset_pipeline/lib/paint.py).
  * - the Shockwave (pink): a big pink burst at the panda's waist and another lying on the floor, pink lightning close
  *   round the circle's middle, two shockwaves racing out just past its edge, a pink light flashing over the floor
  * - the Lightning (blue): a big blue bolt striking down from high above, full size from its first moment, striking
  *   again mirrored a moment later, two smaller ones beside it; a few big grey smoke clouds settling over the floor round
  *   it and thinning away there, a blue ring on the floor, a blue light flashing
+ * - the Spikes (green): rings of green crystal spikes (a model: Arena_Spike) shooting up out of the floor one ring
+ *   after another, very quickly, from the middle out to the circle's edge, small in the middle and bigger going out,
+ *   leaning outwards from their feet (the middle one upright), each spike drawing back down; a few green-shaded smoke
+ *   clouds settling over the circle (fewer and smaller than the Lightning's), a green ring racing out over the floor,
+ *   a green light flashing
  * At most one flash a skill (photosensitivity: well under 3 a second).
  */
 
@@ -28,6 +35,7 @@ const FLAT = Quaternion.fromEulerDegrees(90, 0, 0)
 const PINK = Color3.create(1, 0.35, 0.75)
 const LILAC = Color3.create(0.7, 0.45, 1)
 const BLUE = Color3.create(0.3, 0.65, 1)
+const GREEN = Color3.create(0.35, 1, 0.35)
 const PLAIN = Color3.create(1, 1, 1)
 /** the circle's colour, aiming and cast, for every skill: warm white (red is the boss's danger colour) */
 export const AIM = Color3.create(1, 0.93, 0.8)
@@ -57,7 +65,8 @@ type Piece = { e: Entity; look: Look; t0: number; dur: number; alpha: number; st
   kept: boolean }
 
 const live: Piece[] = []
-let smoke: Entity | null = null
+/** the smoke's emitters: the Lightning's grey, the Spikes' green */
+const smokes: Record<'grey' | 'green', Entity | null> = { grey: null, green: null }
 let light: Entity | null = null
 /** the circles marking where skills land, taken in turn: made up front, hidden, so their picture has loaded by the
  * time one shows (a fresh one would show as a blank white square for its first moments) */
@@ -111,7 +120,8 @@ const bolt = (uvs: number[], t0: number, dur: number, x: number, z: number, h: n
     alpha: (Math.floor(k * 7) % 2 === 0 ? 1 : dim) * (k < 0.6 ? 1 : 1 - smooth((k - 0.6) / 0.4))
   }), BillboardMode.BM_Y)
 
-/** A skill (its SKILLS index) at (x, z), cast now: its circle while it falls, then its impact as it lands. */
+/** A skill (its SKILLS index; an aimed one) at (x, z), cast now: its circle while it falls, then its impact as it
+ * lands. */
 export function skillFx(kind: number, x: number, z: number) {
   const skill = SKILLS[kind]
   const now = Date.now()
@@ -120,7 +130,8 @@ export function skillFx(kind: number, x: number, z: number) {
   const circle = circles[nextCircle++ % circles.length]
   piece(CIRCLE, now, skill.delayMs, () => ({ ...flat(x, z, 0, r * 2), alpha: 1 }), undefined, circle)
   if (kind === 0) shockwave(x, z, r, land)
-  else lightning(x, z, r, land)
+  else if (kind === 1) lightning(x, z, r, land)
+  else spikes(x, z, r, land)
 }
 
 function shockwave(x: number, z: number, r: number, land: number) {
@@ -160,31 +171,86 @@ function lightning(x: number, z: number, r: number, land: number) {
     ...flat(x, z, 0.1, r * 2 * (0.5 + 1.3 * out(k))), alpha: (1 - k) ** 1.5 * 0.8
   }))
   later(land, () => {
-    smokeOut(x, z, r)
+    smokeOut('grey', x, z, r)
     flashLight(x, z, BLUE, 170000)
   })
 }
 
-// --- smoke settling over the floor (one emitter, the latest strike's) ------------------------------------------
+/** the Spikes: rings this far apart in time (ms), each spike's whole life (up fast, held, back down), how tall at full
+ * size (m), how wide for its height (of the model's own shape), how far the outer ring leans out from upright (degrees;
+ * the inner ones less), the rings' spikes (from the middle out) and how far out each ring stands (of the circle's
+ * radius); the spikes (Arena_Spike) made up front, hidden, so they have loaded by the time they show, taken in turn
+ * (two casts' worth) */
+const SPIKES = {
+  gap: 70, life: 520, h: 3.5, wide: 0.4, lean: 24, rings: [1, 5, 8, 11], at: [0, 0.35, 0.68, 0.95], pool: 50
+}
+const SPIKE_MODEL = 'assets/scene/models/Arena_Spike.glb'
+const spikePool: Entity[] = []
+let nextSpike = 0
+/** the spikes showing: which, from when (ms, Date.now), how tall at full size */
+type Sprout = { e: Entity; t0: number; h: number }
+let sprouts: Sprout[] = []
+
+function spikes(x: number, z: number, r: number, land: number) {
+  SPIKES.rings.forEach((n, i) => {
+    const d = r * SPIKES.at[i]
+    const turn = Math.random() * Math.PI * 2
+    const lean = (SPIKES.lean * SPIKES.at[i] * Math.PI) / 180
+    for (let j = 0; j < n; j++) {
+      const a = turn + (j / n) * Math.PI * 2
+      const outward = Vector3.create(Math.cos(a), 0, Math.sin(a))
+      // its foot on its ring, leaning out from it (its top further out)
+      const up = Vector3.create(outward.x * Math.sin(lean), Math.cos(lean), outward.z * Math.sin(lean))
+      const e = spikePool[nextSpike++ % spikePool.length]
+      sprouts = sprouts.filter((s) => s.e !== e)
+      Transform.createOrReplace(e, {
+        position: Vector3.create(x + outward.x * d, FLOOR, z + outward.z * d),
+        rotation: Quaternion.fromToRotation(Vector3.Up(), up),
+        scale: Vector3.Zero()
+      })
+      // (small in the middle, bigger going out, each spike a little different)
+      const h = SPIKES.h * (0.6 + 0.6 * SPIKES.at[i]) * (0.8 + Math.random() * 0.4)
+      sprouts.push({ e, t0: land + i * SPIKES.gap, h })
+    }
+  })
+  piece(SHOCK(GREEN, 1.1), land, 600, (k) => ({
+    ...flat(x, z, 0.1, r * 2 * (0.2 + 0.9 * out(k))), alpha: (1 - k) ** 1.5
+  }))
+  later(land, () => {
+    smokeOut('green', x, z, r)
+    flashLight(x, z, GREEN, 140000)
+  })
+}
+
+// --- smoke settling over the floor (one emitter each look, the latest strike's) ---------------------------------
 // A few big clouds (an AI-generated picture of real smoke) over a flat patch of floor round the strike, barely
 // drifting (no gravity: they neither rise nor sink), half sunk into the floor so they lie on it, swelling a little as
-// they thin away.
-function smokeOut(x: number, z: number, r: number) {
-  if (!smoke) {
-    smoke = engine.addEntity()
-    Transform.create(smoke)
+// they thin away: the Lightning's grey; the Spikes' fewer, smaller and green-shaded. Both spread over their circle.
+const SMOKE = {
+  grey: { count: 10, size: [3.5, 5.5], spread: 1.6, from: Color4.create(0.77, 0.77, 0.77, 0.9),
+    to: Color4.create(0.66, 0.66, 0.7, 0.85) },
+  green: { count: 7, size: [2.6, 4], spread: 1.5, from: Color4.create(0.55, 0.85, 0.55, 0.85),
+    to: Color4.create(0.4, 0.7, 0.45, 0.8) }
+}
+
+function smokeOut(look: 'grey' | 'green', x: number, z: number, r: number) {
+  const s = SMOKE[look]
+  let e = smokes[look]
+  if (!e) {
+    e = smokes[look] = engine.addEntity()
+    Transform.create(e)
   }
-  Transform.getMutable(smoke).position = Vector3.create(x, FLOOR + 1, z)
-  ParticleSystem.createOrReplace(smoke, {
-    active: true, rate: 0, lifetime: 1, maxParticles: 10, gravity: 0, loop: false,
-    initialSize: { start: 3.5, end: 5.5 }, sizeOverTime: { start: 0.85, end: 1.3 },
+  Transform.getMutable(e).position = Vector3.create(x, FLOOR + 1, z)
+  ParticleSystem.createOrReplace(e, {
+    active: true, rate: 0, lifetime: 1, maxParticles: s.count, gravity: 0, loop: false,
+    initialSize: { start: s.size[0], end: s.size[1] }, sizeOverTime: { start: 0.85, end: 1.3 },
     initialVelocitySpeed: { start: 0.2, end: 0.6 },
-    initialColor: { start: Color4.create(0.77, 0.77, 0.77, 0.9), end: Color4.create(0.66, 0.66, 0.7, 0.85) },
+    initialColor: { start: s.from, end: s.to },
     colorOverTime: { start: Color4.White(), end: Color4.create(1, 1, 1, 0) },
     texture: { src: TEX + 'p_smoke_cloud.png' }, blendMode: PBParticleSystem_BlendMode.PSB_ALPHA, billboard: true,
-    shape: ParticleSystem.Shape.Box({ size: Vector3.create(r * 1.6, 0.1, r * 1.6) }),
+    shape: ParticleSystem.Shape.Box({ size: Vector3.create(r * s.spread, 0.1, r * s.spread) }),
     simulationSpace: PBParticleSystem_SimulationSpace.PSS_WORLD,
-    bursts: { values: [{ time: 0, count: 10, cycles: 1, interval: 0.01, probability: 1 }] }
+    bursts: { values: [{ time: 0, count: s.count, cycles: 1, interval: 0.01, probability: 1 }] }
   })
 }
 
@@ -218,6 +284,12 @@ export function setupSkillFx() {
     paint(e, CIRCLE, 0)
     circles.push(e)
   }
+  for (let i = 0; i < SPIKES.pool; i++) {
+    const e = engine.addEntity()
+    Transform.create(e, { position: AWAY, scale: Vector3.Zero() })
+    GltfContainer.create(e, { src: SPIKE_MODEL, visibleMeshesCollisionMask: 0, invisibleMeshesCollisionMask: 0 })
+    spikePool.push(e)
+  }
   engine.addSystem(function skillFxSystem() {
     const now = Date.now()
     for (let i = live.length - 1; i >= 0; i--) {
@@ -240,6 +312,21 @@ export function setupSkillFx() {
           Transform.getMutable(p.e).position = AWAY
         } else engine.removeEntity(p.e)
         live.splice(i, 1)
+      }
+    }
+    // the spikes: shooting up, held, drawing back down into the floor, then put away
+    for (let i = sprouts.length - 1; i >= 0; i--) {
+      const s = sprouts[i]
+      if (now < s.t0) continue
+      const k = Math.min(1, (now - s.t0) / SPIKES.life)
+      const g = k < 0.25 ? out(k / 0.25) : k < 0.6 ? 1 : 1 - smooth((k - 0.6) / 0.4)
+      const w = s.h * SPIKES.wide * Math.min(1, 0.3 + g)
+      const t = Transform.getMutable(s.e)
+      t.scale = Vector3.create(w, Math.max(0.01, s.h * g), w)
+      if (k >= 1) {
+        t.position = AWAY
+        t.scale = Vector3.Zero()
+        sprouts.splice(i, 1)
       }
     }
     for (let i = queue.length - 1; i >= 0; i--) {

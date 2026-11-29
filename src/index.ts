@@ -11,6 +11,7 @@ import { setupFightHud } from './client/fightHud'
 import { setupFloor } from './client/floor'
 import { setupFx } from './client/fx'
 import { setupHealth } from './client/health'
+import { setupShields } from './client/shields'
 import { setupHorde } from './client/horde'
 import { setupTornado } from './client/tornado'
 import { setupLaunchRings } from './client/launchRings'
@@ -54,6 +55,7 @@ export function main() {
   setupFloor()
   setupAttackFx()
   setupHealth()
+  setupShields()
   setupHorde()
   setupTornado()
   setupLaunchRings()

@@ -25,7 +25,7 @@ LEGEND_GRID = math.ceil(math.sqrt(len(KEY_LEGENDS)))
 HX, HZ = NX * PITCH / 2, NZ * PITCH / 2
 RESPAWN_DIR = 180     # the respawn cloud's direction from the floor's centre (south)
 # the respawn cloud: its centre this far past the floor's edge that way, its top this high over the keys, its
-# radius (src/client/hearts.ts RESPAWN)
+# radius (src/client/health.ts RESPAWN)
 RESPAWN = {"off": 12.0, "up": 8.0, "r": 4.5}
 TOWERS = (0, 50, 90, 130, 230, 270, 310)   # the speaker towers' directions (9.5 m past the floor's edge)
 TRUSSES = (35, 145, 215, 325)              # the light trusses' (6 m past it)
