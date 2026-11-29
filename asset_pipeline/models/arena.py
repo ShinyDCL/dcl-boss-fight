@@ -28,6 +28,12 @@ static set for now: what stands in the arena all the time.
 - Arena_WallDanger, Arena_WallAim: a see-through wall of light standing round a mark on the floor, red round the
   boss's warnings (src/client/attackFx.ts), warm white round the players' aiming circles (src/client/skills.ts):
   radius 1 and 1 m tall (the code scales it to the mark), on the origin
+- Arena_Tornado: the boss's tornado (src/client/tornado.ts moves them over the floor and turns them): two
+  see-through sheets of wind along one smooth surface, splashing out over the floor at its foot, a column, flaring out
+  into a crown at its top: the inner one painted with white and cyan brush strokes in a scatter of glitter winding up
+  it, the deep blue one wrapped round it. One model (the two sheets drawn in the same order every time: as two models
+  at one spot, which of them is drawn over the other could change from one moment to the next). Origin on the floor
+  at the axis
 
 Where things stand (the floor's grid, the stands, the floaties, the pads) is in arena_layout.py, shared with the scene.
 
@@ -41,8 +47,8 @@ import bmesh
 import geo as G
 import paint
 from arena_layout import (DISCO, FLOAT_GROUPS, HX, HZ, PAD_RADIUS, PITCH, STAND_Y, TILE, TOWERS, WORD_LEN,
-                          RESPAWN, RESPAWN_DIR, TRUSSES, TUBE_H, TUBE_R, disco_radius, floaty_spots, letter,
-                          ring_pt)
+                          RESPAWN, RESPAWN_DIR, TORNADO_H, TRUSSES, TUBE_H, TUBE_R, disco_radius, floaty_spots,
+                          letter, ring_pt, tornado_profile)
 from shapes import balloon_star, cloud_puff, floaty, speaker_box
 
 # a key: half its base, how far its sides lean in, its height; the plate under the keys
@@ -328,7 +334,7 @@ def key_lit(m, uv_cell=(0.0, 0.0, 1.0)):
 
 # seen from inside (the tube only from there): the build's hidden-face cleanup (which looks from outside) would strip
 # their inner faces
-SEEN_FROM_INSIDE = ("Arena_Tube", "Arena_Spiral", "Arena_WallDanger", "Arena_WallAim")
+SEEN_FROM_INSIDE = ("Arena_Tube", "Arena_Spiral", "Arena_WallDanger", "Arena_WallAim", "Arena_Tornado")
 
 
 def build_tube(col):
@@ -410,10 +416,10 @@ def build_respawn(col):
 SPIRAL = {"r0": 4.4, "r1": 2.2, "h": 9.0, "turns": 3.0, "w": 1.0, "tile": 2.5, "rings": (4.9, 4.0)}
 
 
-def _ribbon(pts, widths, tile):
+def _ribbon(pts, widths, tile, u0=0.0):
     """A ribbon standing along a path (points (x, y, z) round the y axis), each point's width up and down, as two
     layers (one facing out from the axis, one in, so it shows from both sides): u along it (one texture tile every
-    `tile` metres), v across."""
+    `tile` metres, from u0), v across."""
     out = []
     along = [0.0]
     for i in range(1, len(pts)):
@@ -431,7 +437,7 @@ def _ribbon(pts, widths, tile):
                 f.normal_flip()
             for l in f.loops:
                 k = i if l.vert in (lo[i], hi[i]) else i + 1
-                l[uv].uv = (along[k] / tile, 0.0 if l.vert in (lo[i], lo[i + 1]) else 1.0)
+                l[uv].uv = (u0 + along[k] / tile, 0.0 if l.vert in (lo[i], lo[i + 1]) else 1.0)
         bm.normal_update()
         out.append(bm)
     return out
@@ -481,6 +487,77 @@ def build_spiral(col):
     m = G.Model("Arena_Spiral")
     spiral(m)
     return m.build(col)
+
+
+# the boss's tornadoes (src/shared/tornado.ts TORNADO: keep the sizes in step), shaped as the reference: one smooth
+# surface (its radius up it: arena_layout.tornado_profile) splashing out over the floor at its foot, a column, flaring
+# out into a crown at its top; two see-through sheets of wind along it: the inner one, `inner` out of the surface,
+# with the brush strokes painted on it (paint.tornado_strokes_map), and the deep blue one wrapped round it, `sheet`
+# out of the surface and `sheet_mid` further all along the column (easing out from the splash and back in to the
+# crown: clear of the inner one there, meeting it at the ends)
+TORNADO = {
+    "inner": 0.12,
+    "sheet": 0.4,
+    "sheet_mid": 0.4,
+}
+
+
+def _ease(v):
+    v = min(1.0, max(0.0, v))
+    return v * v * (3 - 2 * v)
+
+
+def _sheet(m, mat, out, ts, seg, u_tiles):
+    """An open, see-through sheet of wind along the tornado's surface, `out(t)` out of it t of the way up, its rings
+    at heights `ts` (0..1), `seg` round (seen from inside and out): u round it (`u_tiles` times), v up it (t)."""
+    for outer in (True, False):
+        bm = G.new()
+        uv = bm.loops.layers.uv.active
+        rows = []
+        for t in ts:
+            r = tornado_profile(t) + out(t)
+            rows.append([bm.verts.new((math.sin(math.tau * k / seg) * r, 0.03 + t * TORNADO_H,
+                                       math.cos(math.tau * k / seg) * r)) for k in range(seg + 1)])
+        for j in range(len(ts) - 1):
+            for k in range(seg):
+                f = bm.faces.new((rows[j][k], rows[j][k + 1], rows[j + 1][k + 1], rows[j + 1][k]))
+                f.normal_update()
+                c = f.calc_center_median()
+                if (c.x * f.normal.x + c.z * f.normal.z > 0) != outer:
+                    f.normal_flip()
+                for l in f.loops:
+                    jj = j if l.vert in (rows[j][k], rows[j][k + 1]) else j + 1
+                    kk = k if l.vert in (rows[j][k], rows[j + 1][k]) else k + 1
+                    l[uv].uv = (u_tiles * kk / seg, ts[jj])
+        bm.normal_update()
+        m.add(bm, mat)
+
+
+# the sheets' rings (heights, 0..1): close together where the surface bends (out over the splash and up into the
+# crown), few up the column's middle, which is all but straight
+RINGS = (0.0, 0.015, 0.04, 0.075, 0.12, 0.19, 0.33, 0.5, 0.62, 0.71, 0.79, 0.86, 0.93, 1.0)
+
+
+def tornado(m):
+    """The inner sheet, the strokes painted on it once round it."""
+    _sheet(m, "Tornado", lambda t: TORNADO["inner"], RINGS, 24, 1)
+
+
+def tornado_core(m):
+    """The deep blue sheet of wind wrapped round the inner one."""
+    T = TORNADO
+
+    def out(t):
+        return T["sheet"] + T["sheet_mid"] * _ease((t - 0.04) / 0.22) * (1 - _ease((t - 0.66) / 0.26))
+
+    _sheet(m, "TornadoCore", out, RINGS, 18, 2)
+
+
+def build_tornado(col):
+    m = G.Model("Arena_Tornado")
+    tornado_core(m)
+    tornado(m)
+    return [m.build(col)]
 
 
 def mark_wall(m, mat):
@@ -570,5 +647,5 @@ def build_clouds(col):
 def build_all(col):
     return (build_tiles(col) + [build_pad(col), build_key_lit(col), build_respawn(col),
                                 build_decor(col), build_disco(col), build_clouds(col), build_tube(col),
-                                build_stage(col), build_spiral(col)] + build_mark_walls(col)
+                                build_stage(col), build_spiral(col)] + build_mark_walls(col) + build_tornado(col)
             + build_floaties(col))

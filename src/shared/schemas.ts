@@ -70,6 +70,14 @@ export const BossAttack = engine.defineComponent('boss::BossAttack', {
   pts: Schemas.Array(Schemas.Number)
 })
 
+/** The boss's tornadoes (one, sync id SYNC.tornado): shared/tornado.ts Tornadoes; n 0 none. */
+export const Tornadoes = engine.defineComponent('boss::Tornadoes', {
+  at: Schemas.Int64,
+  until: Schemas.Int64,
+  seed: Schemas.Int,
+  n: Schemas.Int
+})
+
 /** The horde (one, sync id SYNC.horde): the evil keycaps the boss calls while it is immune; where each is (x, z) and
  * whether it is still up. */
 export const Horde = engine.defineComponent('boss::Horde', {
@@ -114,7 +122,7 @@ export const Member = engine.defineComponent('boss::Member', {
 })
 
 /** Explicit sync ids of the singletons. */
-export const SYNC = { heartbeat: 2, party: 3, boss: 4, amps: 5, bossPose: 6, attack: 7, horde: 8 }
+export const SYNC = { heartbeat: 2, party: 3, boss: 4, amps: 5, bossPose: 6, attack: 7, horde: 8, tornado: 9 }
 
 if (isServer()) {
   const serverOnly = (value: { senderAddress: string }) =>
@@ -127,4 +135,5 @@ if (isServer()) {
   Amps.validateBeforeChange(serverOnly)
   BossAttack.validateBeforeChange(serverOnly)
   Horde.validateBeforeChange(serverOnly)
+  Tornadoes.validateBeforeChange(serverOnly)
 }

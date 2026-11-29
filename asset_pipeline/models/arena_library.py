@@ -30,6 +30,8 @@ SECTIONS = [
         ("Arena_Stage", A.stage, True),
         ("Arena_Spiral", A.spiral, True),
         ("Arena_Wall_Danger", lambda m: A.mark_wall(m, "WallDanger"), True),
+        # (its sheet of wind and its strokes, as the one model: Arena_Tornado)
+        ("Arena_Tornado", lambda m: (A.tornado_core(m), A.tornado(m)), True),
     ]),
 ]
 

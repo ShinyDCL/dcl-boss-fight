@@ -21,7 +21,8 @@ import { BOSS, CHASE } from './fight'
  *   in a cloud of red smoke, throwing whoever is in the circle
  * - SLAM: the panda raises its paws and slams them down, its arms stretching far out in front of it or out to its
  *   sides (red circles where they land), turning between slams, fast, again and again, throwing whoever is there up
- * A hit costs a heart (src/client/hearts.ts); see HEARTS.
+ * A hit costs a heart (src/client/hearts.ts); see HEARTS. In phases 2 and 3 tornadoes may come with the disco, the
+ * bomb, the glitter or the slam (shared/tornado.ts): they hurt no one, but slow down whoever is in one.
  */
 
 export enum Atk {

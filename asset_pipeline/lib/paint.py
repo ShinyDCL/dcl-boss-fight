@@ -222,13 +222,17 @@ def model_textures():
         "spiral": spiral_band(),
         "wall_danger": wall_glow(DANGER),
         "wall_aim": wall_glow(WARM),
+        # the boss's tornadoes: their brush strokes (on their inner sheet), and their deep blue sheets of wind
+        "tornado": tornado_strokes_map(),
+        "tornado_core": tornado_column(),
     }
 
 
 # --- the arena's keycaps: dark slate caps with white legends, like a real keyboard ---------------------------------
 # The legends come from lib/legends.png (rendered by asset_pipeline/legends.py): LEGEND_GRID x LEGEND_GRID cells in
 # the order of KEY_LEGENDS (models/arena_layout.py: the floor's characters, the pads' arrow, a blank, the horde's X).
-from arena_layout import HORDE, KEY_LEGENDS, LEGEND_GRID  # noqa: E402
+from arena_layout import (HORDE, KEY_LEGENDS, LEGEND_GRID, TORNADO_H, tornado_curl,  # noqa: E402
+                          tornado_profile, tornado_strokes)
 
 KEY_BODY = hexc("2b313c")
 KEY_TEXT = hexc("ffffff")
@@ -338,6 +342,108 @@ def spiral_band(w=512, h=128, seed=11):
     img[..., 3] = np.clip(a, 0, 1)
     k = np.clip(a - 0.6, 0, 0.4)[..., None] / 0.4
     img[..., :3] = img[..., :3] * (1 - k) + WHITE * k
+    return img
+
+
+def tornado_strokes_map(w=1024, h=1024, seed=27):
+    """The boss's tornadoes' brush strokes, painted on their inner sheet (u once round it, v up it: t, as
+    arena_layout.tornado_strokes lays them out): each a soft see-through band of wind winding up it, curling over the
+    splash and the crown, a round head swelling quickly and thinning to a sharp point, white down its middle, sky
+    blue, then cyan, fading smoothly out to nothing at its edges (overlapping its neighbours', so they blend into one
+    another), in a faint haze, a scatter of glitter either side of its middle (little white and sky blue twinkles, some
+    faint). As wide in metres as it is drawn on the surface there (wider where the tornado is). Alpha carries it
+    (blended); its colour fades out towards the edges with it (the material glows by this same picture, and in-world
+    the glow takes no notice of how see-through it is: a colour out to the edges would glow out to them, a stripe)."""
+    rng = np.random.default_rng(seed)
+    v = 1 - (np.arange(h) + 0.5) / h                       # each row's height up the sheet (row 0 its top)
+    u = (np.arange(w) + 0.5) / w
+    mid = tornado_profile(0.5)
+    sparkle_col = WHITE * 0.6 + SKY * 0.4
+    glow = np.zeros((h, w, 3), np.float32)                  # each stroke's glow over the others (screened)
+    clear = np.ones((h, w), np.float32)                     # how see-through, under all of them
+    for s in tornado_strokes():
+        rows = np.nonzero((v >= s["s0"]) & (v <= s["s1"]))[0]
+        if not len(rows):
+            continue
+        t = v[rows]
+        # how far along it each row is (by length along the surface, as its taper goes)
+        dense = np.linspace(s["s0"], s["s1"], 400)
+        r_d = np.array([tornado_profile(x) for x in dense])
+        a_d = np.array([tornado_curl(x) for x in dense]) + (dense - s["s0"]) * s["turns"]
+        seg = np.hypot(np.diff(r_d), np.hypot(np.diff(dense) * TORNADO_H, np.diff(a_d) * math.tau * r_d[1:]))
+        run = np.concatenate([[0.0], np.cumsum(seg)])
+        q = np.interp(t, dense, run / run[-1])
+        r = np.array([tornado_profile(x) for x in t])
+        turn = np.array([tornado_curl(x) for x in t]) - tornado_curl(s["s0"]) + (t - s["s0"]) * s["turns"]
+        centre = (s["a0"] + turn) % 1
+        width = s["w"] * (r / mid) ** 0.6 * np.sin(np.pi * q) ** 0.75 * (1 - 0.35 * q)
+        # its half width across a row (it crosses the row slanting: wider across it than square to its way)
+        rise = np.gradient(t) * TORNADO_H
+        rise = np.hypot(rise, np.gradient(r))
+        round_ = np.gradient(turn) * math.tau * r
+        slant = np.abs(rise) / np.maximum(np.hypot(rise, round_), 1e-6)
+        half = width / 2 / np.maximum(slant, 0.15) / (math.tau * r)          # (in u)
+        du = np.abs((u[None, :] - centre[:, None] + 0.5) % 1 - 0.5)
+        d = du / np.maximum(half[:, None], 1e-6)
+        line = np.exp(-(d / 0.36) ** 2)
+        k1 = np.clip((d - 0.06) / 0.2, 0, 1)[..., None]
+        k2 = np.clip((d - 0.22) / 0.25, 0, 1)[..., None]
+        col = WHITE * (1 - k1) + SKY * k1
+        col = col * (1 - k2) + CYAN * k2
+        col = col * (np.exp(-(d / 0.62) ** 2) * np.clip((1 - d) / 0.2, 0, 1))[..., None]
+        haze = 0.22 * np.exp(-(d / 0.7) ** 2) * np.clip((1 - d) / 0.3, 0, 1)
+        a = np.maximum(line * 0.45, haze)
+        # its glitter: twinkles either side of its middle, about as many as before along it (46 every 3 m)
+        n = int(46 * run[-1] / 3)
+        for _ in range(n):
+            k = rng.integers(0, len(rows))
+            side = rng.choice([-1, 1]) * rng.uniform(0.3, 0.9)
+            cx = (centre[k] + side * half[k]) % 1
+            m_px = math.tau * r[k] / w                       # metres a texel round, here
+            rad = rng.uniform(1.0, 2.6) * width[k] / 2 / 32 / max(m_px, 1e-3) + 0.6
+            strength = rng.uniform(0.4, 0.85)
+            x0, y0 = int(cx * w), k
+            for dy in range(-3, 4):
+                yy = y0 + dy
+                if yy < 0 or yy >= len(rows):
+                    continue
+                for dx in range(-3, 4):
+                    xx = (x0 + dx) % w
+                    ex, ey = abs(dx) / rad, abs(dy) / rad
+                    tw = math.exp(-(ex * ex + ey * ey) * 1.6) + 0.6 * (math.exp(-ex * 1.4 - ey * 7)
+                                                                         + math.exp(-ey * 1.4 - ex * 7))
+                    sp = min(1.0, tw) * strength * (1 - line[yy, xx])
+                    if sp > a[yy, xx]:
+                        a[yy, xx] = sp
+                        col[yy, xx] = np.maximum(col[yy, xx], sparkle_col * sp)
+        glow[rows] = 1 - (1 - glow[rows]) * (1 - col)
+        clear[rows] *= 1 - a
+    img = canvas(w, h, WHITE, 1.0)
+    img[..., :3] = glow
+    img[..., 3] = 1 - clear
+    return img
+
+
+def tornado_column(w=256, h=256, seed=23):
+    """The tornadoes' see-through column of wind (u round it, twice; v up it): deep blue, bands of brighter blue and
+    cyan winding up it, more see-through low down, out over the splash at its foot and the crown at its top too (a
+    little fainter there, fading only at its very edges). Alpha carries it (blended)."""
+    rng = np.random.default_rng(seed)
+    deep, blue = hexc("1c2a9e"), hexc("2f6bff")
+    img = canvas(w, h, deep, 1.0)
+    x, y = coords(w, h, 0, 1, 0, 1)                         # y: 0 at the top of the image (the column's top)
+    band = np.zeros_like(x)
+    for _ in range(6):
+        f, p, wd = rng.uniform(1.5, 3.0), rng.uniform(0, 1), rng.uniform(0.04, 0.1)
+        s = np.abs(((x + f * y * 0.5 + p) % 1) - 0.5)
+        band = np.maximum(band, np.exp(-(s / wd) ** 2) * rng.uniform(0.6, 1.0))
+    k = band[..., None]
+    img[..., :3] = deep * (1 - k) + blue * k
+    kc = np.clip(band - 0.75, 0, 0.25)[..., None] / 0.25
+    img[..., :3] = img[..., :3] * (1 - kc) + CYAN * kc
+    ends = np.clip(y / 0.04, 0, 1) * np.clip((1 - y) / 0.03, 0, 1)
+    ends *= 0.7 + 0.3 * np.exp(-((y - 0.55) / 0.3) ** 2)
+    img[..., 3] = np.clip((0.22 + 0.4 * band) * (0.6 + 0.4 * (1 - y)) * ends, 0, 1)
     return img
 
 

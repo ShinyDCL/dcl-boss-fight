@@ -12,6 +12,7 @@ import { setupFloor } from './client/floor'
 import { setupFx } from './client/fx'
 import { setupHearts } from './client/hearts'
 import { setupHorde } from './client/horde'
+import { setupTornado } from './client/tornado'
 import { setupLinks } from './client/links'
 import { setupKeys } from './client/keys'
 import { setupMotion } from './client/motion'
@@ -53,6 +54,7 @@ export function main() {
   setupAttackFx()
   setupHearts()
   setupHorde()
+  setupTornado()
   setupLinks()
   setupUi()
   setupPartyHud()

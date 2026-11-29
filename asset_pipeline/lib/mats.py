@@ -47,6 +47,8 @@ DEFS = {
     "WallDanger": ("wall_danger", 0.6, 0.5, "BLEND"),   # the walls of light round the boss's warnings
     "WallAim": ("wall_aim", 0.6, 0.5, "BLEND"),         # round the players' aiming circles
     "Mirror": ("swatch", 0.0, 0.08, None),        # the disco balls' mirror tiles: metallic (METALLIC), reflecting the sky      # the light legends glow faintly; the dark bodies next to nothing
+    "Tornado": ("tornado", 0.6, 0.5, "BLEND"),         # the boss's tornadoes' brush strokes and glitter
+    "TornadoCore": ("tornado_core", 0.45, 0.5, "BLEND"),  # their see-through sheets of wind
 }
 
 INK_RGB = tuple(paint.INK)

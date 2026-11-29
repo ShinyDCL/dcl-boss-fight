@@ -140,3 +140,41 @@ PADS = pad_spots()
 def disco_radius(s):
     """A disco ball's radius for a floaty of size s."""
     return s * 0.6
+
+
+# the boss's tornadoes (models/arena.py builds them, lib/paint.py paints their strokes; src/shared/tornado.ts
+# TORNADO: keep the sizes in step): their height; the strokes winding up them, painted on their inner sheet: how many,
+# how much of the height each runs (from, to), how many turns it winds over the whole height, its width at its
+# thickest (m, on the column; wider where the tornado is wider)
+TORNADO_H = 13.0
+TORNADO_STROKES = {"n": 18, "len": (0.45, 1.0), "turns": (1.0, 1.35), "w": (1.5, 2.4)}
+
+
+def tornado_profile(t):
+    """A tornado's radius t (0..1) of the way up it: splashing out over the floor at its foot (6 m), its column
+    (about 2.3 m, a touch wider higher up), flaring out to a crown at its top (7.5 m)."""
+    return 2.2 + 0.2 * t + 3.8 * math.exp(-t / 0.07) + 5.1 * max(0.0, (t - 0.55) / 0.45) ** 2.2
+
+
+def tornado_curl(t):
+    """How far round (turns) its strokes wind over the splash and the crown, besides their steady winding: curling
+    round as they spread out over the floor and as they sweep out at the top."""
+    return 0.3 * (1 - math.exp(-t / 0.07)) + 0.25 * max(0.0, (t - 0.6) / 0.4) ** 1.5
+
+
+def tornado_strokes():
+    """Its strokes: each from s0 to s1 of the way up, starting a0 turns round, winding `turns` turns over the whole
+    height (and the curl), `w` m wide at its thickest. A third start at the floor's splash, a third end up in the
+    crown, the rest somewhere between; each third spread evenly round (give or take: none bunched up on one side)."""
+    S = TORNADO_STROKES
+    rnd = random.Random(41)
+    per = math.ceil(S["n"] / 3)
+    out = []
+    for i in range(S["n"]):
+        length = rnd.uniform(*S["len"])
+        s0 = (0.0, 1.0 - length, rnd.uniform(0.0, 1.0 - length))[i % 3]
+        a0 = (i // 3 + (i % 3) / 3 + rnd.uniform(-0.25, 0.25)) / per
+        turns, w = rnd.uniform(*S["turns"]), rnd.uniform(*S["w"])
+        rnd.uniform(0.0, 0.25)          # (how far out of the surface each was, when they were models of their own)
+        out.append({"s0": s0, "s1": s0 + length, "a0": a0, "turns": turns, "w": w})
+    return out

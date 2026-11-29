@@ -6,7 +6,8 @@ import {
   pawSpots, slamPhase
 } from '../shared/attacks'
 import { ARENA } from '../shared/layout'
-import { BossAttack, SYNC } from '../shared/schemas'
+import { BossAttack, SYNC, Tornadoes } from '../shared/schemas'
+import { TORNADO } from '../shared/tornado'
 import { bossPose, faceBoss, moveBoss } from './fight'
 
 /**
@@ -14,13 +15,15 @@ import { bossPose, faceBoss, moveBoss } from './fight'
  * horde, it picks one of its phase's attacks (never the same twice running), aimed at where the players stand, and
  * syncs it (BossAttack); the clients draw it and each tests its own player. Some add their targets as they go, a
  * moment before each shows (the glitter's next wave at the players' latest spots, each slam at its next target, the
- * panda turned so a paw comes down on them); the glitch moves the boss to its real copy each time they burst.
+ * panda turned so a paw comes down on them); the glitch moves the boss to its real copy each time they burst. In
+ * phases 2 and 3 some attacks bring tornadoes (shared/tornado.ts), for as long as they last.
  */
 
 /** where a player in the fight stands (server-seen) */
 export type Target = { address: string; x: number; z: number }
 
 let ent: Entity
+let tornadoEnt: Entity
 let cur: Attack | null = null
 /** the last attack that ended, and when (a player's hit may arrive just after) */
 let last: { id: number; endAt: number } = { id: 0, endAt: 0 }
@@ -41,6 +44,16 @@ export function initAttacks() {
   ent = engine.addEntity()
   BossAttack.create(ent, { id: 0, kind: 0, at: 0, seed: 0, n: 0, pts: [] })
   syncEntity(ent, [BossAttack.componentId], SYNC.attack)
+  tornadoEnt = engine.addEntity()
+  Tornadoes.create(tornadoEnt, { at: 0, until: 0, seed: 0, n: 0 })
+  syncEntity(tornadoEnt, [Tornadoes.componentId], SYNC.tornado)
+}
+
+/** The tornadoes sink back into the floor, from `now` on. */
+function endTornadoes(now: number) {
+  const w = Tornadoes.get(tornadoEnt)
+  if (!w.n || w.until <= now) return
+  Tornadoes.getMutable(tornadoEnt).until = Math.min(w.until, now + TORNADO.fade)
 }
 
 function write() {
@@ -64,6 +77,7 @@ export function resetAttacks(now: number) {
   nextAt = now + ATTACKS.firstMs
   lastKind = 0
   write()
+  endTornadoes(now)
 }
 
 /** No attack (the fight ended, or the boss is dizzy); the next one `after` ms from now. */
@@ -72,6 +86,7 @@ export function stopAttack(now: number, after = 0) {
     last = { id: cur.id, endAt: now }
     cur = null
     write()
+    endTornadoes(now)
   }
   nextAt = Math.max(nextAt, now + after)
 }
@@ -159,6 +174,13 @@ function begin(kind: Atk, phase: number, now: number, targets: Target[]) {
   lastKind = kind
   write()
   log('attack', Atk[kind], 'phase', phase + 1, 'id', a.id)
+  // tornadoes with it, now and then: wandering the floor for as long as it lasts
+  if (TORNADO.with.includes(kind) && Math.random() < TORNADO.chance[phase]) {
+    const n = TORNADO.count[phase]
+    const until = now + attackLength(a)
+    Tornadoes.createOrReplace(tornadoEnt, { at: now, until, seed: Math.floor(Math.random() * 1e9), n })
+    log('tornadoes', n)
+  }
 }
 
 /** The glitter's next wave: a strike at (round) every player, and a few more round them. */
