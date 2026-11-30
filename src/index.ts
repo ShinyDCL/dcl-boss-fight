@@ -12,6 +12,7 @@ import { setupTornado } from './client/boss/tornado'
 import { setupFloor } from './client/floor/floor'
 import { setupKeys } from './client/floor/keys'
 import { setupLaunchRings } from './client/lobby/launchRings'
+import { setupLeaderboards } from './client/lobby/leaderboards'
 import { setupPiano } from './client/lobby/piano'
 import { setupDrop } from './client/player/drop'
 import { setupFloatText } from './client/player/floatText'
@@ -68,6 +69,7 @@ export function main() {
   setupHorde()
   setupTornado()
   setupLaunchRings()
+  setupLeaderboards()
   setupHeartLinks()
   setupUi()
   setupPartyHud()

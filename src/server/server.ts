@@ -16,6 +16,7 @@ import {
 import {
   clearHorde, hordeActive, initHorde, minionUp, startHorde, tickHorde, useHorde
 } from './horde'
+import { initLeaderboards, recordKnockouts, recordWin } from './leaderboards'
 import { forgetLogs, log, logAbout, logError, logOnce, raidLog, raidLogOf } from './log'
 import { PLACEHOLDER, lookUpName } from './names'
 
@@ -33,8 +34,8 @@ import { PLACEHOLDER, lookUpName } from './names'
  * calls its horde (horde.ts) and is immune until it is down. Phases 2 and 3 open with a calm (FIGHT_TIMING.switchMs):
  * no attacks, the boss dancing on the spot. Clients only send intent (join, leave, a skill cast here, that hit me, my
  * way in is done) and where they are; the server decides what it did. Names come from players' profiles (names.ts),
- * not from them. It keeps nothing in Storage yet. Its log (log.ts) says which raid each line is about, and every
- * minute how each busy raid is doing.
+ * not from them. Its leaderboards (leaderboards.ts) are kept in Storage. Its log (log.ts) says which raid each line is
+ * about, and every minute how each busy raid is doing.
  */
 
 type Mem = {
@@ -46,6 +47,8 @@ type Mem = {
   lastSkillAt: number[]
   /** when they were last hurt */
   lastHitAt: number
+  /** how often they were knocked out (counted on the leaderboard when they leave the party) */
+  knockouts: number
 }
 
 /** every raid's members */
@@ -166,7 +169,9 @@ function join(address: string) {
     address, raid: raid.r, name: PLACEHOLDER, damage: 0, hp: HP.max, outUntil: 0, shieldUntil: 0
   })
   syncEntity(entity, [Member.componentId])
-  members.set(address, { raid: raid.r, entity, name: PLACEHOLDER, lastSkillAt: SKILLS.map(() => 0), lastHitAt: 0 })
+  members.set(address, {
+    raid: raid.r, entity, name: PLACEHOLDER, lastSkillAt: SKILLS.map(() => 0), lastHitAt: 0, knockouts: 0
+  })
   seenAt.set(address, Date.now())
   raidLog('join', address, 'members', crew().length)
   // their name from their profile, once looked up (if they are still in the party then)
@@ -187,6 +192,7 @@ function leave(address: string, why: string) {
   reported.delete(address)
   raids[m.raid].ready.delete(address)
   forgetLogs(address)
+  if (m.knockouts) recordKnockouts(address, m.name, m.knockouts)
   try {
     engine.removeEntity(m.entity)
   } catch {
@@ -270,6 +276,7 @@ function onHurt(address: string, d: { src: number; id: number }) {
   if (mm.hp === 0) {
     mm.outUntil = now + HP.outMs
     mm.shieldUntil = 0
+    m.knockouts++
     raidLog('out', m.name, d.src === 1 ? '(fell)' : '')
   }
 }
@@ -407,6 +414,7 @@ function tick(t: number, dt: number) {
         setPhase(Phase.VICTORY)
         announce(TEXT.victory[0], TEXT.victory[1], 3)
         raidLog('VICTORY in', t - party.fightStartedAt, 'ms with', n, 'players')
+        recordWin(crew().map(([address, m]) => ({ address, name: m.name })), t - party.fightStartedAt)
       } else if (ph === Phase.P1 && bossShare() <= 2 / 3) {
         setPhase(Phase.P2)
         announce(TEXT.p2[0], TEXT.p2[1], 1)
@@ -470,6 +478,7 @@ export function startServer() {
   initBoss()
   initAttacks()
   initHorde()
+  initLeaderboards()
 
   room.onMessage('join', guard('join', (_d, ctx) => ctx && join(ctx.from.toLowerCase())))
   room.onMessage('leave', guard('leave', (_d, ctx) => ctx && leave(ctx.from.toLowerCase(), 'left')))

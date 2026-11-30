@@ -5,7 +5,8 @@ import { AUTH_SERVER_PEER_ID } from '@dcl/sdk/network/message-bus-sync'
 /**
  * Synced, server-written state, split by how often it changes: the party on phase changes, the boss on every hit,
  * where the boss stands a few times a second while it moves, the shield's hearts while it is up, the boss's attack as it
- * goes, the horde while it runs, the heartbeat every 2 s, one member per player in the party.
+ * goes, the horde while it runs, the heartbeat every 2 s, one member per player in the party, the leaderboards after a
+ * fight.
  * Reached by a static import from index.ts: defineComponent must run before the engine seals.
  */
 
@@ -145,8 +146,21 @@ export const Member = engine.defineComponent('boss::Member', {
   shieldUntil: Schemas.Int64
 })
 
-/** Explicit sync ids of the singletons (each raid's: raidSync). */
-export const SYNC = { heartbeat: 2, party: 3, boss: 4, bossHearts: 5, bossPose: 6, attack: 7, horde: 8, tornado: 9 }
+/** how many players each leaderboard shows */
+export const BOARD_ROWS = 10
+const BoardRow = Schemas.Map({ name: Schemas.String, value: Schemas.Int })
+/** The lobby's leaderboards (one, sync id SYNC.leaderboards; kept by server/leaderboards.ts), best first, one row per
+ * player: the fastest kills (value: ms from the fight's start to the boss going down) and the most knockouts (value:
+ * how many, in every fight). */
+export const Leaderboards = engine.defineComponent('boss::Leaderboards', {
+  fastest: Schemas.Array(BoardRow),
+  knockouts: Schemas.Array(BoardRow)
+})
+
+/** Explicit sync ids of the singletons (each raid's: raidSync; the leaderboards' past every raid's). */
+export const SYNC = {
+  heartbeat: 2, party: 3, boss: 4, bossHearts: 5, bossPose: 6, attack: 7, horde: 8, tornado: 9, leaderboards: 90
+}
 /** raid r's sync id of one of its singletons (`id`: SYNC's) */
 export const raidSync = (id: number, r: number) => id + 10 * r
 
@@ -162,4 +176,5 @@ if (isServer()) {
   BossAttack.validateBeforeChange(serverOnly)
   Horde.validateBeforeChange(serverOnly)
   Tornadoes.validateBeforeChange(serverOnly)
+  Leaderboards.validateBeforeChange(serverOnly)
 }

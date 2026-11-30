@@ -60,6 +60,14 @@ export function onLaunchPadTop(p: Vector3) {
   return p.y > LAUNCH_PAD.top - 0.3 && p.y < LAUNCH_PAD.top + 3 && Math.hypot(p.x - LAUNCH_PAD.x, p.z - LAUNCH_PAD.z) < LAUNCH_PAD.topR - 0.15
 }
 
+/**
+ * the lobby's two leaderboards (asset_pipeline/models/lobby.py BOARD; src/client/lobby/leaderboards.ts writes on them):
+ * x either side of the walk to the launch pad (west: the fastest kills, east: the most knockouts) and z, from the
+ * lobby's centre, each turned yaw degrees in towards the walk (the east one by +yaw); the panel's width, height and
+ * bottom over the floor, and the screen's inset from its edges
+ */
+export const BOARDS = { x: 11, z: 5, yaw: 30, w: 4.2, h: 3.9, y0: 1.4, inset: 0.25 }
+
 /** On the launch pad, any step (or just round it): a queued player still waiting there. */
 export function onLaunchPad(p: Vector3) {
   return p.y > LOBBY.y - 0.5 && p.y < LAUNCH_PAD.top + 4 && Math.hypot(p.x - LAUNCH_PAD.x, p.z - LAUNCH_PAD.z) < LAUNCH_PAD.daisR + 1

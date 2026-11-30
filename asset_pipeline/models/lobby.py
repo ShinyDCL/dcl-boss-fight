@@ -10,7 +10,8 @@ launch pad stands north at the end of the piano path).
     with a pink glow) is meant as the place players gather, and at its back two speaker-tower pillars under a candy
     arch, a lemon marquee ringed with bulbs (its name: ../scene.py lobby:Sign), and a big panda plushie in headphones
     on a pedestal between them
-  - lollipops, gumdrops, stars on springs, candy canes and two phone-shaped boards (blank screens, room for text)
+  - lollipops, gumdrops, stars on springs, candy canes and the two leaderboards (blank screens: the scene writes on
+    them, src/client/lobby/leaderboards.ts)
   - the black-and-white decorations: plushies, the piano path's plate, speakers, headphones, record cradles, bamboo
     and gifts (lobby_props.py)
 - Lobby_Sky: clouds all round (scenery)
@@ -261,29 +262,41 @@ def heart_balloon(m, x, y, z, c, yaw, roll):
     m.add(G.soft_all(G.tube(string, 0.05, 6)), "white")
 
 
-def info_board(m, x, z, mat):
-    """An information board (for a leaderboard or notices): a polka panel with a blank dark screen facing -z, held up
-    between two candy-striped posts topped with gumballs, a puffy heart on top."""
+# the leaderboards (keep in step with src/shared/layout.ts BOARDS: the scene writes on their screens): x either side of
+# the walk to the launch pad (west and east) and z, each turned yaw degrees in towards the walk; the panel's width,
+# height and bottom; the screen's inset from the panel's edges
+BOARD = {"x": 11.0, "z": 5.0, "yaw": 30.0, "w": 4.2, "h": 3.9, "y0": 1.4, "inset": 0.25}
+
+
+def info_board(m, x, z, mat, yaw=0.0):
+    """A leaderboard: a polka panel (BOARD's size) with a blank dark screen facing -z, held up between two
+    candy-striped posts topped with gumballs, a puffy heart on top; at (x, z), turned yaw degrees."""
+    w, h, y0, k = BOARD["w"], BOARD["h"], BOARD["y0"], BOARD["inset"]
+    top = y0 + h
+    t = G.Model("_board")
     for sx in (-1, 1):
-        post = G.lathe([(0.2, 0.0), (0.2, 6.9)], 8, cap_bottom=False)
+        px = sx * (w / 2 + 0.15)
+        post = G.lathe([(0.2, 0.0), (0.2, top + 0.3)], 8, cap_bottom=False)
         G.uv_cyl(post, 1, 1.26)
-        G.move(post, (x + sx * 2.45, 0, z + 0.05))
-        m.add(post, "Candy", 0.05)
+        G.move(post, (px, 0, 0.05))
+        t.add(post, "Candy", 0.05)
         ball = G.sphere(0.34, 0.34, 0.34, 10, 6)
-        G.move(ball, (x + sx * 2.45, 7.1, z + 0.05))
-        m.add(ball, "lemon", 0.05)
-    panel = G.rounded_box(4.6, 4.0, 0.4, 0.3, 2, 2.6)
+        G.move(ball, (px, top + 0.5, 0.05))
+        t.add(ball, "lemon", 0.05)
+    panel = G.rounded_box(w, h, 0.4, 0.3, 2, y0)
     G.uv_box(panel, 2.0)
-    G.move(panel, (x, 0, z))
-    m.add(panel, mat, 0.12)
-    screen = G.rounded_box(4.0, 0.12, 3.4, 0.05, 1)
+    t.add(panel, mat, 0.12)
+    screen = G.rounded_box(w - 2 * k, 0.12, h - 2 * k, 0.05, 1)
     G.move(screen, (0, 0, 0), rot=(-90, 0, 0))              # stood up, its face towards -z
-    G.move(screen, (x, 4.6, z - 0.2))
-    m.add(screen, "ink")
+    G.move(screen, (0, y0 + h / 2, -0.2))
+    t.add(screen, "ink")
     heart = balloon_heart(1.1, 1.0, 0.24, 3, 28)
     G.move(heart, (0, 0, 0), rot=(-90, 0, 0))
-    G.move(heart, (x, 7.05, z))
-    m.add(heart, "pink", 0.06)
+    G.move(heart, (0, top + 0.45, 0))
+    t.add(heart, "pink", 0.06)
+    for bm, mt in t.parts:
+        G.move(bm, (x, 0, z), rot=(0, yaw, 0))
+        m.parts.append((bm, mt))
 
 
 def polar(deg, r):
@@ -296,7 +309,6 @@ LOLLIPOPS = [polar(a, r) + (h, rad) for a, r, h, rad in (
     (38, 30, 5.0, 1.8), (75, 31, 5.8, 2.0), (108, 30, 4.6, 1.6), (145, 29, 5.4, 1.9),
     (215, 29, 5.4, 1.9), (252, 30, 4.6, 1.6), (285, 31, 5.8, 2.0), (322, 30, 5.0, 1.8),
     (60, 19, 3.6, 1.3), (300, 19, 3.6, 1.3))]
-BOARDS_X, BOARDS_Z = 13.0, -4.0
 
 
 def decor(m, coll):
@@ -318,10 +330,12 @@ def decor(m, coll):
     canes += [polar(a, 35.5) + (0,) for a in (90, 160, 200, 270)]
     for x, z, yaw in canes:
         candy_cane(m, x, z, yaw)
-    # information boards
-    for x in (-BOARDS_X, BOARDS_X):
-        info_board(m, x, BOARDS_Z, "PolkaLav" if x < 0 else "PolkaCyan")
-    coll += [G.box(5.2, 7.8, 0.7, (x, 3.9, BOARDS_Z)) for x in (-BOARDS_X, BOARDS_X)]
+    # the leaderboards, turned in towards the walk (the west one lavender, the east one cyan)
+    for sx in (-1, 1):
+        x, z, yaw = sx * BOARD["x"], BOARD["z"], sx * BOARD["yaw"]
+        info_board(m, x, z, "PolkaLav" if sx < 0 else "PolkaCyan", yaw)
+        top = BOARD["y0"] + BOARD["h"]
+        coll.append(G.move(G.box(BOARD["w"] + 0.8, top + 1.2, 0.7, (0, (top + 1.2) / 2, 0)), (x, 0, z), rot=(0, yaw, 0)))
     for x, z, h, r in LOLLIPOPS:
         coll.append(G.cylinder(0.3, 0.0, h, 6))
         G.move(coll[-1], (x, 0, z))
