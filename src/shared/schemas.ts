@@ -21,11 +21,14 @@ export enum Phase {
   P2 = 4,
   P3 = 5,
   /** the boss is down; then everyone returns to the lobby */
-  VICTORY = 6
+  VICTORY = 6,
+  /** the fight's time ran out (shared/fight.ts FIGHT_TIMING.maxMs) with the boss still up; then everyone returns to the
+   * lobby */
+  TIMEUP = 7
 }
 
 /** The party is in the arena (its players go there). */
-export const inArenaPhase = (p: number) => p >= Phase.INTRO && p <= Phase.VICTORY
+export const inArenaPhase = (p: number) => p >= Phase.INTRO && p <= Phase.TIMEUP
 export const isCombat = (p: number) => p === Phase.P1 || p === Phase.P2 || p === Phase.P3
 /** whether a raid takes players stepping onto the launch pad (only before it goes: a later one is another raid) */
 export const canJoin = (p: number) => p === Phase.IDLE || p === Phase.COUNTDOWN

@@ -16,7 +16,7 @@ import {
 import {
   clearHorde, hordeActive, initHorde, minionUp, startHorde, tickHorde, useHorde
 } from './horde'
-import { log, logOnce } from './log'
+import { forgetLogs, log, logAbout, logError, logOnce, raidLog, raidLogOf } from './log'
 import { PLACEHOLDER, lookUpName } from './names'
 
 /**
@@ -25,14 +25,16 @@ import { PLACEHOLDER, lookUpName } from './names'
  * to join the raid whose countdown runs, or the first one free (its countdown starts); with every raid busy, nobody
  * joins until one ends. When the countdown runs out everyone in that party goes to the arena (whoever steps on later
  * is in the next raid), where Megapaw wakes once everyone's way in has reached its end (or after
- * FIGHT_TIMING.introMaxMs). The fight runs through three phases (shared/fight.ts) to a victory (no time limit: it
- * goes on until the boss is down or everyone has left); then the party is emptied and everyone returns to the lobby.
+ * FIGHT_TIMING.introMaxMs). The fight runs through three phases (shared/fight.ts) to a victory, until everyone has
+ * left, or until its time is up (FIGHT_TIMING.maxMs: Phase.TIMEUP); then the party is emptied and everyone returns to
+ * the lobby.
  * All the while the boss attacks (attacks.ts), each player has health (shared/attacks.ts HP: knocked out when it runs
  * out or they fall through the floor, they sit out a moment and come back with all of it), and in phase 3 the boss
  * calls its horde (horde.ts) and is immune until it is down. Phases 2 and 3 open with a calm (FIGHT_TIMING.switchMs):
  * no attacks, the boss dancing on the spot. Clients only send intent (join, leave, a skill cast here, that hit me, my
  * way in is done) and where they are; the server decides what it did. Names come from players' profiles (names.ts),
- * not from them. It keeps nothing in Storage yet.
+ * not from them. It keeps nothing in Storage yet. Its log (log.ts) says which raid each line is about, and every
+ * minute how each busy raid is doing.
  */
 
 type Mem = {
@@ -54,6 +56,9 @@ let hbEnt: Entity
 let lastHeartbeat = 0
 let lastPresence = 0
 let lastTick = 0
+let lastStatus = 0
+/** how often each busy raid's state is logged (ms): a raid stuck somewhere shows in the log */
+const STATUS_MS = 60000
 /** the last party's number (Party.runId: every raid's numbered apart) */
 let runs = 0
 /** where each member last said they are, and when (shared/messages.ts here) */
@@ -80,7 +85,7 @@ function guard<T extends unknown[]>(name: string, fn: (...a: T) => void) {
     try {
       fn(...a)
     } catch (e) {
-      console.error('[SERVER] ' + name + ' failed', e)
+      logError(name, e)
     }
   }
 }
@@ -88,6 +93,7 @@ function guard<T extends unknown[]>(name: string, fn: (...a: T) => void) {
 /** Run raid r from here on: every call (here, in boss.ts, attacks.ts, horde.ts) is about it. */
 function useRaid(r: number) {
   raid = raids[r]
+  logAbout(r)
   useFight(r)
   useAttacks(r)
   useHorde(r)
@@ -112,7 +118,7 @@ function phase() {
 
 function setPhase(p: Phase) {
   const party = Party.getMutable(raid.partyEnt)
-  log('raid', raid.r + 1, 'phase', Phase[party.phase], '->', Phase[p], 'members', crew().length)
+  raidLog('phase', Phase[party.phase], '->', Phase[p], 'members', crew().length)
   if (p === Phase.COUNTDOWN) party.runId = ++runs
   party.phase = p
   party.phaseStartedAt = Date.now()
@@ -126,7 +132,7 @@ function positionOf(address: string) {
   for (const [e, id] of engine.getEntitiesWith(PlayerIdentityData)) {
     if (id.address.toLowerCase() === address) own = Transform.getOrNull(e)?.position ?? null
   }
-  if (!own && r) logOnce('unseen ' + address, 'no position of its own for', address, '- using their reports')
+  if (!own && r) logOnce(address, 'unseen', 'no position of its own for', address, '- using their reports')
   if (r && Date.now() - r.at < REPORT_MS) return r
   return own
 }
@@ -137,7 +143,7 @@ function onHere(address: string, d: { x: number; y: number; z: number }) {
 }
 
 function noPosition(address: string, what: string) {
-  logOnce('nopos ' + address, what + ': no position for', address, '- accepted without the position check')
+  logOnce(address, 'nopos', what + ': no position for', address, '- accepted without the position check')
 }
 
 /** Into the raid whose countdown runs, else the first one free (its countdown starts); none free: not now. */
@@ -162,7 +168,7 @@ function join(address: string) {
   syncEntity(entity, [Member.componentId])
   members.set(address, { raid: raid.r, entity, name: PLACEHOLDER, lastSkillAt: SKILLS.map(() => 0), lastHitAt: 0 })
   seenAt.set(address, Date.now())
-  log('join', address, 'raid', raid.r + 1, 'members', crew().length)
+  raidLog('join', address, 'members', crew().length)
   // their name from their profile, once looked up (if they are still in the party then)
   lookUpName(address, (name) => {
     const m = members.get(address)
@@ -180,17 +186,18 @@ function leave(address: string, why: string) {
   seenAt.delete(address)
   reported.delete(address)
   raids[m.raid].ready.delete(address)
+  forgetLogs(address)
   try {
     engine.removeEntity(m.entity)
   } catch {
     /* already gone */
   }
-  log('leave', m.name, why, 'raid', m.raid + 1)
+  raidLogOf(m.raid, 'leave', m.name, address, why)
 }
 
 /** The party is over: empty it (every client still in the arena sees it is no longer in one and goes back). */
 function endParty(why: string) {
-  log('party over:', why)
+  raidLog('party over:', why)
   for (const [address] of crew()) leave(address, 'party over')
   endFight(Date.now())
   setPhase(Phase.IDLE)
@@ -263,7 +270,7 @@ function onHurt(address: string, d: { src: number; id: number }) {
   if (mm.hp === 0) {
     mm.outUntil = now + HP.outMs
     mm.shieldUntil = 0
-    log('out', m.name, d.src === 1 ? '(fell)' : '')
+    raidLog('out', m.name, d.src === 1 ? '(fell)' : '')
   }
 }
 
@@ -287,7 +294,7 @@ function onSkill(address: string, from: string, d: { kind: number; x: number; z:
   if (Math.abs(d.x - ARENA.x) > FLOOR.hx + 2 || Math.abs(d.z - ARENA.z) > FLOOR.hz + 2) return
   const p = positionOf(address)
   if (p && Math.hypot(d.x - p.x, d.z - p.z) > skill.range + 3) {
-    log('skill refused (too far from its caster)', m.name, skill.name)
+    raidLog('skill refused (too far from its caster)', m.name, skill.name)
     return
   }
   if (!p) noPosition(address, 'skill')
@@ -379,7 +386,7 @@ function tick(t: number, dt: number) {
       const all = crew().every(([a]) => raid.ready.has(a))
       if (!party.goAt && (all || elapsed >= FIGHT_TIMING.introMaxMs)) {
         Party.getMutable(raid.partyEnt).goAt = t + FIGHT_TIMING.revealMs
-        log('intro over', all ? 'everyone ready' : 'waited too long', 'after', elapsed, 'ms')
+        raidLog('intro over', all ? 'everyone ready' : 'waited too long', 'after', elapsed, 'ms')
       }
       if (party.goAt && t >= party.goAt) startFight(t)
       break
@@ -387,13 +394,19 @@ function tick(t: number, dt: number) {
     case Phase.P1:
     case Phase.P2:
     case Phase.P3: {
+      if (t - party.fightStartedAt >= FIGHT_TIMING.maxMs) {
+        endFight(t)
+        raidLog("time's up in", Phase[ph], 'boss at', Math.round(bossShare() * 100) + '%')
+        setPhase(Phase.TIMEUP)
+        break
+      }
       const tg = targets(t)
       const out = fightTick(t, dt, ph, tg)
       if (bossDown()) {
         endFight(t)
         setPhase(Phase.VICTORY)
         announce(TEXT.victory[0], TEXT.victory[1], 3)
-        log('VICTORY in', t - party.fightStartedAt, 'ms with', n, 'players')
+        raidLog('VICTORY in', t - party.fightStartedAt, 'ms with', n, 'players')
       } else if (ph === Phase.P1 && bossShare() <= 2 / 3) {
         setPhase(Phase.P2)
         announce(TEXT.p2[0], TEXT.p2[1], 1)
@@ -408,7 +421,7 @@ function tick(t: number, dt: number) {
       } else if (ph === Phase.P2 && shieldDue(t)) shieldUp(n)
       else if (ph === Phase.P3 && !out && t >= raid.nextHordeAt) {
         startHorde(n, t)
-        log('horde')
+        raidLog('horde')
         setImmune(true)
         raid.hordeWasOut = true
         announce(TEXT.horde[0], TEXT.horde[1], 2)
@@ -418,8 +431,29 @@ function tick(t: number, dt: number) {
     case Phase.VICTORY:
       if (elapsed >= FIGHT_TIMING.victoryMs) endParty('victory')
       break
+    case Phase.TIMEUP:
+      if (elapsed >= FIGHT_TIMING.timeUpMs) endParty('time up')
+      break
   }
 }
+
+/** How the raid being run is doing, for the log (nothing while it is idle). */
+function logStatus(t: number) {
+  const party = Party.get(raid.partyEnt)
+  const ph = party.phase as Phase
+  if (ph === Phase.IDLE) return
+  const fight = isCombat(ph) ? ['fight', Math.round((t - party.fightStartedAt) / 1000) + ' s', 'boss at',
+    Math.round(bossShare() * 100) + '%'] : []
+  raidLog('status', Phase[ph], 'for', Math.round((t - party.phaseStartedAt) / 1000) + ' s', 'members', crew().length, ...fight)
+}
+
+/** each raid's tick (and, now and then, its status line), guarded on its own */
+const raidTicks = Array.from({ length: RAIDS }, (_, r) =>
+  guard('raid ' + (r + 1) + ' tick', (t: number, dt: number, status: boolean) => {
+    useRaid(r)
+    tick(t, dt)
+    if (status) logStatus(t)
+  }))
 
 export function startServer() {
   hbEnt = engine.addEntity()
@@ -466,10 +500,10 @@ export function startServer() {
       lastPresence = t
       presence(t)
     }
-    for (let r = 0; r < RAIDS; r++) {
-      useRaid(r)
-      tick(t, dt)
-    }
+    const status = t - lastStatus >= STATUS_MS
+    if (status) lastStatus = t
+    // (each raid on its own: one failing does not stop the others)
+    for (let r = 0; r < RAIDS; r++) raidTicks[r](t, dt, status)
   }))
   log('started')
 }

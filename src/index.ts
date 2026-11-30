@@ -31,7 +31,7 @@ import { setupUi } from './ui'
 import { setupFightHud } from './ui/hud/fightHud'
 import { setupPartyHud } from './ui/hud/partyHud'
 import { setupPartyPanel } from './ui/panels/partyPanel'
-import { setupVictoryPanel } from './ui/panels/victoryPanel'
+import { setupEndPanel } from './ui/panels/endPanel'
 
 /**
  * One codebase, two roles: the headless Multiplayer Server runs the raids (server/); every player's client draws the
@@ -73,6 +73,6 @@ export function main() {
   setupPartyHud()
   setupFightHud()
   setupPartyPanel()
-  setupVictoryPanel()
+  setupEndPanel()
   setupMusic()
 }

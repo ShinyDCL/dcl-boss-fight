@@ -104,8 +104,8 @@ export function setupFightHud() {
   engine.addSystem(function fightHudSystem(dt: number) {
     const p = party()
     const ph = (p?.phase ?? Phase.IDLE) as Phase
-    // (not during the drop: the cinematic has the screen)
-    const show = !!p && inArenaPhase(ph) && inParty() && currentPlace() === 'arena' && !dropping()
+    // (not during the drop: the cinematic has the screen; nor once time's up: src/ui/panels/endPanel.tsx has it)
+    const show = !!p && inArenaPhase(ph) && ph !== Phase.TIMEUP && inParty() && currentPlace() === 'arena' && !dropping()
     open = ease(open, show ? 1 : 0, dt)
     help.hidden = dropping()
     hud.hidden = open === 0

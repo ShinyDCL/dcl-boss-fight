@@ -105,6 +105,12 @@ const VICTORY_SKY: Palette = {
   clouds: c(1.0, 0.97, 0.88), fog: c(1.0, 0.85, 0.7), fogDensity: 0.0004, sun: c(1.0, 0.95, 0.8), sunIntensity: 1.4
 }
 
+/** time's up: a dim twilight, darker than any of the fight's phases */
+const TIMEUP_SKY: Palette = {
+  zenith: c(0.06, 0.05, 0.2), horizon: c(0.3, 0.12, 0.32), rim: c(0.45, 0.2, 0.45), nadir: c(0.04, 0.03, 0.12),
+  clouds: c(0.3, 0.26, 0.42), fog: c(0.18, 0.1, 0.26), fogDensity: 0.0018, sun: c(0.7, 0.55, 0.85), sunIntensity: 0.45
+}
+
 /** the hues a fight's phases draw from (no orange or yellow: darkened for the later phases they turn brown / olive) */
 const HUES: Color4[] = [
   c(1.0, 0.32, 0.68), // pink
@@ -174,6 +180,7 @@ let stagePals: Palette[] = []
 /** The sky for a phase of the fight (the lobby's outside it). */
 function phaseSky(ph: Phase): Palette {
   if (ph === Phase.VICTORY) return VICTORY_SKY
+  if (ph === Phase.TIMEUP) return TIMEUP_SKY
   if (ph < Phase.P1 || ph > Phase.P3) return LOBBY_SKY
   const seed = party()?.runId ?? 0
   if (seed !== palSeed) {

@@ -9,7 +9,7 @@ import {
 import { room } from '../shared/messages'
 import { BossHearts, Boss, BossPose, Member, RAIDS, SYNC, raidSync } from '../shared/schemas'
 import { killInCircle } from './horde'
-import { log } from './log'
+import { raidLog } from './log'
 
 /**
  * The boss on the server: its health, its shield and the hearts holding it up, what each skill hit (the horde's
@@ -220,13 +220,13 @@ export function shieldUp(n: number) {
   // (never again this fight)
   s.shieldAt = Infinity
   announce(TEXT.shield[0], TEXT.shield[1], 2)
-  log('shield up')
+  raidLog('shield up')
 }
 
 function shieldDown() {
   Boss.getMutable(s.bossEnt).shielded = false
   BossHearts.getMutable(s.heartsEnt).active = false
-  log('shield down')
+  raidLog('shield down')
 }
 
 /** The shield is due at `at` (phase 2's: once the phase's calm is over). */

@@ -9,7 +9,7 @@ import { ARENA } from '../shared/layout'
 import { BossAttack, RAIDS, SYNC, Tornadoes, raidSync } from '../shared/schemas'
 import { TORNADO } from '../shared/tornado'
 import { bossPose, faceBoss, moveBoss } from './boss'
-import { log } from './log'
+import { raidLog } from './log'
 
 /**
  * The boss's attacks on the server (shared/attacks.ts): every so often, while it is not calling its
@@ -97,7 +97,7 @@ function rollTornadoes(owner: number, phase: number, now: number, until: number)
   }
   const n = TORNADO.count[phase]
   Tornadoes.createOrReplace(s.tornadoEnt, { raid: s.raid, at: now, until, seed: Math.floor(Math.random() * 1e9), n })
-  log('tornadoes', n)
+  raidLog('tornadoes', n)
 }
 
 /** The fight is over: the tornadoes sink back. */
@@ -263,7 +263,7 @@ function begin(kind: Atk, phase: number, now: number, targets: Target[]) {
   s.moved = 0
   s.lastKind = kind
   write()
-  log('attack', Atk[kind], 'phase', phase + 1, 'id', a.id)
+  raidLog('attack', Atk[kind], 'phase', phase + 1, 'id', a.id)
   // tornadoes with it, now and then: wandering the floor for as long as it lasts (none with a glitch or a collapse)
   if (TORNADO.with.includes(kind)) rollTornadoes(a.id, phase, now, now + attackLength(a))
 }

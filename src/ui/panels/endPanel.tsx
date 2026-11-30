@@ -9,11 +9,12 @@ import { local, party, partyMembers, serverNow } from '../../client/sync'
 import { DIM, INK, LIGHT, LINE, PINK, WHITE } from './palette'
 
 /**
- * The round's overview, once the boss is down (the victory: shared/fight.ts FIGHT_TIMING.victoryMs): a very light pink
- * sticker in navy ink over the middle of the screen - VICTORY!, how long the fight took, every player's damage (the
- * most first; you in pink), a BACK TO LOBBY button and a close button; under them how soon everyone is taken back.
- * Closed, a little pill at the top says it instead (with its own button). Each player is taken back to the lobby a
- * moment before the server ends the round (LEAVE_EARLY_MS), so nobody sees the arena put back together.
+ * The round's end, a very light pink sticker in navy ink over the middle of the screen. Once the boss is down (the
+ * victory: shared/fight.ts FIGHT_TIMING.victoryMs): VICTORY!, how long the fight took, every player's damage (the most
+ * first; you in pink). Once the fight's time is up (FIGHT_TIMING.timeUpMs): TIME'S UP! alone. Then a BACK TO LOBBY
+ * button and a close button, and under them how soon everyone is taken back. Closed, a little pill at the top says it
+ * instead (with its own button). Each player is taken back to the lobby a moment before the server ends the round
+ * (LEAVE_EARLY_MS), so nobody sees the arena put back together.
  *
  * Coded UI, not the Creator Hub's editable kind (src/ui/): its rows are the players, as many as there are (as
  * src/ui/panels/partyPanel.tsx), mounted on its own (ReactEcsRenderer.addUiRenderer).
@@ -25,12 +26,16 @@ const PANEL = { w: 440, top: 170, afterMs: 2500, rows: 8, rowH: 30 }
 /** each player is taken back this long before the server ends the round (ms) */
 const LEAVE_EARLY_MS = 1500
 
-/** the round (Party.runId) whose overview was closed, and the one whose player has been taken back */
+/** the round (Party.runId) whose panel was closed, and the one whose player has been taken back */
 let closedRun = -1
 let leftRun = -1
 
-/** When the local player is taken back to the lobby (server time). */
-const backAt = (victoryAt: number) => victoryAt + FIGHT_TIMING.victoryMs - LEAVE_EARLY_MS
+/** Whether the round has ended (won, or its time up). */
+const isEnd = (ph: number) => ph === Phase.VICTORY || ph === Phase.TIMEUP
+
+/** When the local player is taken back to the lobby (server time), the round having ended at `endAt`. */
+const backAt = (ph: number, endAt: number) =>
+  endAt + (ph === Phase.VICTORY ? FIGHT_TIMING.victoryMs : FIGHT_TIMING.timeUpMs) - LEAVE_EARLY_MS
 
 function Button(props: { text: string; w: number; onClick: () => void }) {
   return (
@@ -44,12 +49,13 @@ function Button(props: { text: string; w: number; onClick: () => void }) {
   )
 }
 
-function Overview() {
+function EndPanel() {
   const p = party()
-  if (!p || p.phase !== Phase.VICTORY || currentPlace() !== 'arena') return null
+  if (!p || !isEnd(p.phase) || currentPlace() !== 'arena') return null
+  const won = p.phase === Phase.VICTORY
   const now = serverNow()
-  if (now - p.phaseStartedAt < PANEL.afterMs) return null
-  const secs = Math.max(0, Math.ceil((backAt(p.phaseStartedAt) - now) / 1000))
+  if (won && now - p.phaseStartedAt < PANEL.afterMs) return null
+  const secs = Math.max(0, Math.ceil((backAt(p.phase, p.phaseStartedAt) - now) / 1000))
   const back = 'Back to the lobby in ' + secs
   if (closedRun === p.runId) {
     return (
@@ -67,23 +73,31 @@ function Overview() {
       </UiEntity>
     )
   }
-  const list = partyMembers()
-    .map((m) => ({ name: m.name, me: m.address === local.address, damage: m.damage }))
-    .sort((a, b) => b.damage - a.damage)
-  const rows = list.slice(0, PANEL.rows)
+  const rows = won
+    ? partyMembers()
+      .map((m) => ({ name: m.name, me: m.address === local.address, damage: m.damage }))
+      .sort((a, b) => b.damage - a.damage)
+      .slice(0, PANEL.rows)
+    : []
   const took = Math.max(0, Math.round((p.phaseStartedAt - p.fightStartedAt) / 1000))
   const time = Math.floor(took / 60) + ':' + String(took % 60).padStart(2, '0')
   return (
     <UiEntity uiTransform={{ positionType: 'absolute', position: { top: PANEL.top }, width: '100%', justifyContent: 'center' }}>
       <UiEntity
         uiTransform={{
-          width: PANEL.w, height: 216 + rows.length * PANEL.rowH, flexDirection: 'column', alignItems: 'center',
+          width: PANEL.w, height: (won ? 216 : 166) + rows.length * PANEL.rowH, flexDirection: 'column', alignItems: 'center',
           padding: { top: 12 }, borderRadius: 22, borderWidth: 3, borderColor: INK
         }}
         uiBackground={{ color: LIGHT }}
       >
         <UiEntity uiTransform={{ width: PANEL.w - 36, height: 40, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-          <Label value="<b>VICTORY!</b>" fontSize={30} color={PINK} textAlign="middle-left" uiTransform={{ width: 300, height: 40 }} />
+          <Label
+            value={won ? '<b>VICTORY!</b>' : "<b>TIME'S UP!</b>"}
+            fontSize={30}
+            color={PINK}
+            textAlign="middle-left"
+            uiTransform={{ width: 300, height: 40 }}
+          />
           <UiEntity
             uiTransform={{ width: 36, height: 36, borderRadius: 18, justifyContent: 'center', alignItems: 'center' }}
             uiBackground={{ color: INK }}
@@ -92,14 +106,16 @@ function Overview() {
             <Label value="<b>X</b>" fontSize={18} color={WHITE} textAlign="middle-center" uiTransform={{ width: '100%', height: '100%' }} />
           </UiEntity>
         </UiEntity>
-        <Label
-          value={'Megapaw went down in ' + time}
-          fontSize={17}
-          color={INK}
-          textAlign="middle-left"
-          uiTransform={{ width: PANEL.w - 36, height: 26 }}
-        />
-        <UiEntity uiTransform={{ width: PANEL.w - 36, height: 2, margin: { top: 6, bottom: 4 } }} uiBackground={{ color: LINE }} />
+        {won && (
+          <Label
+            value={'Megapaw went down in ' + time}
+            fontSize={17}
+            color={INK}
+            textAlign="middle-left"
+            uiTransform={{ width: PANEL.w - 36, height: 26 }}
+          />
+        )}
+        {won && <UiEntity uiTransform={{ width: PANEL.w - 36, height: 2, margin: { top: 6, bottom: 4 } }} uiBackground={{ color: LINE }} />}
         {rows.map((row, i) => (
           <UiEntity key={'o' + i} uiTransform={{ width: PANEL.w - 36, height: PANEL.rowH, flexDirection: 'row', alignItems: 'center' }}>
             <Label
@@ -128,13 +144,13 @@ function Overview() {
   )
 }
 
-export function setupVictoryPanel() {
-  ReactEcsRenderer.addUiRenderer(engine.addEntity(), () => <Overview />)
+export function setupEndPanel() {
+  ReactEcsRenderer.addUiRenderer(engine.addEntity(), () => <EndPanel />)
   // taken back to the lobby a moment before the server ends the round (not seeing the arena put back together)
-  engine.addSystem(function victoryPanelSystem() {
+  engine.addSystem(function endPanelSystem() {
     const p = party()
-    if (!p || p.phase !== Phase.VICTORY || currentPlace() !== 'arena' || leftRun === p.runId) return
-    if (serverNow() < backAt(p.phaseStartedAt)) return
+    if (!p || !isEnd(p.phase) || currentPlace() !== 'arena' || leftRun === p.runId) return
+    if (serverNow() < backAt(p.phase, p.phaseStartedAt)) return
     leftRun = p.runId
     leaveArena()
   })

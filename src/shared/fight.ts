@@ -118,13 +118,18 @@ export const FIGHT_TIMING = {
    * local preview), and the rest get 4 s more */
   introMaxMs: 14000,
   revealMs: 1600,
-  /** the boss down: the panda falls, then the round's overview (src/ui/panels/victoryPanel.tsx) till everyone is taken back
+  /** the boss down: the panda falls, then the round's overview (src/ui/panels/endPanel.tsx) till everyone is taken back
    * to the lobby, a moment before the round ends */
   victoryMs: 20000,
   /** the calm at the start of phases 2 and 3: no attacks, the panda only dances, the keyboard's light show
    * (src/client/floor/floor.ts: 5 s) plays out and the sky turns (src/client/world/sky.ts); then the attacks start again (and in
    * phase 2 its headphones shield goes up) */
-  switchMs: 5000
+  switchMs: 5000,
+  /** a fight lasts at most this long (a party that cannot win, or players gone idle, would keep its raid busy for good):
+   * then time's up, the fight stops, the sky darkens (src/client/world/sky.ts) and TIME'S UP! shows
+   * (src/ui/panels/endPanel.tsx) for timeUpMs, till everyone is taken back to the lobby */
+  maxMs: 10 * 60 * 1000,
+  timeUpMs: 15000
 }
 
 export const TEXT = {
