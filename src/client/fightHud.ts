@@ -33,15 +33,14 @@ const GAP = 8
 const BAR_PX = 628
 const HORDE_PX = 412
 const ANNOUNCE_MS = 3200
-/** an announcement's sticker colour and its text's by tone: info, phase, shield, good, bad */
+/** an announcement's sticker colour and its text's by tone: info, phase, shield, good */
 const INK = { r: 0.14, g: 0.08, b: 0.32, a: 1 }
 const WHITE = { r: 1, g: 1, b: 1, a: 1 }
 const TONES = [
   { bg: WHITE, text: INK },
   { bg: { r: 1, g: 0.42, b: 0.74, a: 1 }, text: WHITE },
   { bg: { r: 0.72, g: 0.6, b: 1, a: 1 }, text: WHITE },
-  { bg: { r: 1, g: 0.88, b: 0.3, a: 1 }, text: INK },
-  { bg: { r: 1, g: 0.23, b: 0.42, a: 1 }, text: WHITE }
+  { bg: { r: 1, g: 0.88, b: 0.3, a: 1 }, text: INK }
 ]
 const PINK = { r: 1, g: 0.42, b: 0.74, a: 1 }
 const LILAC = { r: 0.72, g: 0.6, b: 1, a: 1 }

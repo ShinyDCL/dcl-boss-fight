@@ -26,7 +26,7 @@ const GLITTER = 'assets/scene/models/textures/p_glitter.png'
 const SMOKE = 'assets/scene/models/textures/p_smoke_cloud.png'
 const AWAY = Vector3.create(ARENA.x, ARENA.y - 40, ARENA.z)
 /** how fast it turns (degrees a second; the way the strokes seem to climb) */
-const TURN = -90
+const TURN = -150
 /** the smoke round a slowed player: its middle this high over their position (their feet), about their hips; how
  * big it is all told (its clouds and their spread: PUFFS times this); how long it takes to fade in and out (ms), and
  * how big it is (of its full size) when faded right out */

@@ -3,7 +3,7 @@ import { syncEntity } from '@dcl/sdk/network'
 
 import { ARENA } from '../shared/layout'
 import {
-  CHASE, DIZZY_DAMAGE, HP, SHIELD, SKILLS, TEXT, ampPositions, bossHpFor, skillHitsBoss, startPose
+  CHASE, HP, SHIELD, SKILLS, TEXT, ampPositions, bossHpFor, skillHitsBoss, startPose
 } from '../shared/fight'
 import { room } from '../shared/messages'
 import { Amps, Boss, BossPose, Member, SYNC } from '../shared/schemas'
@@ -28,7 +28,6 @@ let syncedAt = 0
 /** skills cast, not yet landed: which (SKILLS index), where, when they land, by whom (their member and address) */
 type Cast = { kind: number; x: number; z: number; at: number; member: Entity; from: string }
 let casts: Cast[] = []
-let shieldUpAt = 0
 let shieldDownAt = 0
 
 const log = (...a: unknown[]) => console.log('[SERVER]', ...a)
@@ -39,7 +38,7 @@ export function announce(text: string, sub = '', tone = 0) {
 
 export function initBoss() {
   bossEnt = engine.addEntity()
-  Boss.create(bossEnt, { hp: bossHpFor(1), maxHp: bossHpFor(1), shielded: false, immune: false, dizzyUntil: 0 })
+  Boss.create(bossEnt, { hp: bossHpFor(1), maxHp: bossHpFor(1), shielded: false, immune: false })
   syncEntity(bossEnt, [Boss.componentId], SYNC.boss)
   ampsEnt = engine.addEntity()
   Amps.create(ampsEnt, { active: false, hp: [0, 0, 0], maxHp: 1, pts: [] })
@@ -97,7 +96,7 @@ export function faceBoss(face: number) {
 
 /**
  * The chase's tick: every so often a new player to stomp after, at random (`players`: the party's addresses still
- * in), then turn to them and stomp closer (`positionOf`: where the server sees a player, or null). Dizzy, or `still`
+ * in), then turn to them and stomp closer (`positionOf`: where the server sees a player, or null). `still`
  * (attacking), it stands.
  */
 export function tickChase(
@@ -118,7 +117,7 @@ export function tickChase(
   }
   const at = target ? positionOf(target) : null
   walking = false
-  if (at && !dizzy(now)) {
+  if (at) {
     const dx = at.x - pose.x
     const dz = at.z - pose.z
     const want = (Math.atan2(dx, dz) * 180) / Math.PI
@@ -148,9 +147,7 @@ export function resetBoss(n: number) {
   b.hp = b.maxHp
   b.shielded = false
   b.immune = false
-  b.dizzyUntil = 0
   Amps.getMutable(ampsEnt).active = false
-  shieldUpAt = 0
   shieldDownAt = 0
   casts = []
   resetChase()
@@ -177,17 +174,13 @@ export function shielded() {
   return Boss.get(bossEnt).shielded
 }
 
-export function dizzy(now: number) {
-  return Boss.get(bossEnt).dizzyUntil > now
-}
-
 /** Immune while its horde is out. */
 export function setImmune(on: boolean) {
   Boss.getMutable(bossEnt).immune = on
 }
 
 /** Headphones on: the shield goes up, three amps appear round the floor, announced. */
-export function shieldUp(n: number, now: number) {
+export function shieldUp(n: number) {
   const hp = SHIELD.ampHp + SHIELD.ampPerExtra * Math.max(0, n - 1)
   const a = Amps.getMutable(ampsEnt)
   a.active = true
@@ -195,39 +188,30 @@ export function shieldUp(n: number, now: number) {
   a.hp = [hp, hp, hp]
   a.pts = ampPositions(Math.floor(Math.random() * 360))
   Boss.getMutable(bossEnt).shielded = true
-  shieldUpAt = now
   announce(TEXT.shield[0], TEXT.shield[1], 2)
   log('shield up')
 }
 
-function shieldDown(now: number, popped: boolean) {
-  const b = Boss.getMutable(bossEnt)
-  b.shielded = false
+function shieldDown(now: number) {
+  Boss.getMutable(bossEnt).shielded = false
   Amps.getMutable(ampsEnt).active = false
   shieldDownAt = now
-  if (popped) {
-    b.dizzyUntil = now + SHIELD.staggerMs
-    announce(TEXT.stagger[0], TEXT.stagger[1], 3)
-  } else announce(TEXT.burst[0], TEXT.burst[1], 4)
-  log('shield down', popped ? '(popped)' : '(burst)')
+  log('shield down')
 }
 
 /** The shield is next due at `at` (phase 2's first: once the phase's calm is over). */
 export function shieldFrom(at: number) {
-  shieldUpAt = shieldDownAt = at - SHIELD.againMs
+  shieldDownAt = at - SHIELD.againMs
 }
 
 /** Whether the shield is due again in phase 2 (it went down long enough ago). */
 export function shieldDue(now: number) {
-  return !shielded() && now - Math.max(shieldDownAt, shieldUpAt) > SHIELD.againMs
+  return !shielded() && now - shieldDownAt > SHIELD.againMs
 }
 
-/** The shield's tick: it falls when every amp is popped (the boss dizzy), or bursts after a while (not dizzy). */
+/** The shield's tick: it falls once every amp is popped (announced as the last one pops), never on its own. */
 export function tickShield(now: number) {
-  if (!shielded()) return
-  const a = Amps.get(ampsEnt)
-  if (a.hp.every((v) => v <= 0)) return shieldDown(now, true)
-  if (now - shieldUpAt > SHIELD.holdMs) shieldDown(now, false)
+  if (shielded() && Amps.get(ampsEnt).hp.every((v) => v <= 0)) shieldDown(now)
 }
 
 /** The boss takes up to `amount` (no more than it has left), credited to the member; what it took. */
@@ -258,7 +242,7 @@ function hurtAmp(hp: number[], i: number, d: number) {
   return took
 }
 
-/** The skills landing now: the boss (unless shielded or immune; double while dizzy), any heart amp and any of the
+/** The skills landing now: the boss (unless shielded or immune), any heart amp and any of the
  * horde in the circle hurt; the caster told what. */
 export function tickSkills(now: number) {
   const due = casts.filter((c) => c.at <= now)
@@ -283,7 +267,7 @@ export function tickSkills(now: number) {
       if (b.shielded || b.immune) hit = 2
       else {
         hit = 1
-        dmg += hurtBoss(c.member, skill.damage * (dizzy(now) ? DIZZY_DAMAGE : 1))
+        dmg += hurtBoss(c.member, skill.damage)
       }
     }
     void room.send('skillLand', { kind: c.kind, x: c.x, z: c.z, hit, dmg, kills }, { to: [c.from] })

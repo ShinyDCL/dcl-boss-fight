@@ -7,10 +7,9 @@ import { ARENA } from './layout'
  * - phase 1: cast skills at it, each aimed with a circle on the floor (SKILLS: the Shockwave, the Lightning, the
  *   Spikes), or put up a shield round yourself (the Shield)
  * - phase 2 (at 2/3 of its health): headphones on - a bubble shield (no damage gets through), held up by three heart
- *   amps floating round the floor; popping all three drops the shield and leaves it dizzy
+ *   amps floating round the floor; it stays up until all three are popped
  * - phase 3 (at 1/3): the last stretch; it calls its horde of evil keycaps and is immune until every one is down
- * All along it attacks the players (shared/attacks.ts), who have 100 HP each (shared/attacks.ts HP). Dizzy, it takes
- * double damage.
+ * All along it attacks the players (shared/attacks.ts), who have 100 HP each (shared/attacks.ts HP).
  * (Its belly heart is only how it looks: it plays no part in the fight.)
  * Keep the boss's geometry in step with asset_pipeline/models/boss.py and scene.py.
  */
@@ -23,16 +22,14 @@ export const BOSS = {
   /** where it starts: on the floor's centre, its centre this high over the keys (its feet as far below) */
   x: ARENA.x,
   y: ARENA.y + 9 * BOSS_SCALE,
-  z: ARENA.z,
-  /** dizzy, it sinks this far */
-  staggerDrop: 1.4 * BOSS_SCALE
+  z: ARENA.z
 }
 
 /**
  * The chase: every so often (between pickMinMs and pickMaxMs) it picks a player in the party at random (not the one
  * it just chased, when there is anyone else) and stomps after them - turning to face them, walking only once it
  * roughly does - slow enough to outrun, stopping stopDist short of them, never off the floor (bounds: how far its
- * centre may go from the floor's centre). Dizzy, it stands. The server moves it and syncs its pose every syncMs.
+ * centre may go from the floor's centre). The server moves it and syncs its pose every syncMs.
  */
 export const CHASE = {
   /** metres a second (src/client/boss.ts plays its Walk as fast, so its feet keep up with the floor) */
@@ -54,8 +51,8 @@ export type BossPose = { x: number; z: number; face: number }
 
 export const HP = {
   /** the boss's health for one player, and how much more for each other player in the party */
-  bossBase: 3900,
-  bossPerExtra: 2860,
+  bossBase: 5850,
+  bossPerExtra: 4290,
   /** share of one player's worth added when someone joins mid-fight */
   lateJoinShare: 0.6
 }
@@ -98,16 +95,12 @@ export function skillHitsBoss(skill: Skill, x: number, z: number, pose: BossPose
 
 /** Headphones on: the shield, held up by three heart amps. */
 export const SHIELD = {
-  /** how long it holds before the amps burst on their own (the boss not dizzy then) */
-  holdMs: 16000,
   /** the amps: health for one player and per other player, their height over the floor, hit radius, distance out */
   ampHp: 182,
   ampPerExtra: 117,
   ampY: 1.9,
   ampRadius: 1.35,
   ampOut: 16.8,
-  /** dizzy once all three are popped */
-  staggerMs: 6500,
   /** in phase 2, it puts its headphones on again this long after the last time ended */
   againMs: 30000
 }
@@ -119,9 +112,6 @@ export const SHIELD = {
 export const HORDE = {
   base: 16, perExtra: 6, speed: 3.4, touch: 1.8, skillReach: 1.2, apart: 3.4, againMs: 40000, syncMs: 200
 }
-
-/** how much more a skill takes off the boss while it is dizzy */
-export const DIZZY_DAMAGE = 2
 
 export const FIGHT_TIMING = {
   /** the party drops in (src/client/drop.ts: the flash, the fall, the landing, the boss's entrance), each player's
@@ -142,8 +132,6 @@ export const TEXT = {
   p2: ['PHASE 2', ''],
   p3: ['PHASE 3', 'Finish it off!'],
   shield: ['HEADPHONES ON', 'Pop the three hearts!'],
-  stagger: ['DIZZY!', 'It stopped - hit it now!'],
-  burst: ['THE HEARTS BURST', 'Too slow - no dizzy this time'],
   horde: ['THE HORDE!', 'It is immune - take out every evil keycap!'],
   hordeDown: ['HORDE DOWN', 'It can be hurt again!'],
   victory: ['MEGAPAW IS DOWN!', 'The party saved the dance floor'],

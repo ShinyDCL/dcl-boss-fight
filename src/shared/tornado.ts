@@ -3,20 +3,24 @@ import { ARENA } from './layout'
 
 /**
  * The boss's tornadoes (phases 2 and 3): big tornadoes of cyan and white wind wandering all over the floor while the
- * boss goes on with one of its attacks (TORNADO.with), gone when it ends: the floor shared out between them in a grid,
- * each wandering its own part of it, so they never cross and together cover all of it. They hurt no one, but whoever
- * is in one is slowed right down (src/client/tornado.ts). The server rolls for them as it starts an attack
- * (src/server/attacks.ts) and syncs when they rose, when they go, a seed and how many (Tornadoes); where each one is
- * follows from those and the time, so every client sees them in the same place.
+ * boss goes on with one of its attacks (TORNADO.with), its headphones shield or its horde, gone when that ends (but
+ * never sooner than TORNADO.minMs after they rose; no glitch or collapse starts while they are up): the floor shared
+ * out between them in a grid, each wandering its own part of it, so they never cross and together cover all of it.
+ * They hurt no one, but whoever is in one is slowed right down (src/client/tornado.ts). The server rolls for them as it
+ * starts an attack, the shield or the horde (src/server/attacks.ts) and syncs when they rose, when they go, a seed and
+ * how many (Tornadoes); where each one is follows from those and the time, so every client sees them in the same
+ * place.
  */
 export const TORNADO = {
-  /** the attacks they come with, and the chance they do in each phase (index 0..2), how many */
-  with: [Atk.DISCO, Atk.BOMB, Atk.GLITTER, Atk.SLAM],
+  /** the attacks they come with (and the shield and the horde), the chance they do in each phase (index 0..2), how
+   * many, how long they stay at least (ms) */
+  with: [Atk.DISCO, Atk.BOMB, Atk.GLITTER, Atk.SLAM, Atk.BARS],
   chance: [0, 0.5, 0.6],
   count: [0, 8, 12],
+  minMs: 6000,
   /** rising out of the floor, and sinking back into it (ms) */
-  grow: 900,
-  fade: 900,
+  grow: 1300,
+  fade: 1300,
   /** its height (asset_pipeline/models/arena_layout.py TORNADO_H); a player is slowed down inside its inner sheet
    * (tornadoRadius) at this height over their feet (about their knees) */
   h: 13,
@@ -28,7 +32,7 @@ export const TORNADO = {
   margin: 4,
   inset: 1,
   /** how fast it wanders (its waves' speeds, radians a second, from .. to) */
-  speed: [0.22, 0.38]
+  speed: [0.36, 0.6]
 }
 
 /** The tornadoes as synced: when they rose and when they go (server ms; they sink back over TORNADO.fade before it),

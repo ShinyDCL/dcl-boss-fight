@@ -194,7 +194,10 @@ function setup() {
   glints = makePool(30, 'fx_glint.png', undefined, true)
   sparkles = makePool(SPIRAL.n, 'fx_glint.png', undefined, true)
   pools = [rings, shocks, glints, sparkles]
-  makeBolts(bolts, Math.max(...ATK.bars.count) * Math.ceil(WALL_LEN / BOLT.len))
+  // (as many walls as can be on their way at once: the longest sweep, one every ATK.bars.gap)
+  const B = ATK.bars
+  const atOnce = Math.min(Math.max(...B.count), Math.ceil((2 * (FLOOR.hx + B.past) * 1000) / B.speed / B.gap))
+  makeBolts(bolts, atOnce * Math.ceil(WALL_LEN / BOLT.len))
 }
 
 function setupArenaParts() {
@@ -277,19 +280,24 @@ export function attackLook(): {
 }
 
 /** The impacts of attack `a` that hit the floor in the last half second, t ms in: where, how long ago (ms), how far
- * round they shake the floor and how hard (src/client/floor.ts). */
+ * round they shake the floor and how hard, whether as hard all the way out (`even`; else less the further off) and
+ * whether they heave it up (`pop`: a blast) (src/client/floor.ts). A few big shakes, not many small ones: the disco's
+ * balls shake it only as they first land. */
 export function impacts(a: Attack, t: number) {
-  const out: { x: number; z: number; age: number; r: number; amp: number }[] = []
-  const add = (x: number, z: number, at: number, r: number, amp: number) => {
-    if (t >= at && t - at < 500) out.push({ x, z, age: t - at, r, amp })
+  const out: { x: number; z: number; age: number; r: number; amp: number; even: boolean; pop: boolean }[] = []
+  const add = (x: number, z: number, at: number, r: number, amp: number, even = false, pop = false) => {
+    if (t >= at && t - at < 500) out.push({ x, z, age: t - at, r, amp, even, pop })
   }
   if (a.kind === Atk.SLAM) {
     const S = ATK.slam
     for (let k = 0; k * S.wave <= t; k++) {
-      for (const p of slamPaws(a, k)?.paws ?? []) add(p.x, p.z, k * S.wave + S.rise + S.down, 18, 0.6)
+      for (const p of slamPaws(a, k)?.paws ?? []) add(p.x, p.z, k * S.wave + S.rise + S.down, 30, 0.6, true)
     }
   } else if (a.kind === Atk.DISCO) {
-    for (let k = 0; k < discoBalls(a); k++) for (const l of discoLandings(a, k)) add(l.x, l.z, l.t, 6, 0.18)
+    for (let k = 0; k < discoBalls(a); k++) {
+      const l = discoLandings(a, k)[0]
+      add(l.x, l.z, l.t, 12, 0.35)
+    }
   } else if (a.kind === Atk.GLITCH) {
     for (let k = 0; k < glitchRounds(a); k++) {
       for (const c of glitchCopies(a, k).copies) add(c.x, c.z, k * ATK.glitch.total + ATK.glitch.burst, 12, 0.4)
@@ -299,7 +307,7 @@ export function impacts(a: Attack, t: number) {
   } else if (a.kind === Atk.BOMB) {
     for (let k = 0; k < bombCount(a); k++) {
       const b = bomb(a, k)
-      add(b.x, b.z, b.blows, 11, 0.4)
+      add(b.x, b.z, b.blows, 18, 0.8, false, true)
     }
   }
   return out

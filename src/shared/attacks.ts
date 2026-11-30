@@ -12,9 +12,10 @@ import { BOSS, CHASE } from './fight'
  * - DISCO: the panda spins on one leg like a chunky ballerina in a warm white spiral of glitter, throwing disco balls
  *   all over the floor that land on red circles and bounce on four times
  * - GLITCH: the panda glitches into three copies round the floor, standing still, each turned its own way and
- *   flickering; they burst, and it is back at one of them; again, two or three times
- * - COLLAPSE: the keyboard falls apart in groups of 3 x 3 keys (red and shaking first) in one of seven patterns, and
- *   is put back together; the panda stands on a little stage meanwhile. Falling through knocks a player out
+ *   flickering; they burst, and it is back at one of them; again, four or five times
+ * - COLLAPSE: the keyboard falls apart in groups of 3 x 3 keys (red first) in one of seven patterns, and
+ *   is put back together, and again in another pattern if it was over too soon; the panda stands on a little stage
+ *   meanwhile. Falling through knocks a player out
  * - BARS: walls of red lightning (1.5 m: a running or double jump clears them) sweep straight over the floor from
  *   its sides
  * - BOMB: the panda throws disco balls high over the floor; each blows up the moment it lands on its big red circle,
@@ -22,8 +23,8 @@ import { BOSS, CHASE } from './fight'
  * - SLAM: the panda raises its paws and slams them down, its arms stretching far out in front of it or out to its
  *   sides (red circles where they land), turning between slams, fast, again and again, throwing whoever is there up
  * A hit takes some of a player's health (src/client/health.ts); see HP and DAMAGE. In phases 2 and 3 tornadoes may
- * come with the disco, the bomb, the glitter or the slam (shared/tornado.ts): they hurt no one, but slow down whoever
- * is in one.
+ * come with any attack but the glitch and the collapse, and with the headphones shield and the horde
+ * (shared/tornado.ts): they hurt no one, but slow down whoever is in one.
  */
 
 export enum Atk {
@@ -69,32 +70,38 @@ export const ATTACKS = {
 /** Every attack's numbers (ms, metres). */
 export const ATK = {
   /** waves of strikes `gap` apart from `first`: each a red circle for `warn`, then the star (hits for `hit`); one at
-   * every player and `extra` round the floor; the server sends each wave `lead` before its circles show (so they show
-   * from their start everywhere) */
-  glitter: { first: 1200, gap: 560, warn: 750, hit: 160, radius: 2.2, waves: [8, 10, 12], extra: 10, tail: 500, lead: 1100 },
+   * every player and `extra` round the floor (no two circles showing at once overlapping: `apart` between their
+   * edges); the server sends each wave `lead` before its circles show (so they show from their start everywhere) */
+  glitter: {
+    first: 1200, gap: 560, warn: 750, hit: 160, radius: 2.2, waves: [15, 18, 21], extra: 10, tail: 500, lead: 1100,
+    apart: 1
+  },
   /** the panda starts spinning `spin` before the first ball; balls thrown `gap` apart from `first`, flying `flight`
    * to their first landing, then hopping on along their way (`hops`: each its time and length); each landing hits
-   * round it for `hit` either side; red circles `warn` ahead */
+   * round it for `hit` either side; red circles `warn` ahead (no two showing at once overlapping: `apart` between
+   * their edges) */
   disco: {
     spin: 400, first: 700, gap: 280, flight: 1100, hops: [[560, 7], [500, 6], [440, 5], [380, 4]], radius: 2.3,
-    hit: 120, warn: 800, balls: [14, 18, 22], tail: 600, ballR: 1.1
+    hit: 120, warn: 800, balls: [22, 28, 34], tail: 600, ballR: 1.1, apart: 1
   },
   /** `rounds` of: the panda flickers `flicker`, then three copies stand till `burst`, when they burst (hitting
    * `radius` round each for `hit`); it is back at the real one; the next round `total` after */
-  glitch: { flicker: 600, burst: 2300, hit: 160, radius: 5, total: 3100, apart: 11, rounds: [2, 2, 3] },
-  /** each group's red warning lasts `warn` before it falls; it takes `fall` to drop away, `rise` to come back */
-  collapse: { warn: 900, fall: 750, rise: 600, tail: 400, patterns: 7 },
+  glitch: { flicker: 600, burst: 2300, hit: 160, radius: 5, total: 3100, apart: 11, rounds: [4, 4, 5] },
+  /** each group's red warning lasts `warn` before it falls; it takes `fall` to drop away, `rise` to come back; patterns
+   * follow one another until it lasts at least `minMs` */
+  collapse: { warn: 900, fall: 750, rise: 600, tail: 400, patterns: 7, minMs: 10000 },
   /** walls `gap` apart, each sweeping at `speed` from `past` beyond the floor's edge where it comes in to as far
    * beyond the other, `h` tall and `thick` deep (as drawn: src/client/attackFx.ts; a player touching it is hit:
    * `body`, an avatar's half width, past its faces) */
-  bars: { gap: 1500, speed: 10, past: 8, thick: 0.2, h: 1.5, body: 0.3, count: [3, 4, 5] },
+  bars: { gap: 1100, speed: 8, past: 8, thick: 0.2, h: 1.5, body: 0.3, count: [7, 9, 11] },
   /** waves `wave` apart: the paws rise `rise`, slam down in `down`, hit for `hit`, stay, and come back up
    * (asset_pipeline/models/boss_rig.py SLAM_MS); the server sends each wave's paws `lead` before it starts (so their
    * circles show from its start everywhere) */
-  slam: { wave: 1150, rise: 330, down: 100, hit: 200, radius: 3.2, waves: [6, 7, 8], tail: 200, lead: 400 },
+  slam: { wave: 1150, rise: 330, down: 100, hit: 200, radius: 3.2, waves: [9, 10, 12], tail: 200, lead: 400 },
   /** balls thrown `gap` apart from `first`, flying `flight` (higher than the disco's), blowing up as they land,
-   * hitting `radius` round them for `hit`; their red circles show from the throw */
-  bomb: { first: 600, gap: 520, flight: 1400, hit: 200, radius: 4.2, balls: [7, 9, 11], tail: 900 }
+   * hitting `radius` round them for `hit`; their red circles show from the throw (no two showing at once
+   * overlapping: `apart` between their edges) */
+  bomb: { first: 600, gap: 520, flight: 1400, hit: 200, radius: 4.2, balls: [15, 18, 21], tail: 900, apart: 1 }
 }
 
 /** The tiles the floor falls apart in: TILE x TILE keys each, TC across (west to east) and TR deep (south to north). */
@@ -121,8 +128,8 @@ export function rng(seed: number) {
   }
 }
 
-/** An attack as synced: its id, kind, when it began (server ms), its seed, its variant (n: the phase, 0..2, or the
- * collapse's pattern) and its points (each kind's own: see below). */
+/** An attack as synced: its id, kind, when it began (server ms), its seed, its variant (n: the phase, 0..2) and its
+ * points (each kind's own: see below). */
 export type Attack = { id: number; kind: number; at: number; seed: number; n: number; pts: number[] }
 
 /** The floor's half extents (metres from its centre). */
@@ -155,10 +162,13 @@ export function glitterWarnAt(k: number) {
 /** Ball k's landings: where and when (ms after the attack began). Its points: x, z (first landing), the way it hops
  * (degrees, 0 towards +z) for every ball. */
 export function discoLandings(a: Attack, k: number) {
+  return discoPath(k, a.pts[k * 3], a.pts[k * 3 + 1], a.pts[k * 3 + 2])
+}
+
+/** Ball k's landings, first landing at (x0, z0), hopping on `deg` (0 towards +z). */
+export function discoPath(k: number, x0: number, z0: number, deg: number) {
   const d = ATK.disco
-  const x0 = a.pts[k * 3]
-  const z0 = a.pts[k * 3 + 1]
-  const dir = (a.pts[k * 3 + 2] * Math.PI) / 180
+  const dir = (deg * Math.PI) / 180
   let t = d.first + k * d.gap + d.flight
   let x = x0
   let z = z0
@@ -235,8 +245,8 @@ for (const [px, pz] of PADS.at) {
 export const underPad = (c: number, r: number) => padTiles.has(r * TC + c)
 
 /**
- * When tile (c, r) turns red (ms after the attack began; it falls ATK.collapse.warn later) and when it comes back
- * up, in the attack's pattern (a.n), or null if it stays. The patterns:
+ * When tile (c, r) turns red (ms after its pattern began; it falls ATK.collapse.warn later) and when it comes back
+ * up, in pattern `p` (seed `s`), or null if it stays. The patterns:
  * 0 a diagonal wave crumbling across from one corner, the floor put back together behind it
  * 1 a checkerboard: one colour falls, comes back, then the other
  * 2 a ring closing in from the edges
@@ -245,11 +255,10 @@ export const underPad = (c: number, r: number) => padTiles.has(r * TC + c)
  * 5 random holes
  * 6 a cross through the middle, splitting the floor in four
  */
-export function tileTimes(a: Attack, c: number, r: number): { warn: number; back: number } | null {
+function patternTimes(p: number, s: number, c: number, r: number): { warn: number; back: number } | null {
   const C = ATK.collapse
-  const s = a.seed
   const down = (warn: number, stay: number) => ({ warn, back: warn + C.warn + C.fall + stay })
-  switch (a.n) {
+  switch (p) {
     case 0: {
       const fc = s & 1 ? c : TC - 1 - c
       const fr = s & 2 ? r : TR - 1 - r
@@ -290,21 +299,52 @@ export function tileTimes(a: Attack, c: number, r: number): { warn: number; back
   return null
 }
 
-/** How long a collapse lasts, every tile back and settled. */
-function collapseLength(a: Attack) {
+/** How long pattern `p` (seed `s`) takes, every tile back and settled. */
+export function patternLength(p: number, s: number) {
   let end = 0
   for (let c = 0; c < TC; c++) {
     for (let r = 0; r < TR; r++) {
-      const t = tileTimes(a, c, r)
+      const t = patternTimes(p, s, c, r)
       if (t) end = Math.max(end, t.back + ATK.collapse.rise)
     }
   }
-  return end + ATK.collapse.tail
+  return end
 }
 
-/** Tile (c, r)'s state at t: 'up', 'warn' (red, shaking), 'down' (fallen: nothing to stand on) or 'rising'. */
+/** Pattern i of a collapse's seed (each pattern its own). */
+export const patternSeed = (seed: number, i: number) => seed + i * 7919
+
+/** A collapse's patterns, one after another: which and when each starts (ms after the attack began). Its points:
+ * the pattern and its start, for each. */
+function patterns(a: Attack) {
+  const out: { p: number; at: number; s: number }[] = []
+  for (let i = 0; i + 1 < a.pts.length; i += 2) {
+    out.push({ p: a.pts[i], at: a.pts[i + 1], s: patternSeed(a.seed, i / 2) })
+  }
+  return out
+}
+
+/** How long a collapse lasts, every tile back and settled after its last pattern. */
+function collapseLength(a: Attack) {
+  const ps = patterns(a)
+  const l = ps[ps.length - 1]
+  return (l ? l.at + patternLength(l.p, l.s) : 0) + ATK.collapse.tail
+}
+
+/** When tile (c, r) last turned red by t and when it comes back up (ms after the attack began), or null if it has not
+ * yet (each pattern starts once the one before is over, so they never overlap). */
+export function tileTimes(a: Attack, c: number, r: number, t: number): { warn: number; back: number } | null {
+  let out: { warn: number; back: number } | null = null
+  for (const q of patterns(a)) {
+    const pt = patternTimes(q.p, q.s, c, r)
+    if (pt && t >= q.at + pt.warn) out = { warn: q.at + pt.warn, back: q.at + pt.back }
+  }
+  return out
+}
+
+/** Tile (c, r)'s state at t: 'up', 'warn' (red), 'down' (fallen: nothing to stand on) or 'rising'. */
 export function tileState(a: Attack, c: number, r: number, t: number) {
-  const tt = tileTimes(a, c, r)
+  const tt = tileTimes(a, c, r, t)
   if (!tt || t < tt.warn) return 'up'
   if (t < tt.warn + ATK.collapse.warn) return 'warn'
   if (t < tt.back) return 'down'

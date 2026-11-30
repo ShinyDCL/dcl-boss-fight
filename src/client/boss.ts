@@ -11,7 +11,7 @@ import { arenaLoaded } from './arena'
 import { attackLook } from './attackFx'
 import { after, confettiBurst, stopVictoryShower, victoryShower } from './fx'
 import { currentPlace } from './places'
-import { amps, boss, bossPose, party, serverNow } from './state'
+import { amps, boss, bossPose, party } from './state'
 
 /**
  * Megapaw from moment to moment, drawn by every client from the synced fight. The panda is one rigged model
@@ -19,7 +19,7 @@ import { amps, boss, bossPose, party, serverNow } from './state'
  * (glided there smoothly), facing the way it does, and stomps after the player it chases with its Walk (played as fast
  * as it goes: its feet keep up with the floor); standing, it dances; attacking, it does the attack's move
  * (src/client/attackFx.ts attackLook: its glitter dance, its spin, each slam from its start, gone while it glitches
- * and then at once where it is back, never gliding there); dizzy it sinks, slumps and wobbles; beaten it spins its
+ * and then at once where it is back, never gliding there); beaten it spins its
  * head, flings up its arms, swells and bursts into confetti. Headphones-on puts an energy shield round it (a honeycomb
  * bubble) with three big hearts floating round the floor holding it up (src/client/links.ts ties them to it).
  *
@@ -28,7 +28,7 @@ import { amps, boss, bossPose, party, serverNow } from './state'
 
 const TEX = 'assets/scene/models/textures/'
 /** the clips that make up its moment-to-moment look (one plays at a time) */
-const MOVES = ['Dance', 'Walk', 'Dizzy', 'Defeat', 'Shuffle', 'Spin', 'Slam', 'SlamWide']
+const MOVES = ['Dance', 'Walk', 'Defeat', 'Shuffle', 'Spin', 'Slam', 'SlamWide']
 /** the moves played once (the others loop) */
 const ONCE = ['Defeat', 'Slam', 'SlamWide']
 /** the Walk clip's speed: it takes a step (asset_pipeline/models/boss_rig.py: 2.2 m at full size) every two beats at
@@ -43,7 +43,6 @@ let shield: Entity | null = null
 let dying = false
 let lastRun = -1
 let lastPhase = -1
-let height = BOSS.y
 let move = ''
 /** the slam wave playing (each starts the clip again) */
 let slamWave = -1
@@ -147,7 +146,7 @@ function placeBoss(p: Parts, dt: number, spin: number, at: { x: number; z: numbe
   drawn.z += (s.z - drawn.z) * k
   drawn.face += ((((s.face - drawn.face + 540) % 360) - 180) * k)
   const t = Transform.getMutable(p.root)
-  t.position = Vector3.create(drawn.x, height, drawn.z)
+  t.position = Vector3.create(drawn.x, BOSS.y, drawn.z)
   t.scale = Vector3.create(BOSS.scale, BOSS.scale, BOSS.scale)          // (the shield on it with it)
   // the model's face looks down its -z: turned so that is the way it faces
   t.rotation = Quaternion.fromEulerDegrees(0, drawn.face + 180 + spin, 0)
@@ -157,7 +156,7 @@ function placeBoss(p: Parts, dt: number, spin: number, at: { x: number; z: numbe
 function die(p: Parts) {
   if (dying) return
   dying = true
-  const c = Vector3.create(drawn.x, height, drawn.z)
+  const c = Vector3.create(drawn.x, BOSS.y, drawn.z)
   play(p, 'Defeat')
   Tween.createOrReplace(p.model, {
     mode: Tween.Mode.Scale({ start: Vector3.One(), end: Vector3.create(1.25, 1.25, 1.25) }),
@@ -208,7 +207,6 @@ export function setupBoss() {
     const pt = party()
     const ph = (pt?.phase ?? Phase.IDLE) as Phase
     const b = boss()
-    const now = serverNow()
 
     if (pt && pt.runId !== lastRun) {
       lastRun = pt.runId
@@ -225,16 +223,12 @@ export function setupBoss() {
     // (the bubble goes with the panda: not left standing where it glitched away)
     show(sh, !!b && (b.shielded || b.immune) && isCombat(ph) && !dying && !look.hidden)
     if (dying) return
-    const dizzy = !!b && b.dizzyUntil > now
-    const target = dizzy ? BOSS.y - BOSS.staggerDrop : BOSS.y
-    height += (target - height) * (1 - Math.exp(-dt * 4))
     if (look.hidden) snap = true
     placeBoss(p, dt, look.spin, look.at)
     show(p.model, !look.hidden)
-    // dizzy it slumps; attacking it does the attack's move (each slam from its start: stopped a frame first); walking
+    // attacking it does the attack's move (each slam from its start: stopped a frame first); walking
     // it stomps, standing it dances
-    if (dizzy) play(p, 'Dizzy')
-    else if (look.clip) {
+    if (look.clip) {
       if (ONCE.includes(look.clip) && look.wave !== slamWave) {
         slamWave = look.wave
         stopAll(p)

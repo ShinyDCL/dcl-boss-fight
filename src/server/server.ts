@@ -6,9 +6,11 @@ import { FIGHT_TIMING, HORDE, SKILLS, TEXT } from '../shared/fight'
 import { ARENA, LAUNCH_PAD } from '../shared/layout'
 import { room } from '../shared/messages'
 import { Heartbeat, Member, Party, Phase, SYNC, TIMING, canJoin, isCombat } from '../shared/schemas'
-import { Target, attackFor, attacking, initAttacks, resetAttacks, stopAttack, tickAttacks } from './attacks'
 import {
-  announce, bossDown, bossGrows, bossShare, clearShield, dizzy, initBoss, resetBoss, setImmune,
+  Target, attackFor, attacking, endAllTornadoes, initAttacks, resetAttacks, stopAttack, tickAttacks
+} from './attacks'
+import {
+  announce, bossDown, bossGrows, bossShare, clearShield, initBoss, resetBoss, setImmune,
   shieldDue, shieldFrom, shieldUp, shielded, castSkill, stopChase, tickChase, tickSkills, tickShield
 } from './fight'
 import { clearHorde, hordeActive, initHorde, minionNear, minionUp, startHorde, tickHorde } from './horde'
@@ -150,6 +152,7 @@ function endFight(now: number) {
   stopChase()
   clearShield()
   stopAttack(now)
+  endAllTornadoes(now)
   clearHorde()
   hordeWasOut = false
 }
@@ -277,7 +280,7 @@ function fightTick(t: number, dt: number, ph: Phase, tg: Target[]) {
   const calmEnd = Party.get(partyEnt).phaseStartedAt + FIGHT_TIMING.switchMs
   const calm = ph !== Phase.P1 && t < calmEnd
   if (calm) stopAttack(t, calmEnd - t)
-  else tickAttacks(t, ph - Phase.P1, tg, dizzy(t) || hordeActive(), shielded())
+  else tickAttacks(t, ph - Phase.P1, tg, hordeActive(), shielded())
   tickChase(dt, t, tg.map((v) => v.address), positionOf, calm || attacking())
   tickSkills(t)
   const out = tickHorde(dt, t, tg)
@@ -356,7 +359,7 @@ function tick(t: number, dt: number) {
         announce(TEXT.p3[0], TEXT.p3[1], 1)
         // its horde once the phase's calm is over
         nextHordeAt = t + FIGHT_TIMING.switchMs
-      } else if (ph === Phase.P2 && shieldDue(t)) shieldUp(members.size, t)
+      } else if (ph === Phase.P2 && shieldDue(t)) shieldUp(members.size)
       else if (ph === Phase.P3 && !out && t >= nextHordeAt) {
         startHorde(members.size, t)
         log('horde')

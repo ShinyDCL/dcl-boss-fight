@@ -51,14 +51,12 @@ export const Party = engine.defineComponent('boss::Party', {
   goAt: Schemas.Int64
 })
 
-/** The boss (one, sync id SYNC.boss): its health, its shield, immune (while its horde is out), dizzy until (server
- * time). */
+/** The boss (one, sync id SYNC.boss): its health, its shield, immune (while its horde is out). */
 export const Boss = engine.defineComponent('boss::Boss', {
   hp: Schemas.Int,
   maxHp: Schemas.Int,
   shielded: Schemas.Boolean,
-  immune: Schemas.Boolean,
-  dizzyUntil: Schemas.Int64
+  immune: Schemas.Boolean
 })
 
 /** The boss's attack (one, sync id SYNC.attack): shared/attacks.ts Attack; kind 0 none. Its points grow while it
