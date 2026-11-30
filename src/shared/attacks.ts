@@ -95,10 +95,11 @@ export const ATK = {
   /** `rounds` of: the panda flickers `flicker`, then three copies stand till `burst`, when they burst (hitting
    * `radius` round each for `hit`); it is back at the real one; the next round `total` after */
   glitch: { flicker: 600, burst: 2300, hit: 160, radius: 5, total: 3100, apart: 11, rounds: [4, 4, 5] },
-  /** each pattern sweeps the floor in `sweep` (its first group turning red `lead` after it starts); each group's red
+  /** each pattern sweeps the floor in its `sweep` (by pattern: those with only a few groups in turn, the ring and the
+   * cross, quicker, so their groups don't fall far apart; its first group turning red `lead` after it starts); each group's red
    * warning lasts `warn` before it falls, it takes `fall` to drop away, stays down `stay`, takes `rise` to come
    * back; a collapse plays its pattern forward, then the same backwards */
-  collapse: { lead: 500, sweep: 3000, warn: 900, fall: 750, stay: 1000, rise: 600, tail: 400, patterns: 7 },
+  collapse: { lead: 500, sweep: [3000, 3000, 500, 3000, 3000, 3000, 800], warn: 900, fall: 750, stay: 1000, rise: 600, tail: 400, patterns: 7 },
   /** walls `gap` apart, each sweeping at `speed` from `past` beyond the floor's edge where it comes in (just clear of
    * it) to as far beyond the other, `h` tall and `thick` deep (as
    * drawn: src/client/attackFx.ts; a player touching it is hit: `body`, an avatar's half width, past its faces) */
@@ -258,8 +259,8 @@ export const BACKWARDS = 100
 
 /**
  * How far through pattern `p`'s sweep tile (c, r) turns red (0: at its start, 1: at its end), in pattern `p` (seed
- * `s`), or null if it stays. Every pattern sweeps the floor in the same time and every group falls and stays down the
- * same time (ATK.collapse), so all of them are as fast. The patterns:
+ * `s`), or null if it stays. Every group falls and stays down the same time; each pattern sweeps the floor in its own
+ * time (ATK.collapse.sweep). The patterns:
  * 0 a diagonal wave crumbling across from one corner, the floor put back together behind it
  * 1 a checkerboard: one colour falls, comes back, then the other
  * 2 a ring closing in from the edges
@@ -316,7 +317,7 @@ function patternTimes(p: number, s: number, c: number, r: number): { warn: numbe
   const C = ATK.collapse
   const k = patternOrder(p % BACKWARDS, s, c, r)
   if (k === null) return null
-  const warn = C.lead + (p >= BACKWARDS ? 1 - k : k) * C.sweep
+  const warn = C.lead + (p >= BACKWARDS ? 1 - k : k) * C.sweep[p % BACKWARDS]
   return { warn, back: warn + C.warn + C.fall + C.stay }
 }
 
