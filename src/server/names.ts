@@ -1,5 +1,7 @@
 import { executeTask } from '@dcl/sdk/ecs'
 
+import { log } from './log'
+
 /**
  * Players' names as the party shows them, looked up by wallet address in their Decentraland profile (the profile
  * service), never taken from what a client says: a modified client could name itself anyone, or slip in text styling.
@@ -30,7 +32,7 @@ export function lookUpName(address: string, done: (name: string) => void) {
     try {
       const res = await fetch(PROFILES + address)
       if (!res.ok) {
-        console.log('[SERVER] name lookup failed for', address, '- status', res.status)
+        log('name lookup failed for', address, '- status', res.status)
         return
       }
       const json = await res.json()
@@ -41,7 +43,7 @@ export function lookUpName(address: string, done: (name: string) => void) {
       known.set(address, name)
       done(name)
     } catch (e) {
-      console.log('[SERVER] name lookup failed for', address, e)
+      log('name lookup failed for', address, e)
     }
   })
 }

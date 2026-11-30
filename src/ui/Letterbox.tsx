@@ -1,7 +1,7 @@
 /** @jsx ReactEcs.createElement */
 import ReactEcs, { UiEntity } from '@dcl/sdk/react-ecs'
 
-// Black cinema bars at the top and bottom of the screen while the drop's cinematic plays: src/client/drop.ts slides
+// Black cinema bars at the top and bottom of the screen while the drop's cinematic plays: src/client/player/drop.ts slides
 // them in and out (their height). They take no clicks (no listeners).
 
 export interface State {

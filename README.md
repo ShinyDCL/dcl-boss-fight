@@ -72,9 +72,9 @@ The scene uses Decentraland's **Multiplayer Server** (`@dcl/sdk@auth-server`); t
 | Path | What |
 |---|---|
 | `src/server/` | The server: parties, the fight, the boss's attacks |
-| `src/client/` | What each player sees and does |
+| `src/client/` | What each player sees and does (`world/`, `lobby/`, `floor/`, `boss/`, `player/`) |
 | `src/shared/` | Rules and tuning both sides use (`fight.ts`, `attacks.ts`) |
-| `src/ui/` | Screen UI |
+| `src/ui/` | Screen UI: the editable panels, `hud/` what fills them in, `panels/` the coded ones |
 | `asset_pipeline/` | Generates the 3D models and textures |
 | `assets/scene/` | The built models, textures, sounds and scene composite |
 

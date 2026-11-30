@@ -33,7 +33,7 @@ export const Messages = {
   skillLand: Schemas.Map({
     kind: Schemas.Int, x: Schemas.Number, z: Schemas.Number, hit: Schemas.Int, dmg: Schemas.Int, kills: Schemas.Int
   }),
-  /** a line for the middle of every screen in the party. tone: 0 info, 1 phase, 2 shield, 3 good, 4 bad */
+  /** a line for the middle of every screen in the party. tone: 0 info, 1 phase, 2 shield, 3 good */
   announce: Schemas.Map({ text: Schemas.String, sub: Schemas.String, tone: Schemas.Int })
 }
 

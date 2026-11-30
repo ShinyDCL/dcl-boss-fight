@@ -6,7 +6,7 @@ import { useInteraction } from './interaction'
 // A line when something happens in the fight (a new phase, the shield, the end), on a candy sticker in thick navy ink
 // that slides down out from under the boss's panel (src/ui/FightHud.tsx: drawn after this, so on top of it), stays a
 // few seconds and slides back in; a smaller line under it when there is one. Shown, slid and coloured by the moment's
-// tone by src/client/fightHud.ts.
+// tone by src/ui/hud/fightHud.ts.
 
 export interface State {
   hidden: boolean

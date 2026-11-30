@@ -5,7 +5,7 @@ import { useInteraction } from './interaction'
 
 // A round "?" button in the screen's top right corner, in the lobby and the arena: clicking it opens a small card in the
 // middle of the screen with the skills' controls (drawn keycaps and a mouse, like the game's keyboard) and how to beat
-// the boss; the "?" again or the card's x closes it. Both hidden during the drop's cinematic (src/client/fightHud.ts).
+// the boss; the "?" again or the card's x closes it. Both hidden during the drop's cinematic (src/ui/hud/fightHud.ts).
 // (On a plain full-screen layer: only the button and the card catch the pointer.)
 
 export interface State {

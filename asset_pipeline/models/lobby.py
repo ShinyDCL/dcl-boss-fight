@@ -345,7 +345,7 @@ def build_static(col):
     return obj
 
 
-FLOAT_GROUPS = 3     # the floaties' groups: one model each, bobbing on its own (src/client/motion.ts)
+FLOAT_GROUPS = 3     # the floaties' groups: one model each, bobbing on its own (src/client/world/motion.ts)
 # the heart balloons on strings: ((x, z), y of the heart's centre, colour)
 BALLOONS = [(polar(250, 33), 9, "pink"), (polar(110, 33), 10, "cyan"), (polar(352, 30), 12, "lav"),
             (polar(40, 24), 11, "pink"), (polar(318, 23), 10, "lemon"), (polar(170, 31), 9, "bubble"),

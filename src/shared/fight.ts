@@ -6,8 +6,8 @@ import { ARENA } from './layout'
  * while it stomps after one of them (a new one every so often, at random), in three phases:
  * - phase 1: cast skills at it, each aimed with a circle on the floor (SKILLS: the Shockwave, the Lightning, the
  *   Spikes), or put up a shield round yourself (the Shield)
- * - phase 2 (at 2/3 of its health): headphones on - a bubble shield (no damage gets through), held up by three heart
- *   bossHearts floating round the floor; it stays up until all three are popped
+ * - phase 2 (at 2/3 of its health): headphones on - a bubble shield (no damage gets through), held up by three hearts
+ *   floating round the floor; it stays up until all three are popped
  * - phase 3 (at 1/3): the last stretch; it calls its horde of evil keycaps and is immune until every one is down
  * All along it attacks the players (shared/attacks.ts), who have 100 HP each (shared/attacks.ts HP).
  * (Its belly heart is only how it looks: it plays no part in the fight.)
@@ -34,7 +34,7 @@ export const BOSS = {
  * centre may go from the floor's centre). The server moves it and syncs its pose every syncMs.
  */
 export const CHASE = {
-  /** metres a second (src/client/boss.ts plays its Walk as fast, so its feet keep up with the floor) */
+  /** metres a second (src/client/boss/boss.ts plays its Walk as fast, so its feet keep up with the floor) */
   speed: 3.0,
   turnDegPerSec: 80,
   /** it walks only facing within this of its target */
@@ -51,14 +51,15 @@ export const CHASE = {
 /** Where the boss stands and faces (x, z world; face: degrees, 0 towards +z, 90 towards +x). */
 export type BossPose = { x: number; z: number; face: number }
 
-export const HP = {
-  /** the boss's health for one player, and how much more for each other player in the party */
+/** the boss's health for one player, and how much more for each other player in the party (the players': shared/
+ * attacks.ts HP) */
+const BOSS_HP = {
   bossBase: 7605,
   bossPerExtra: 5577
 }
 
 /**
- * The players' skills, each on a number key (1 to 4: src/client/skills.ts), aimed with a circle on the floor (up to
+ * The players' skills, each on a number key (1 to 4: src/client/player/skills.ts), aimed with a circle on the floor (up to
  * `range` from the player, the circle `radius`): it lands `delayMs` after it is cast; the boss takes `damage` if its
  * feet are in the circle then (its centre within radius + BOSS_REACH), any heart in it `heart`, any of the horde in
  * it is taken out. Again after `cooldownMs`. A skill with `shieldMs` is not aimed: it puts a shield round the caster
@@ -111,17 +112,17 @@ export const HORDE = {
 }
 
 export const FIGHT_TIMING = {
-  /** the party drops in (src/client/drop.ts: the flash, the fall, the landing, the boss's entrance), each player's
+  /** the party drops in (src/client/player/drop.ts: the flash, the fall, the landing, the boss's entrance), each player's
    * camera held on the boss at its end till everyone's way in has got there; then the last shot (behind the player)
    * for revealMs and the fight starts. Nobody waits longer than introMaxMs in: a way in takes about 10 s (measured in a
    * local preview), and the rest get 4 s more */
   introMaxMs: 14000,
   revealMs: 1600,
-  /** the boss down: the panda falls, then the round's overview (src/client/overview.tsx) till everyone is taken back
+  /** the boss down: the panda falls, then the round's overview (src/ui/panels/victoryPanel.tsx) till everyone is taken back
    * to the lobby, a moment before the round ends */
   victoryMs: 20000,
   /** the calm at the start of phases 2 and 3: no attacks, the panda only dances, the keyboard's light show
-   * (src/client/floor.ts: 5 s) plays out and the sky turns (src/client/sky.ts); then the attacks start again (and in
+   * (src/client/floor/floor.ts: 5 s) plays out and the sky turns (src/client/world/sky.ts); then the attacks start again (and in
    * phase 2 its headphones shield goes up) */
   switchMs: 5000
 }
@@ -151,7 +152,7 @@ export function heartPositions(seed: number) {
 
 /** The boss's health for a party of n. */
 export function bossHpFor(n: number) {
-  return HP.bossBase + HP.bossPerExtra * Math.max(0, n - 1)
+  return BOSS_HP.bossBase + BOSS_HP.bossPerExtra * Math.max(0, n - 1)
 }
 
 /** The pose it starts each fight in. */

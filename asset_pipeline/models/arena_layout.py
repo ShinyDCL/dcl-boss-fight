@@ -1,6 +1,6 @@
 """Where things stand in the arena, in plain Python (no Blender): read by the models (arena.py) and by the scene
 (../scene.py), so the two always agree. All in the arena's frame: origin at the floor's centre, the keys' tops at
-y 0, angles in degrees clockwise from north (+z). Keep the floor's numbers in step with src/client/arena.ts.
+y 0, angles in degrees clockwise from north (+z). Keep the floor's numbers in step with src/client/world/arenaLoader.ts.
 """
 import math
 import random
@@ -15,7 +15,7 @@ TILE = 3
 WORDS = ("DECENTRALAND", "GAMEOVER2026", "THEFINALBOSS")
 WORD_LEN = len(WORDS[0])
 # the keys' legends, in the order of the keys' atlas's cells (drawn by ../legends.py, painted by lib/paint.py keycaps;
-# src/client/keyLook.ts works the cells out the same way): each character of the WORDS once, in the order they first
+# src/client/floor/keyLook.ts works the cells out the same way): each character of the WORDS once, in the order they first
 # come, then a blank (the tiles' plates and the jump pads take its slate) and the horde's X (lower case: a cell of
 # its own, drawn dark)
 HORDE = "x"
@@ -25,7 +25,7 @@ LEGEND_GRID = math.ceil(math.sqrt(len(KEY_LEGENDS)))
 HX, HZ = NX * PITCH / 2, NZ * PITCH / 2
 RESPAWN_DIR = 180     # the respawn cloud's direction from the floor's centre (south)
 # the respawn cloud: its centre this far past the floor's edge that way, its top this high over the keys, its
-# radius (src/client/health.ts RESPAWN)
+# radius (src/client/player/health.ts RESPAWN)
 RESPAWN = {"off": 12.0, "up": 8.0, "r": 4.5}
 TOWERS = (0, 50, 90, 130, 230, 270, 310)   # the speaker towers' directions (9.5 m past the floor's edge)
 TRUSSES = (35, 145, 215, 325)              # the light trusses' (6 m past it)
@@ -33,7 +33,7 @@ STAND_Y = 2.5         # the towers and trusses (and their clouds) stand this muc
 # the jump pads: how many, how far they reach; where they stand: pad_spots() (PADS)
 PAD_COUNT = 10
 PAD_RADIUS = 1.6
-# where the party lands (src/client/drop.ts FALL) and where the boss starts (src/shared/fight.ts BOSS): no pad by the
+# where the party lands (src/client/player/drop.ts FALL) and where the boss starts (src/shared/fight.ts BOSS): no pad by the
 # landing or in the landing shots' lane between the two (out past the boss), LANE wide on each side
 LANDING = (2.4, -16.8)
 BOSS_START = (0.0, 4.8)
@@ -52,7 +52,7 @@ def tile_centre(c, r):
 
 def letter(c, r):
     """The legend of floor key (c, r) (column west to east, row south to north): the row's word along it, shifted TILE
-    keys along every band of TILE rows (src/client/keys.ts letter())."""
+    keys along every band of TILE rows (src/client/floor/keys.ts letter())."""
     return WORDS[r % len(WORDS)][(c + TILE * (r // TILE)) % WORD_LEN]
 
 
@@ -116,7 +116,7 @@ def floaty_spots():
 
 def pad_spots(count=PAD_COUNT, gap=12.0, middle=8.0, seed=41):
     """The jump pads' centres (x, z): each in the middle of a tile (it falls with its tile in the keyboard collapse:
-    src/client/floor.ts), at random but evenly spread over the whole floor - each at least `gap` from the others and
+    src/client/floor/floor.ts), at random but evenly spread over the whole floor - each at least `gap` from the others and
     from where the party lands, `middle` from where the boss starts, and out of the landing shots' lane (random tiles,
     kept when far enough: no rows, no corners), not on the two outermost rings of tiles."""
     rng = random.Random(seed)

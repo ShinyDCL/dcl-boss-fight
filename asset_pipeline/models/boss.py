@@ -1,6 +1,6 @@
 """The boss: MEGAPAW, a chubby giant rave panda standing on two legs, cute but a little evil (a scowl,
 glowing pink heart-pupil eyes under heavy lids, little devil horns and a devil tail). Its pieces below are built
-here and joined into one rigged model, Boss, with its clips in boss_rig.py (src/client/boss.ts plays them). Its face looks at -z (the scene turns it to every viewer). In the boss's
+here and joined into one rigged model, Boss, with its clips in boss_rig.py (src/client/boss/boss.ts plays them). Its face looks at -z (the scene turns it to every viewer). In the boss's
 frame: origin at the centre of its hit sphere, FEET below it on the floor.
 
 - Boss_Body: a pear-shaped white torso, the panda's black shoulder band, a pale pink belly, a crop top and shorts of
@@ -23,7 +23,7 @@ frame: origin at the centre of its hit sphere, FEET below it on the floor.
   X on its top (origin on the floor at the trio's middle, its front at -z). The keys are the
   floor's (the keys' atlas, its horde X cell: a slate X on a red key)
 
-Keep FEET, HEAD, TAIL, CORE and SHOULDER in step with src/shared/fight.ts and src/client/boss.ts (and ../scene.py).
+Keep FEET, HEAD, TAIL, CORE and SHOULDER in step with src/shared/fight.ts and src/client/boss/boss.ts (and ../scene.py).
 """
 import math
 import random

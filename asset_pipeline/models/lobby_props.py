@@ -8,7 +8,7 @@ right at the foot of the piano path).
   stands, and the cradles of the two standing records (music()); bamboo groves (black-and-white striped stalks, pink
   leaves) and stacked gift boxes (party())
 - Lobby_PianoWhite, Lobby_PianoBlack: one piano key each, its bottom at the origin; the scene places one entity per key
-  of the path (lobby_layout.py piano_keys(); src/client/piano.ts sinks and lights the keys under the feet)
+  of the path (lobby_layout.py piano_keys(); src/client/lobby/piano.ts sinks and lights the keys under the feet)
 - Lobby_Vinyl: one giant record lying flat (radius 3.2); the scene stands it in the cradles and floats it tilted over
   the plaza (VINYLS / VINYL_STANDS, kept in step with ../scene.py)
 """

@@ -22,7 +22,7 @@ import { BOSS, CHASE } from './fight'
  *   in a cloud of red smoke, throwing whoever is in the circle
  * - SLAM: the panda raises its paws and slams them down, its arms stretching far out in front of it or out to its
  *   sides (red circles where they land), turning between slams, fast, again and again, throwing whoever is there up
- * A hit takes some of a player's health (src/client/health.ts); see HP and DAMAGE. In phases 2 and 3 tornadoes may
+ * A hit takes some of a player's health (src/client/player/health.ts); see HP and DAMAGE. In phases 2 and 3 tornadoes may
  * come with any attack but the glitch and the collapse, and with the horde
  * (shared/tornado.ts): they hurt no one, but slow down whoever is in one.
  */
@@ -102,7 +102,7 @@ export const ATK = {
   collapse: { lead: 500, sweep: [3000, 3000, 500, 3000, 3000, 3000, 800], warn: 900, fall: 750, stay: 1000, rise: 600, tail: 400, patterns: 7 },
   /** walls `gap` apart, each sweeping at `speed` from `past` beyond the floor's edge where it comes in (just clear of
    * it) to as far beyond the other, `h` tall and `thick` deep (as
-   * drawn: src/client/attackFx.ts; a player touching it is hit: `body`, an avatar's half width, past its faces) */
+   * drawn: src/client/boss/attackFx.ts; a player touching it is hit: `body`, an avatar's half width, past its faces) */
   bars: { gap: 1100, speed: 8, past: 1, thick: 0.2, h: 1.4, body: 0.3, count: [7, 9, 11] },
   /** waves `wave` apart: the paws rise `rise`, slam down in `down`, hit for `hit`, stay, and come back up
    * (asset_pipeline/models/boss_rig.py SLAM_MS); the server sends each wave's paws `lead` before it starts (so their
@@ -244,7 +244,7 @@ export function tileAt(x: number, z: number) {
 }
 
 /** The tiles with a jump pad in their middle (asset_pipeline/models/arena_layout.py pad_spots): the pad falls with
- * its tile (src/client/floor.ts); nobody is put back onto one. */
+ * its tile (src/client/floor/floor.ts); nobody is put back onto one. */
 const padTiles = new Set<number>()
 for (const [px, pz] of PADS.at) {
   for (const [dx, dz] of [[-1, -1], [-1, 1], [1, -1], [1, 1], [0, 0]]) {

@@ -7,7 +7,7 @@ import { useInteraction } from './interaction'
 // its horde of evil keycaps. A white sticker in thick navy ink that slides down out from under the boss's panel
 // (src/ui/FightHud.tsx: drawn after this, so on top of it): what it is (in its colour) and how many are down of how
 // many, over a bar of what is left (the hearts' health, the keycaps still up) in that colour, shrinking as they go
-// down. Slid and filled in by src/client/fightHud.ts.
+// down. Slid and filled in by src/ui/hud/fightHud.ts.
 
 export interface State {
   hidden: boolean

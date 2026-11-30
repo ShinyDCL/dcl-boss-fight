@@ -1,7 +1,7 @@
 import { engine, Entity, PlayerIdentityData, Transform } from '@dcl/sdk/ecs'
 import { syncEntity } from '@dcl/sdk/network'
 
-import { HP, damageOf } from '../shared/attacks'
+import { FLOOR, HP, damageOf } from '../shared/attacks'
 import { FIGHT_TIMING, SKILLS, TEXT } from '../shared/fight'
 import { ARENA, LAUNCH_PAD } from '../shared/layout'
 import { room } from '../shared/messages'
@@ -12,10 +12,11 @@ import {
 import {
   announce, bossDown, bossShare, clearShield, initBoss, pushOn, resetBoss, setImmune,
   shieldDue, shieldFrom, shieldUp, shielded, castSkill, stopChase, tickChase, tickSkills, tickShield, useFight
-} from './fight'
+} from './boss'
 import {
   clearHorde, hordeActive, initHorde, minionUp, startHorde, tickHorde, useHorde
 } from './horde'
+import { log, logOnce } from './log'
 import { PLACEHOLDER, lookUpName } from './names'
 
 /**
@@ -55,14 +56,10 @@ let lastPresence = 0
 let lastTick = 0
 /** the last party's number (Party.runId: every raid's numbered apart) */
 let runs = 0
-/** players whose position the server could not read, logged once each */
-const noTransform = new Set<string>()
 /** where each member last said they are, and when (shared/messages.ts here) */
 const reported = new Map<string, { x: number; y: number; z: number; at: number }>()
 /** a report older than this (ms) no longer counts */
 const REPORT_MS = 2000
-/** players the server has no position of its own for, logged once each */
-const unseen = new Set<string>()
 /** each raid's own: its party (synced), since when nobody has been in it, when its boss calls its next horde (phase
  * 3) and whether one was out last tick, the players whose way in has reached its end (the intro) */
 type Raid = {
@@ -77,8 +74,6 @@ const raids: Raid[] = []
 /** the raid being run now (useRaid) */
 let raid: Raid
 
-const log = (...a: unknown[]) => console.log('[SERVER]', ...a)
-
 /** A handler that logs its failure instead of throwing (a throw in a system stops the local server). */
 function guard<T extends unknown[]>(name: string, fn: (...a: T) => void) {
   return (...a: T) => {
@@ -90,7 +85,7 @@ function guard<T extends unknown[]>(name: string, fn: (...a: T) => void) {
   }
 }
 
-/** Run raid r from here on: every call (here, in fight.ts, attacks.ts, horde.ts) is about it. */
+/** Run raid r from here on: every call (here, in boss.ts, attacks.ts, horde.ts) is about it. */
 function useRaid(r: number) {
   raid = raids[r]
   useFight(r)
@@ -131,10 +126,7 @@ function positionOf(address: string) {
   for (const [e, id] of engine.getEntitiesWith(PlayerIdentityData)) {
     if (id.address.toLowerCase() === address) own = Transform.getOrNull(e)?.position ?? null
   }
-  if (!own && r && !unseen.has(address)) {
-    unseen.add(address)
-    log('no position of its own for', address, '- using their reports')
-  }
+  if (!own && r) logOnce('unseen ' + address, 'no position of its own for', address, '- using their reports')
   if (r && Date.now() - r.at < REPORT_MS) return r
   return own
 }
@@ -145,9 +137,7 @@ function onHere(address: string, d: { x: number; y: number; z: number }) {
 }
 
 function noPosition(address: string, what: string) {
-  if (noTransform.has(address)) return
-  noTransform.add(address)
-  log(what + ': no position for', address, '- accepted without the position check')
+  logOnce('nopos ' + address, what + ': no position for', address, '- accepted without the position check')
 }
 
 /** Into the raid whose countdown runs, else the first one free (its countdown starts); none free: not now. */
@@ -221,13 +211,15 @@ function isOut(m: Mem, now: number) {
   return (Member.getOrNull(m.entity)?.outUntil ?? 0) > now
 }
 
-/** The players still in the fight, where the server sees them (on the floor: not sitting out, not fallen far). */
+/** The players still in the fight, where the server sees them (over the floor: not sitting out, not fallen far, not
+ * on the respawn cloud). */
 function targets(now: number): Target[] {
   const out: Target[] = []
   for (const [address, m] of crew()) {
     if (isOut(m, now)) continue
     const p = positionOf(address)
-    if (p && p.y > ARENA.y - 3 && Math.abs(p.z - ARENA.z) < 32) out.push({ address, x: p.x, z: p.z })
+    if (!p || p.y < ARENA.y - 3) continue
+    if (Math.abs(p.x - ARENA.x) < FLOOR.hx + 3 && Math.abs(p.z - ARENA.z) < FLOOR.hz + 3) out.push({ address, x: p.x, z: p.z })
   }
   return out
 }
@@ -291,7 +283,8 @@ function onSkill(address: string, from: string, d: { kind: number; x: number; z:
     mm.shieldUntil = now + skill.shieldMs
     return
   }
-  if (Math.abs(d.x - ARENA.x) > 40 || Math.abs(d.z - ARENA.z) > 30) return
+  // (on the floor, give or take)
+  if (Math.abs(d.x - ARENA.x) > FLOOR.hx + 2 || Math.abs(d.z - ARENA.z) > FLOOR.hz + 2) return
   const p = positionOf(address)
   if (p && Math.hypot(d.x - p.x, d.z - p.z) > skill.range + 3) {
     log('skill refused (too far from its caster)', m.name, skill.name)
@@ -306,7 +299,8 @@ function presence(t: number) {
   const present = new Set<string>()
   for (const [, id] of engine.getEntitiesWith(PlayerIdentityData)) present.add(id.address.toLowerCase())
   for (const address of [...members.keys()]) {
-    if (present.has(address)) seenAt.set(address, t)
+    // (seen by the server, or lately saying where they are: its own view of players may not arrive)
+    if (present.has(address) || t - (reported.get(address)?.at ?? 0) < REPORT_MS) seenAt.set(address, t)
     else if (t - (seenAt.get(address) ?? 0) > TIMING.goneMs) leave(address, 'gone')
   }
 }
@@ -316,7 +310,7 @@ function startFight(t: number) {
   party.fightStartedAt = t
   resetAttacks(t)
   refillHp()
-  // (the call to fight goes up on each player's screen as their way in ends: src/client/drop.ts)
+  // (the call to fight goes up on each player's screen as their way in ends: src/client/player/drop.ts)
   setPhase(Phase.P1)
 }
 
@@ -327,7 +321,11 @@ function fightTick(t: number, dt: number, ph: Phase, tg: Target[]) {
   const calmEnd = Party.get(raid.partyEnt).phaseStartedAt + FIGHT_TIMING.switchMs
   const calm = ph !== Phase.P1 && t < calmEnd
   if (calm) stopAttack(t, calmEnd - t)
-  else tickAttacks(t, ph - Phase.P1, tg, hordeActive(), shielded())
+  // (its horde and its shield count from the tick they come, below: no attack starts just to be stopped the next tick)
+  else {
+    const horde = hordeActive() || (ph === Phase.P3 && t >= raid.nextHordeAt)
+    tickAttacks(t, ph - Phase.P1, tg, horde, shielded() || (ph === Phase.P2 && shieldDue(t)))
+  }
   tickChase(dt, t, tg.map((v) => v.address), positionOf, calm || !walksNow())
   tickSkills(t)
   const out = tickHorde(dt, t, tg)
@@ -401,8 +399,8 @@ function tick(t: number, dt: number) {
         announce(TEXT.p2[0], TEXT.p2[1], 1)
         // its first shield once the calm is over
         shieldFrom(t + FIGHT_TIMING.switchMs)
-      } else if (ph === Phase.P2 && bossShare() <= 1 / 3 && !shielded() && elapsed > FIGHT_TIMING.switchMs) {
-        // (not in the calm: its first shield has to go up first)
+      } else if (ph === Phase.P2 && bossShare() <= 1 / 3 && !shielded() && !shieldDue(t) && elapsed > FIGHT_TIMING.switchMs) {
+        // (not in the calm: its first shield has to go up first, and be taken down)
         setPhase(Phase.P3)
         announce(TEXT.p3[0], TEXT.p3[1], 1)
         // its horde once the phase's calm is over

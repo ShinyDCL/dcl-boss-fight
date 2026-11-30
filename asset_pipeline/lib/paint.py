@@ -9,7 +9,7 @@ from tex import (BLUSH, BUBBLE, CREAM, CYAN, INK, INK2, LAV, LEMON, LILAC, MINT,
 
 PBLACK = hexc("231a36")      # the panda's black: a deep plum, so it reads as black next to the navy ink
 BERRY = hexc("c2187a")
-DANGER = hexc("ff3b6b")      # the boss's danger red, a pinkish red (src/client/attackFx.ts DANGER)
+DANGER = hexc("ff3b6b")      # the boss's danger red, a pinkish red (src/client/boss/attackFx.ts DANGER)
 WARM = hexc("fff0d2")        # warm white (the disco spin's glitter, the players' own aiming circles)
 
 
@@ -355,9 +355,9 @@ def scene_textures():
         "ui_skills.png": skill_icons(),
         "fx_glint.png": glint(),
         "ui_vignette.png": vignette(),
-        # the boss's confetti as it bursts (src/client/fx.ts)
+        # the boss's confetti as it bursts (src/client/boss/confetti.ts)
         "p_confetti.png": confetti(),
-        # the keys' glow mask: the scene lights the floor's keys with it (src/client/keyLook.ts)
+        # the keys' glow mask: the scene lights the floor's keys with it (src/client/floor/keyLook.ts)
         "keys_lit_glow.png": keys_lit_glow(),
     }
 
@@ -568,7 +568,7 @@ def target_ring(size=256):
 
 
 def speed_lines(w=128, h=1024, cols=11, seed=7):
-    """The speed lines round the party falling into the arena (src/client/drop.ts): white streaks on transparent (the
+    """The speed lines round the party falling into the arena (src/client/player/drop.ts): white streaks on transparent (the
     scene tints each panel a candy colour), mostly short, a few long, thin to wide; each fades in at its head and out
     down its tail. Seamless both ways."""
     rng = np.random.default_rng(seed)
@@ -590,7 +590,7 @@ def speed_lines(w=128, h=1024, cols=11, seed=7):
 
 # --- the boss fight ---------------------------------------------------------------------------------------------------
 # The effects' atlas (fx_atlas.png, FX_SIZE square): where each picture is (x, y, w, h px, top row first). Keep in step
-# with src/client/skillFx.ts FX. The walls of light (on models: mats.ATLAS) have a gutter round them of their own
+# with src/client/player/skillFx.ts FX. The walls of light (on models: mats.ATLAS) have a gutter round them of their own
 # edges (FX_GUTTER), so a sample just past one never picks up a neighbour.
 FX_SIZE = 1024
 FX_GUTTER = 16

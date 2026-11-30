@@ -6,7 +6,7 @@ import { ARENA } from './layout'
  * boss goes on with one of its attacks (TORNADO.with) or its horde, gone when that ends (but never sooner than
  * TORNADO.minMs after they rose; a glitch or a collapse sinks any still up first): the floor shared
  * out between them in a grid, each wandering its own part of it, so they never cross and together cover all of it.
- * They hurt no one, but whoever is in one is slowed right down (src/client/tornado.ts). The server rolls for them as it
+ * They hurt no one, but whoever is in one is slowed right down (src/client/boss/tornado.ts). The server rolls for them as it
  * starts an attack or the horde (src/server/attacks.ts) and syncs when they rose, when they go, a seed and
  * how many (Tornadoes); where each one is follows from those and the time, so every client sees them in the same
  * place.

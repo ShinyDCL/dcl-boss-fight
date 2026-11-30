@@ -26,7 +26,7 @@ Run from the project root.
    `--only` builds some groups (`GROUPS` in `build.py`); the library then holds only those.
 
 2. **Place them**: writes `assets/scene/main.composite`, the static scene (plain Python, no Blender), and
-   `src/client/arenaContent.ts`, the arena's models, which the scene adds only when a player heads there (`src/client/arena.ts`).
+   `src/client/world/arenaContent.ts`, the arena's models, which the scene adds only when a player heads there (`src/client/world/arenaLoader.ts`).
    Rerun it when a placement changes; never edit either by hand or in the Creator Hub (the next run overwrites them).
 
    ```
@@ -47,7 +47,7 @@ boss's eyes and belly heart in `boss_face.jpg`, the walls of light in `fx_atlas.
 | Path | What it is |
 |---|---|
 | `build.py` | Builds every model group and exports each top-level object as `<object name>.glb`; saves `library.blend`. |
-| `scene.py` | Writes `main.composite` (the entities, their models and where they stand, and the name on the lobby's marquee) `src/client/arenaContent.ts` (the arena's models, loaded on demand) and `src/shared/pads.ts` (where the jump pads stand). |
+| `scene.py` | Writes `main.composite` (the entities, their models and where they stand, and the name on the lobby's marquee) `src/client/world/arenaContent.ts` (the arena's models, loaded on demand) and `src/shared/pads.ts` (where the jump pads stand). |
 | `lib/geo.py` | Mesh building in Decentraland axes: primitives, outlines (hearts, stars), puffy inflated shapes, UVs, the ink outline, `Model` (parts joined into one object), colliders. |
 | `lib/cleanup.py` | Before export: strip faces nobody can see, check every closed piece's normals. |
 | `lib/tex.py` | The palette and the texture painting toolkit (numpy, signed distance fields). |
@@ -57,7 +57,7 @@ boss's eyes and belly heart in `boss_face.jpg`, the walls of light in `fx_atlas.
 | `models/lobby.py`, `models/lobby_props.py` | The lobby: plaza, launch pad, decorations, sky inflatables; the black-and-white panda props. |
 | `models/lobby_library.py` | The lobby's library: each distinct piece once (`PIECES`), built with the same functions as the models. |
 | `models/arena.py`, `models/arena_library.py` | The arena: the keyboard floor (192 tiles of 3 x 3 keys spelling DECENTRALAND, GAMEOVER2026 and THEFINALBOSS, 4 tile models: the code drops, lights and reddens them one by one; no case round them), jump pads (each in the middle of a tile), the lit key, the respawn cloud, the stands, floaties, disco balls and clouds, the panda's stage, its spiral of light, its tornadoes and the walls of light round the warnings and aiming circles; its library. |
-| `models/lobby_layout.py` | Where the piano path's keys stand (one entity each: `src/client/piano.ts` sinks and lights them), plain Python: read by the models and by `scene.py`. |
+| `models/lobby_layout.py` | Where the piano path's keys stand (one entity each: `src/client/lobby/piano.ts` sinks and lights them), plain Python: read by the models and by `scene.py`. |
 | `models/boss.py`, `models/boss_rig.py`, `models/boss_library.py` | The boss, Megapaw: its body, head, tail, belly heart and arms (`boss.py`), joined into one mesh on a skeleton with its clips (its dance (a rave jump), walk, dizzy, defeat, its attacks' groove, spin and two slams, a robot dance and standing still: `boss_rig.py`; the scene's code plays them), the big hearts holding up its shield, the glow round it on its entrance, its horde's trios of red keycaps marked X; its library. |
 | `models/arena_layout.py` | Where things stand in the arena (floor grid, stands, floaties, pads), plain Python: read by the models and by `scene.py`. |
 | `models/shapes.py` | Shape helpers shared by the models (clouds, speakers, inflatables, stickers). |

@@ -2,7 +2,7 @@
 import ReactEcs, { UiEntity } from '@dcl/sdk/react-ecs'
 
 // The flash when the party leaves the lobby: a starburst growing out of the middle of the screen, over a full-screen
-// colour (white-hot, then pink, fading out through lilac). src/client/drop.ts drives it: the burst's size and tint,
+// colour (white-hot, then pink, fading out through lilac). src/client/player/drop.ts drives it: the burst's size and tint,
 // the colour (each change a new colour object: the UI redraws only on a new one). It takes no clicks (no listeners).
 
 export interface State {
@@ -34,7 +34,7 @@ export function Flash() {
             width: state.burstSize, height: state.burstSize, minWidth: state.burstSize, minHeight: state.burstSize
           }}
           uiBackground={{
-            // (the flash's cell of the effects' atlas: src/client/skillFx.ts FX)
+            // (the flash's cell of the effects' atlas: src/client/player/skillFx.ts FX)
             texture: { src: 'assets/scene/models/textures/fx_atlas.png' }, textureMode: 'stretch',
             uvs: [0, 0.501, 0, 0.999, 0.499, 0.999, 0.499, 0.501],
             color: state.burstColor

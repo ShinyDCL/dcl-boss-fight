@@ -8,8 +8,8 @@ import { useInteraction } from './interaction'
 // mask over the icon whose top slides down as it gets ready, with the seconds left big in the middle on a navy disc
 // (readable over the bright icon). Like the icons (stickers in thick navy ink), each slot has a thick navy outline, warm
 // white while aiming it (the Shield, last, is never aimed). They slide up into place as the fight starts (with the
-// boss's panel coming down: src/ui/FightHud.tsx) and back down after. Filled in by src/client/skills.ts (the slide:
-// src/client/fightHud.ts).
+// boss's panel coming down: src/ui/FightHud.tsx) and back down after. Filled in by src/client/player/skills.ts (the slide:
+// src/ui/hud/fightHud.ts).
 
 export interface State {
   hidden: boolean

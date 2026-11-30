@@ -8,7 +8,8 @@ import {
 import { ARENA } from '../shared/layout'
 import { BossAttack, RAIDS, SYNC, Tornadoes, raidSync } from '../shared/schemas'
 import { TORNADO } from '../shared/tornado'
-import { bossPose, faceBoss, moveBoss } from './fight'
+import { bossPose, faceBoss, moveBoss } from './boss'
+import { log } from './log'
 
 /**
  * The boss's attacks on the server (shared/attacks.ts): every so often, while it is not calling its
@@ -58,8 +59,6 @@ const HORDE_OWN = -2
 export function useAttacks(r: number) {
   s = all[r]
 }
-
-const log = (...a: unknown[]) => console.log('[SERVER]', ...a)
 
 export function initAttacks() {
   for (let raid = 0; raid < RAIDS; raid++) {
@@ -177,7 +176,7 @@ function begin(kind: Atk, phase: number, now: number, targets: Target[]) {
       // one at (about) each player, the rest all over the floor, each hopping on whichever way; none of its circles
       // overlapping another showing at the same time, its own ball's included (a ball with no clear way is left out)
       const D = ATK.disco
-      // (a landing's circle shows from `warn` before it till `hit` + 80 after: src/client/attackFx.ts)
+      // (a landing's circle shows from `warn` before it till `hit` + 80 after: src/client/boss/attackFx.ts)
       const clash = (l: { x: number; z: number; t: number }, m: { x: number; z: number; t: number }) =>
         Math.abs(l.t - m.t) < D.warn + D.hit + 80 && Math.hypot(l.x - m.x, l.z - m.z) < 2 * D.radius + D.apart
       const landed: { x: number; z: number; t: number }[] = []
@@ -201,7 +200,7 @@ function begin(kind: Atk, phase: number, now: number, targets: Target[]) {
     }
     case Atk.BOMB: {
       // one at (about) each player, the rest all over the floor, none of their circles overlapping another showing at
-      // the same time (from its throw till `hit` + 80 after it blows up: src/client/attackFx.ts; a ball with no clear
+      // the same time (from its throw till `hit` + 80 after it blows up: src/client/boss/attackFx.ts; a ball with no clear
       // spot is left out)
       const B = ATK.bomb
       const near = Math.ceil((B.flight + B.hit + 80) / B.gap)

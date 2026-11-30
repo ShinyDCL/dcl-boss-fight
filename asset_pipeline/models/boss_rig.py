@@ -1,5 +1,5 @@
 """Megapaw as one model: its pieces (boss.py) joined into one mesh on a skeleton, with its moves as animation clips,
-all in assets/scene/models/Boss.glb (the scene plays the clips: src/client/boss.ts). Pose it and add clips in Blender
+all in assets/scene/models/Boss.glb (the scene plays the clips: src/client/boss/boss.ts). Pose it and add clips in Blender
 by hand too: the rig is an ordinary armature (asset_pipeline/library.blend has it, with its clips as actions).
 
 The skeleton is the usual humanoid one, named as Mixamo's and Decentraland's avatar's are (so retargeting tools know

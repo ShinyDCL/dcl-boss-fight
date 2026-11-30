@@ -11,9 +11,9 @@ Layout (12 x 12 parcels, 192 m; scene.json), nothing on the ground (the places f
   takes them to the arena
 - the arena, a keyboard floor (76.8 x 57.6 m) at ARENA, 16 m right under the lobby (the two are never
   shown together), its respawn cloud off its south rim, up over it (the way back to the lobby is a button: the
-  party panel's LEAVE, src/client/partyPanel.tsx)
-Entity names are prefixed lobby: / arena: so code can find a place's entities by name (src/client/places.ts). Keep the
-numbers below in step with models/lobby.py, models/lobby_props.py, models/arena.py and src/client/places.ts.
+  party panel's LEAVE, src/ui/panels/partyPanel.tsx)
+Entity names are prefixed lobby: / arena: so code can find a place's entities by name (src/client/world/places.ts). Keep the
+numbers below in step with models/lobby.py, models/lobby_props.py, models/arena.py and src/client/world/places.ts.
 """
 import json
 import math
@@ -26,9 +26,9 @@ import lobby_layout as LL  # noqa: E402  (and some in the lobby)
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PATH = os.path.join(ROOT, "assets", "scene", "main.composite")
-CONTENT_TS = os.path.join(ROOT, "src", "client", "arenaContent.ts")
+CONTENT_TS = os.path.join(ROOT, "src", "client", "world", "arenaContent.ts")
 PADS_TS = os.path.join(ROOT, "src", "shared", "pads.ts")
-# the arena's models are not in the composite: they go to src/client/arenaContent.ts and src/client/arena.ts adds
+# the arena's models are not in the composite: they go to src/client/world/arenaContent.ts and src/client/world/arenaLoader.ts adds
 # them while the player is on the way there or in it, so a visitor first downloads the lobby alone
 DEFERRED = ("core::GltfContainer",)
 M = "assets/scene/models/"
@@ -100,17 +100,17 @@ hx, hy, hz = LOBBY
 for part in ("Plaza", "Static"):
     ent("lobby:" + part, LOBBY, **glb("Lobby_" + part))
 ent("lobby:Sky", LOBBY, **scenery("Lobby_Sky"))
-# the floaties: three groups, each bobbing on its own (src/client/motion.ts; models/lobby.py FLOAT_GROUPS)
+# the floaties: three groups, each bobbing on its own (src/client/world/motion.ts; models/lobby.py FLOAT_GROUPS)
 for g in range(3):
     ent("lobby:Floaties %d" % g, LOBBY, **scenery("Lobby_Floaties_%d" % g))
-# floating records: a tilted pivot, the record spinning on it (src/client/motion.ts)
+# floating records: a tilted pivot, the record spinning on it (src/client/world/motion.ts)
 for i, (x, y, z, tilt, yaw) in enumerate(VINYLS):
     pivot = ent("lobby:Vinyl Float %d" % i, (hx + x, hy + y, hz + z), rot=qmul(qy(yaw), qx(tilt)))
     ent("lobby:Vinyl Spin %d" % i, (0, 0, 0), parent=pivot, **scenery("Lobby_Vinyl"))
 for i, (x, z, yaw) in enumerate(VINYL_STANDS):
     ent("lobby:Vinyl Stand %d" % i, (hx + x, hy + VINYL_R + 0.35, hz + z), rot=qmul(qy(yaw), qx(90)),
         **glb("Lobby_Vinyl"))
-# the piano path's keys, one entity each (src/client/piano.ts sinks and lights the ones under the feet; the path's collider
+# the piano path's keys, one entity each (src/client/lobby/piano.ts sinks and lights the ones under the feet; the path's collider
 # is Lobby_Static's), south to north
 counts = {}
 for kind, x, y, z, _ in LL.piano_keys():
@@ -130,24 +130,24 @@ ent("lobby:Sign", (hx, hy + SIGN["y"], hz + SIGN["z"] - 0.03), **{"core::TextSha
 # --- the arena ---------------------------------------------------------------------------------------------------------
 # A keyboard dance floor floating 16 m right under the lobby, in the middle of the scene (room all round it
 # for its clouds) (models/arena.py). The lobby and the arena
-# are never shown together: the arena's entities start hidden, and src/client/places.ts shows the place the player is in
+# are never shown together: the arena's entities start hidden, and src/client/world/places.ts shows the place the player is in
 # (stepping onto the launch pad's top step takes them to the arena; the LEAVE button brings them back). Keep ARENA in
 # step with src/shared/layout.ts.
 ARENA = (96.0, 8.0, 96.0)
 HIDDEN = {"core::VisibilityComponent": {"visible": False}}
 
 ax, ay, az = ARENA
-# the floor's tiles of 3 x 3 keys, 16 across and 12 deep (src/client/floor.ts lights them, turns them red and drops
+# the floor's tiles of 3 x 3 keys, 16 across and 12 deep (src/client/floor/floor.ts lights them, turns them red and drops
 # them by name: arena:Tile <column> <row>)
 for c in range(AL.NX // AL.TILE):
     for r in range(AL.NZ // AL.TILE):
         tx, tz = AL.tile_centre(c, r)
         ent("arena:Tile %d %d" % (c, r), (ax + tx, ay, az + tz), **glb("Arena_Tile_%02d" % AL.tile_model(c, r)),
             **HIDDEN)
-# the jump pads (src/client/arena.ts throws a player standing on one up)
+# the jump pads (src/client/world/arenaLoader.ts throws a player standing on one up)
 for i, (px, pz) in enumerate(AL.PADS):
     ent("arena:Pad %d" % i, (ax + px, ay, az + pz), **glb("Arena_Pad"), **HIDDEN)
-# the floaties (three groups, each bobbing) and the disco balls (one model each, scaled, turning): src/client/motion.ts
+# the floaties (three groups, each bobbing) and the disco balls (one model each, scaled, turning): src/client/world/motion.ts
 for g in range(AL.FLOAT_GROUPS):
     ent("arena:Floaties %d" % g, ARENA, **scenery("Arena_Floaties_%d" % g), **HIDDEN)
 discos = [sp for sp in AL.floaty_spots() if sp[5] == AL.DISCO]
@@ -155,7 +155,7 @@ for i, (x, y, z, size, _, _) in enumerate(discos):
     r = AL.disco_radius(size)
     ent("arena:Disco %d" % i, (ax + x, ay + y, az + z), scale=(r, r, r), **scenery("Arena_DiscoBall"), **HIDDEN)
 # the boss, a tile north of the floor's middle (BOSS_Z: src/shared/fight.ts BOSS.z): a root at the centre of its body (BOSS_Y above the keys at full size;
-# src/client/boss.ts sizes it down by src/shared/fight.ts BOSS.scale, turns it and moves it), the panda on it (one rigged model, models/boss_rig.py: the code plays
+# src/client/boss/boss.ts sizes it down by src/shared/fight.ts BOSS.scale, turns it and moves it), the panda on it (one rigged model, models/boss_rig.py: the code plays
 # its clips), the three hearts of its shield on their own (the code moves them)
 BOSS_Y = 9.0
 BOSS_Z = 4.8
@@ -163,7 +163,7 @@ boss = ent("arena:Boss", (ax, ay + BOSS_Y, az + BOSS_Z), **HIDDEN)
 ent("arena:Boss Model", (0, 0, 0), parent=boss, **scenery("Boss"), **HIDDEN)
 for i in range(3):
     ent("arena:Boss Heart %d" % i, (ax, ay - 20, az), **scenery("Boss_Heart"), **HIDDEN)
-# its entrance: a glow standing round it on the floor (src/client/drop.ts shows it and turns it)
+# its entrance: a glow standing round it on the floor (src/client/player/drop.ts shows it and turns it)
 ent("arena:Boss Aura", (ax, ay + 0.05, az + BOSS_Z), **scenery("Boss_Aura"), **HIDDEN)
 # its stage while the keyboard collapses, its spiral of light while it spins, its glitched copies (the code moves and
 # shows them)
@@ -174,7 +174,7 @@ for i in range(3):
     ent("arena:Copy Model %d" % i, (0, 0, 0), parent=copy, **scenery("Boss"), **HIDDEN)
 ent("arena:Decor", ARENA, **scenery("Arena_Decor"), **HIDDEN)
 ent("arena:Clouds", ARENA, **scenery("Arena_Clouds"), **HIDDEN)
-# the respawn cloud, off the floor's south edge and up over it (src/client/health.ts sends a knocked out player there)
+# the respawn cloud, off the floor's south edge and up over it (src/client/player/health.ts sends a knocked out player there)
 R = AL.RESPAWN
 ent("arena:Respawn", (ax, ay + R["up"], az - AL.HZ - R["off"]), **glb("Arena_Respawn"), **HIDDEN)
 
@@ -185,7 +185,7 @@ ent("arena:Respawn", (ax, ay + R["up"], az - AL.HZ - R["off"]), **glb("Arena_Res
 PRELOAD = ["fx_atlas.png", "fx_speedlines.png", "fx_glint.png", "fx_bolts.png", "fx_shield.png",
            "p_smoke_cloud.png", "p_glitter.png", "keycaps.jpg", "keys_lit_glow.png", "ui_vignette.png", "ui_skills.png",
            "p_confetti.png"]
-# the music (src/client/music.ts)
+# the music (src/client/world/music.ts)
 SOUNDS = ["lobby_loop", "arena_intro", "arena_loop"]
 ent("Preload", (0, 0, 0), **{"core::AssetLoad": {"assets": [M + "textures/" + t for t in PRELOAD] + [
     "assets/scene/sounds/" + s + ".ogg" for s in SOUNDS]}})
@@ -214,7 +214,7 @@ def main():
         f.write("\n")
     with open(CONTENT_TS, "w", encoding="utf-8", newline="\n") as f:
         f.write("// Generated by asset_pipeline/scene.py - do not edit. The arena's models by entity name and component\n")
-        f.write("// name, as the composite would hold them: src/client/arena.ts adds them on demand.\n")
+        f.write("// name, as the composite would hold them: src/client/world/arenaLoader.ts adds them on demand.\n")
         f.write("export const ARENA_CONTENT: Record<string, Record<string, Record<string, unknown>>> = ")
         f.write(json.dumps(content, indent=2) + "\n")
     with open(PADS_TS, "w", encoding="utf-8", newline="\n") as f:

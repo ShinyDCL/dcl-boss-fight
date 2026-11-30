@@ -6,8 +6,8 @@ import { useInteraction } from './interaction'
 // The local player's health during the fight: a bar just over the skill slots, a sticker in thick navy ink like the
 // rest of the HUD, its pink emptying to the left with what is left on it ("75 / 100"; sliding up with the slots:
 // src/ui/SkillBar.tsx); what a hit took ("-25") popping up over it; and, knocked out, a white panel in the middle of
-// the screen counting down until they are back in. Filled in by src/client/health.ts (the slide:
-// src/client/fightHud.ts).
+// the screen counting down until they are back in. Filled in by src/client/player/health.ts (the slide:
+// src/ui/hud/fightHud.ts).
 
 export interface State {
   hidden: boolean
@@ -76,22 +76,22 @@ export function Health() {
         uiTransform={{ positionType: 'absolute', position: { top: 420 }, width: '100%', height: 130, justifyContent: 'center' }}
       >
         <UiEntity {...out}>
-        <Label
-          uiTransform={{ width: 440, height: 56 }}
-          value="<b>KNOCKED OUT</b>"
-          fontSize={38}
-          textAlign="middle-center"
-          textWrap="nowrap"
-          color={{ r: 1, g: 0.42, b: 0.74, a: 1 }}
-        />
-        <Label
-          uiTransform={{ width: 440, height: 40 }}
-          value={`${state.outText}`}
-          fontSize={24}
-          textAlign="middle-center"
-          textWrap="nowrap"
-          color={{ r: 0.14, g: 0.08, b: 0.32, a: 1 }}
-        />
+          <Label
+            uiTransform={{ width: 440, height: 56 }}
+            value="<b>KNOCKED OUT</b>"
+            fontSize={38}
+            textAlign="middle-center"
+            textWrap="nowrap"
+            color={{ r: 1, g: 0.42, b: 0.74, a: 1 }}
+          />
+          <Label
+            uiTransform={{ width: 440, height: 40 }}
+            value={`${state.outText}`}
+            fontSize={24}
+            textAlign="middle-center"
+            textWrap="nowrap"
+            color={{ r: 0.14, g: 0.08, b: 0.32, a: 1 }}
+          />
         </UiEntity>
       </UiEntity>
       <UiEntity

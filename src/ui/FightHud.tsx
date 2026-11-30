@@ -7,7 +7,7 @@ import { useInteraction } from './interaction'
 // its three phases as numbered pips (done pink, now lemon, still to come white), and its health bar (pink, lilac while
 // shielded or immune) split into the three phases' sections (it goes into phase 2 at the first line, phase 3 at the
 // second). It slides down into place as the fight starts (with the skill slots coming up: src/ui/SkillBar.tsx) and
-// back up after. Filled in by src/client/fightHud.ts (the driver: the slide, the fill, the pips).
+// back up after. Filled in by src/ui/hud/fightHud.ts (the driver: the slide, the fill, the pips).
 
 export interface State {
   hidden: boolean

@@ -7,7 +7,7 @@ import { useInteraction } from './interaction'
 // panel in thick navy ink (like the boss's panel in the fight), "GAME STARTS IN" across its top, right under it the
 // seconds big in a pink slot (each new second pops in large and settles), and right under that how many joined. It
 // slides down into place when it opens. With every raid busy (`busy`) the same panel, wider and shorter, says so
-// instead, no slot. Filled in by src/client/partyHud.ts (the driver: the slide, the pop, the text, the size).
+// instead, no slot. Filled in by src/ui/hud/partyHud.ts (the driver: the slide, the pop, the text, the size).
 
 export interface State {
   hidden: boolean

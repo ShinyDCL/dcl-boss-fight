@@ -4,34 +4,34 @@ and floating inflatables. All in the arena's frame: origin at the floor's centre
 static set for now: what stands in the arena all the time.
 
 - Arena_Tile_00..03: a tile of 3 x 3 keys on its plate, about its centre, all one material (the plate takes the
-  keycaps' slate from their atlas), so the code can light a tile, turn it red and drop it as one (src/client/floor.ts:
+  keycaps' slate from their atlas), so the code can light a tile, turn it red and drop it as one (src/client/floor/floor.ts:
   the keyboard collapsing, the light show). The floor is 16 x 12 tiles, each its own entity (tile_centre()); every
   row of keys spells one of DECENTRALAND, GAMEOVER2026, THEFINALBOSS in turn (arena_layout.py WORDS, letter()),
   each band of 3 rows shifted 3 keys along from the band before, so tile model k's rows show letters 3k..3k+2 of
   the three words
   The keys have no case round them and nothing under them: off their edge, or through a fallen tile, is a fall
 - Arena_Respawn: the respawn cloud off the south rim, up over the floor, where a knocked out player waits (unable
-  to move) watching the fight until they are back in (src/client/health.ts); its flat top at its origin
+  to move) watching the fight until they are back in (src/client/player/health.ts); its flat top at its origin
 - Arena_Pad: a jump pad, a round blank key with a glowing ring on its top, a little in from its edge
-  (src/client/keys.ts throws a player standing on it up); placed at arena_layout.PADS
-- Arena_KeyLit: one floor key a hair larger all round, its top the whole image: src/client/arena.ts lays copies over the keys
+  (src/client/floor/keys.ts throws a player standing on it up); placed at arena_layout.PADS
+- Arena_KeyLit: one floor key a hair larger all round, its top the whole image: src/client/floor/keys.ts lays copies over the keys
   players stand on and gives each its letter and a glowing colour (keys_lit_glow.png, painted for the scene)
 - Arena_Decor: speaker towers and light trusses on clouds (no colliders)
 - Arena_Floaties_0..2: the floating puffy hearts, stars and notes in three groups (each bobs on its own)
 - Arena_DiscoBall: one disco ball of radius 1, placed (and scaled) at every disco spot; each turns
 - Arena_Clouds: candy clouds well out all round the floor, from level with it upwards
 - Arena_Stage: the key the panda stands on while the keyboard collapses: one wide blank dark keycap, like a space
-  bar (src/client/floor.ts raises it under it, turned the way it faces; no collider), its top at its origin
-- Arena_Spiral: the disco spin's spiral of light round the panda (src/client/attackFx.ts shows it and turns it): a
+  bar (src/client/floor/floor.ts raises it under it, turned the way it faces; no collider), its top at its origin
+- Arena_Spiral: the disco spin's spiral of light round the panda (src/client/boss/attackFx.ts shows it and turns it): a
   thin warm white line of light winding up round it in a ribbon of glitter, narrowing as it rises, two rings of light
   round its foot; origin on the floor at its axis
 - Arena_WallDanger, Arena_WallAim: a see-through wall of light standing round a mark on the floor, red round the
-  boss's warnings (src/client/attackFx.ts), warm white round the players' aiming circles (src/client/skills.ts):
+  boss's warnings (src/client/boss/attackFx.ts), warm white round the players' aiming circles (src/client/player/skills.ts):
   radius 1 and 1 m tall (the code scales it to the mark), on the origin
-- Arena_Spike: one crystal spike of the players' Spikes skill (src/client/skillFx.ts sprouts rings of them, scaled):
+- Arena_Spike: one crystal spike of the players' Spikes skill (src/client/player/skillFx.ts sprouts rings of them, scaled):
   six flat glowing facets in electric greens (lighter and darker, cloudy: the Spike texture), rising from a short
   collar to a point; 1 m tall, its foot on the origin
-- Arena_Tornado: the boss's tornado (src/client/tornado.ts moves them over the floor and turns them): two
+- Arena_Tornado: the boss's tornado (src/client/boss/tornado.ts moves them over the floor and turns them): two
   see-through sheets of wind along one smooth surface, splashing out over the floor at its foot, a column, flaring out
   into a crown at its top: the inner one painted with white and cyan brush strokes in a scatter of glitter winding up
   it, the deep blue one wrapped round it. One model (the two sheets drawn in the same order every time: as two models
