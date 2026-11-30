@@ -77,3 +77,7 @@ The scene uses Decentraland's **Multiplayer Server** (`@dcl/sdk@auth-server`); t
 | `src/ui/` | Screen UI |
 | `asset_pipeline/` | Generates the 3D models and textures |
 | `assets/scene/` | The built models, textures, sounds and scene composite |
+
+## License
+
+[MIT](LICENSE). Some assets are AI-generated (see [Assets](#assets)).
