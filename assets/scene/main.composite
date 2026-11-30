@@ -7,20 +7,52 @@
     "792": {
      "json": {
       "assets": [
+       "assets/scene/models/textures/aura.png",
+       "assets/scene/models/textures/boss_face.jpg",
+       "assets/scene/models/textures/checker_bw.png",
+       "assets/scene/models/textures/checker_floor.png",
+       "assets/scene/models/textures/cloud.png",
+       "assets/scene/models/textures/eye.jpg",
        "assets/scene/models/textures/fx_atlas.png",
-       "assets/scene/models/textures/fx_speedlines.png",
-       "assets/scene/models/textures/fx_glint.png",
        "assets/scene/models/textures/fx_bolts.png",
+       "assets/scene/models/textures/fx_glint.png",
        "assets/scene/models/textures/fx_shield.png",
-       "assets/scene/models/textures/p_smoke_cloud.png",
-       "assets/scene/models/textures/p_glitter.png",
+       "assets/scene/models/textures/fx_speedlines.png",
+       "assets/scene/models/textures/grille.png",
+       "assets/scene/models/textures/hearts_bw.png",
        "assets/scene/models/textures/keycaps.jpg",
        "assets/scene/models/textures/keys_lit_glow.png",
-       "assets/scene/models/textures/ui_vignette.png",
-       "assets/scene/models/textures/ui_skills.png",
        "assets/scene/models/textures/p_confetti.png",
+       "assets/scene/models/textures/p_glitter.png",
+       "assets/scene/models/textures/p_smoke_cloud.png",
+       "assets/scene/models/textures/polka_black.png",
+       "assets/scene/models/textures/polka_bubble.png",
+       "assets/scene/models/textures/polka_bw.png",
+       "assets/scene/models/textures/polka_cyan.png",
+       "assets/scene/models/textures/polka_lav.png",
+       "assets/scene/models/textures/polka_lemon.png",
+       "assets/scene/models/textures/polka_pink.png",
+       "assets/scene/models/textures/spike.jpg",
+       "assets/scene/models/textures/spiral.png",
+       "assets/scene/models/textures/stickers.png",
+       "assets/scene/models/textures/stripes_bw.png",
+       "assets/scene/models/textures/stripes_candy.png",
+       "assets/scene/models/textures/stripes_cyan.png",
+       "assets/scene/models/textures/swatch.png",
+       "assets/scene/models/textures/swirl.png",
+       "assets/scene/models/textures/tornado.png",
+       "assets/scene/models/textures/tornado_core.png",
+       "assets/scene/models/textures/ui_skills.png",
+       "assets/scene/models/textures/ui_vignette.png",
+       "assets/scene/models/textures/vinyl.jpg",
        "assets/scene/sounds/lobby_loop.ogg",
-       "assets/scene/sounds/arena_intro.ogg",
+       "assets/scene/sounds/arena_intro.ogg"
+      ]
+     }
+    },
+    "793": {
+     "json": {
+      "assets": [
        "assets/scene/sounds/arena_loop.ogg"
       ]
      }
@@ -5930,6 +5962,27 @@
       },
       "parent": 0
      }
+    },
+    "793": {
+     "json": {
+      "position": {
+       "x": 0,
+       "y": 0,
+       "z": 0
+      },
+      "rotation": {
+       "x": 0,
+       "y": 0,
+       "z": 0,
+       "w": 1
+      },
+      "scale": {
+       "x": 1,
+       "y": 1,
+       "z": 1
+      },
+      "parent": 0
+     }
     }
    }
   },
@@ -7338,7 +7391,12 @@
     },
     "792": {
      "json": {
-      "value": "Preload"
+      "value": "Preload 0"
+     }
+    },
+    "793": {
+     "json": {
+      "value": "Preload 1"
      }
     }
    },

@@ -179,16 +179,16 @@ R = AL.RESPAWN
 ent("arena:Respawn", (ax, ay + R["up"], az - AL.HZ - R["off"]), **glb("Arena_Respawn"), **HIDDEN)
 
 
-# every picture the code puts on screen or on a mesh (not those inside the models), asked for ahead of the models:
-# written first in the composite (and so in main.crdt), before the scene's code even runs (keep under 40: past
-# that the loading reports stop coming)
-PRELOAD = ["fx_atlas.png", "fx_speedlines.png", "fx_glint.png", "fx_bolts.png", "fx_shield.png",
-           "p_smoke_cloud.png", "p_glitter.png", "keycaps.jpg", "keys_lit_glow.png", "ui_vignette.png", "ui_skills.png",
-           "p_confetti.png"]
-# the music (src/client/world/music.ts)
+# every picture (all of models/textures/: the models' and the code's; without it they do not show up), then the music
+# (src/client/world/music.ts), asked for ahead of the models: written first in the composite (and so in main.crdt),
+# before the scene's code even runs; at most PRELOAD_MAX paths an entity (past 40 the loading reports stop coming)
+PRELOAD_MAX = 40
+TEXTURES_DIR = os.path.join(ROOT, "assets", "scene", "models", "textures")
 SOUNDS = ["lobby_loop", "arena_intro", "arena_loop"]
-ent("Preload", (0, 0, 0), **{"core::AssetLoad": {"assets": [M + "textures/" + t for t in PRELOAD] + [
-    "assets/scene/sounds/" + s + ".ogg" for s in SOUNDS]}})
+PRELOAD = [M + "textures/" + t for t in sorted(os.listdir(TEXTURES_DIR)) if t.endswith((".png", ".jpg"))] + [
+    "assets/scene/sounds/" + s + ".ogg" for s in SOUNDS]
+for i in range(0, len(PRELOAD), PRELOAD_MAX):
+    ent("Preload %d" % (i // PRELOAD_MAX), (0, 0, 0), **{"core::AssetLoad": {"assets": PRELOAD[i:i + PRELOAD_MAX]}})
 
 
 def main():
