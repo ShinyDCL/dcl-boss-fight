@@ -13,7 +13,7 @@ import { BOSS, CHASE } from './fight'
  *   all over the floor that land on red circles and bounce on four times
  * - GLITCH: the panda glitches into three copies round the floor, standing still, each turned its own way and
  *   flickering; they burst, and it is back at one of them; again, four or five times
- * - COLLAPSE: the keyboard falls apart in groups of 3 x 3 keys (red first) in one of seven patterns, and
+ * - COLLAPSE: the keyboard falls apart in groups of 3 x 3 keys (red first) in one of six patterns, and
  *   is put back together, then the same pattern backwards; the panda stands on a little stage
  *   meanwhile, doing its robot dance or its shuffle. Falling through knocks a player out
  * - BARS: walls of red lightning (1.4 m: a running or double jump clears them) sweep straight over the floor from
@@ -76,6 +76,9 @@ export const ATTACKS = {
 }
 
 /** Every attack's numbers (ms, metres). */
+/** the collapse's patterns (patternOrder) */
+type Pattern = 'diagonal' | 'checker' | 'spiral' | 'lines' | 'holes' | 'cross'
+
 export const ATK = {
   /** waves of strikes `gap` apart from `first`: each a red circle for `warn`, then the star (hits for `hit`); one at
    * every player and `extra` round the floor (no two circles showing at once overlapping: `apart` between their
@@ -95,11 +98,21 @@ export const ATK = {
   /** `rounds` of: the panda flickers `flicker`, then three copies stand till `burst`, when they burst (hitting
    * `radius` round each for `hit`); it is back at the real one; the next round `total` after */
   glitch: { flicker: 600, burst: 2300, hit: 160, radius: 5, total: 3100, apart: 11, rounds: [4, 4, 5] },
-  /** each pattern sweeps the floor in its `sweep` (by pattern: those with only a few groups in turn, the ring and the
-   * cross, quicker, so their groups don't fall far apart; its first group turning red `lead` after it starts); each group's red
-   * warning lasts `warn` before it falls, it takes `fall` to drop away, stays down `stay`, takes `rise` to come
-   * back; a collapse plays its pattern forward, then the same backwards */
-  collapse: { lead: 500, sweep: [3000, 3000, 500, 3000, 3000, 3000, 800], warn: 900, fall: 750, stay: 1000, rise: 600, tail: 400, patterns: 7 },
+  /** the `patterns` (patternOrder; a collapse's points carry their index), each sweeping the floor in its `sweep`
+   * (those with only a few groups in turn, the cross, quicker, so their groups don't fall far apart; its first group
+   * turning red `lead` after it starts); each group's red warning lasts `warn` before it falls, it takes `fall` to drop
+   * away, stays down `stay`, takes `rise` to come back; a collapse plays its pattern forward, then the same backwards */
+  collapse: {
+    patterns: [
+      { name: 'diagonal', sweep: 3000 },
+      { name: 'checker', sweep: 3000 },
+      { name: 'spiral', sweep: 3000 },
+      { name: 'lines', sweep: 3000 },
+      { name: 'holes', sweep: 3000 },
+      { name: 'cross', sweep: 800 }
+    ] as { name: Pattern; sweep: number }[],
+    lead: 500, warn: 900, fall: 750, stay: 1000, rise: 600, tail: 400
+  },
   /** walls `gap` apart, each sweeping at `speed` from `past` beyond the floor's edge where it comes in (just clear of
    * it) to as far beyond the other, `h` tall and `thick` deep (as
    * drawn: src/client/boss/attackFx.ts; a player touching it is hit: `body`, an avatar's half width, past its faces) */
@@ -260,29 +273,24 @@ export const BACKWARDS = 100
 /**
  * How far through pattern `p`'s sweep tile (c, r) turns red (0: at its start, 1: at its end), in pattern `p` (seed
  * `s`), or null if it stays. Every group falls and stays down the same time; each pattern sweeps the floor in its own
- * time (ATK.collapse.sweep). The patterns:
- * 0 a diagonal wave crumbling across from one corner, the floor put back together behind it
- * 1 a checkerboard: one colour falls, comes back, then the other
- * 2 a ring closing in from the edges
- * 3 a spiral: a sweep turning round the middle, further round the further out
- * 4 lines falling one by one from one of the floor's short ends (west or east) to the other
- * 5 random holes
- * 6 a cross through the middle, splitting the floor in four, growing out from the middle
+ * time (ATK.collapse.patterns). The patterns:
+ * - diagonal: a wave crumbling across from one corner, the floor put back together behind it
+ * - checker: a checkerboard: one colour falls, comes back, then the other
+ * - spiral: a sweep turning round the middle, further round the further out
+ * - lines: falling one by one from one of the floor's short ends (west or east) to the other
+ * - holes: random holes
+ * - cross: a cross through the middle, splitting the floor in four, growing out from the middle
  */
 function patternOrder(p: number, s: number, c: number, r: number): number | null {
-  switch (p) {
-    case 0: {
+  switch (ATK.collapse.patterns[p]?.name) {
+    case 'diagonal': {
       const fc = s & 1 ? c : TC - 1 - c
       const fr = s & 2 ? r : TR - 1 - r
       return (fc + fr) / (TC - 1 + TR - 1)
     }
-    case 1:
+    case 'checker':
       return (c + r + s) % 2 === 1 ? 0 : 1
-    case 2: {
-      const ring = Math.min(c, r, TC - 1 - c, TR - 1 - r)
-      return ring > 2 ? null : ring / 2
-    }
-    case 3: {
+    case 'spiral': {
       const q = tileCentre(c, r)
       const dx = (q.x - ARENA.x) / FLOOR.hx
       const dz = (q.z - ARENA.z) / FLOOR.hz
@@ -291,13 +299,13 @@ function patternOrder(p: number, s: number, c: number, r: number): number | null
       const ang = (Math.atan2(dx, dz) / (2 * Math.PI) + 1 + (s % 4) / 4) % 1
       return (ang + rad * 0.5) % 1
     }
-    case 4:
+    case 'lines':
       return (s & 1 ? c : TC - 1 - c) / (TC - 1)
-    case 5: {
+    case 'holes': {
       const q = rng(s * 977 + r * TC + c)
       return q() < 0.38 ? q() : null
     }
-    case 6: {
+    case 'cross': {
       const mc = TC / 2 - 0.5
       const mr = TR / 2 - 0.5
       const midC = Math.abs(c - mc) < 1
@@ -317,7 +325,7 @@ function patternTimes(p: number, s: number, c: number, r: number): { warn: numbe
   const C = ATK.collapse
   const k = patternOrder(p % BACKWARDS, s, c, r)
   if (k === null) return null
-  const warn = C.lead + (p >= BACKWARDS ? 1 - k : k) * C.sweep[p % BACKWARDS]
+  const warn = C.lead + (p >= BACKWARDS ? 1 - k : k) * C.patterns[p % BACKWARDS].sweep
   return { warn, back: warn + C.warn + C.fall + C.stay }
 }
 

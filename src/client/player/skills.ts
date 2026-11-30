@@ -34,7 +34,22 @@ const KEYS = [InputAction.IA_ACTION_3, InputAction.IA_ACTION_4, InputAction.IA_A
 /** the icon's height inside its slot's frame (the cooldown mask covers this much at most) */
 const SLOT_PX = 90
 /** the damage a skill did, floating up, in its colour (by kind: pink, blue, green) */
-const DAMAGE_COLORS = [Color4.create(1, 0.45, 0.5, 1), Color4.create(0.5, 0.8, 1, 1), Color4.create(0.45, 1, 0.45, 1)]
+const DAMAGE_COLORS = [Color4.create(1, 0.15, 0.45, 1), Color4.create(0.15, 0.65, 1, 1), Color4.create(0.2, 1, 0.3, 1)]
+/** a hit on the panda shows this far out in front of it (m, on the side the player looks from) and this high over the
+ * keys: at its chest, in view, not hidden behind it */
+const ON_BOSS = { out: 4, y: 6 }
+
+/** Where a hit on the panda shows for this player: out in front of it, towards their camera. */
+function onBoss() {
+  const b = bossPose()
+  const cam = Transform.getOrNull(engine.CameraEntity)?.position
+  const dx = cam ? cam.x - b.x : 0
+  const dz = cam ? cam.z - b.z : -1
+  const d = Math.hypot(dx, dz)
+  // (no nearer than halfway to the camera)
+  const out = d > 0 ? Math.min(ON_BOSS.out, d / 2) / d : 0
+  return Vector3.create(b.x + dx * out, ARENA.y + ON_BOSS.y, b.z + dz * out)
+}
 
 /** the skill being aimed (SKILLS index), -1 none, and since when (its circle pops up) */
 let aiming = -1
@@ -154,9 +169,8 @@ function listen() {
   room.onMessage('skillLand', (d) => {
     // (its look plays on its own: skillFx; this is only what it did - nothing when it missed)
     if (currentPlace() !== 'arena') return
-    // (over the panda's head when it was hit: lower down, the panda hid them)
-    const b = bossPose()
-    const up = d.hit ? Vector3.create(b.x, ARENA.y + 12, b.z) : Vector3.create(d.x, ARENA.y + 4, d.z)
+    // (in front of the panda when it was hit: not hidden behind it)
+    const up = d.hit ? onBoss() : Vector3.create(d.x, ARENA.y + 4, d.z)
     if (d.kills > 0) floatText(Vector3.create(d.x, ARENA.y + 2.5, d.z), d.kills + ' DOWN', Color4.create(1, 0.88, 0.3, 1), 5)
     if (d.hit === 2) floatText(up, boss()?.immune ? 'IMMUNE' : 'SHIELDED', Color4.create(0.75, 0.6, 1, 1), 4)
     else if (d.dmg > 0) floatText(up, String(d.dmg), DAMAGE_COLORS[d.kind] ?? DAMAGE_COLORS[0], 12)

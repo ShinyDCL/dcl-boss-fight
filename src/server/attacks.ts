@@ -241,8 +241,9 @@ function begin(kind: Atk, phase: number, now: number, targets: Target[]) {
     }
     case Atk.COLLAPSE: {
       // one pattern (never the last collapse's), forward, then the same backwards once it is over
-      let p = Math.floor(Math.random() * ATK.collapse.patterns)
-      if (p === s.lastPattern) p = (p + 1) % ATK.collapse.patterns
+      const n = ATK.collapse.patterns.length
+      let p = Math.floor(Math.random() * n)
+      if (p === s.lastPattern) p = (p + 1) % n
       s.lastPattern = p
       a.pts.push(p, 0, p + BACKWARDS, patternLength(p, seed))
       break

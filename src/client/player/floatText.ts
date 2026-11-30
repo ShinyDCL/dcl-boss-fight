@@ -16,7 +16,7 @@ function take() {
   if (e) return e
   const n = engine.addEntity()
   Transform.create(n, { position: AWAY, scale: Vector3.Zero() })
-  TextShape.create(n, { text: '', fontSize: 4, outlineWidth: 0.25, outlineColor: { r: 0.14, g: 0.1, b: 0.21 } })
+  TextShape.create(n, { text: '', fontSize: 4, outlineWidth: 0.12, outlineColor: { r: 0.14, g: 0.1, b: 0.21 } })
   Billboard.create(n, { billboardMode: BillboardMode.BM_ALL })
   return n
 }
