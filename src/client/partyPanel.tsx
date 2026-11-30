@@ -12,9 +12,9 @@ import { local, serverNow, shownRaid } from './state'
 /**
  * The party panel on the right of the screen during the fight, a very light pink sticker in navy ink like the rest of the
  * HUD: "PARTY" and how many, a line under it, then a row per player (the most damage first; you in pink): their name, their health (a
- * little bar; OUT while they sit one out) and the damage they have done; over it a LEAVE button (click it, then again
- * to be sure) that takes you out of the party and back to the lobby. It slides in from the right with the boss's panel
- * (src/client/fightHud.ts hudSlide).
+ * little bar; OUT while they sit one out) and the damage they have done; above it, in the top right corner left of the
+ * help button (src/ui/Help.tsx), a LEAVE button (click it, then again to be sure) that takes you out of the party and
+ * back to the lobby. Both slide in from the right with the boss's panel (src/client/fightHud.ts hudSlide).
  *
  * Coded UI, not the Creator Hub's editable kind (src/ui/): its rows are the players, as many as there are, so it is
  * mounted on its own (ReactEcsRenderer.addUiRenderer) rather than through src/ui/index.tsx.
@@ -30,10 +30,12 @@ const LIGHT = Color4.create(1, 0.94, 0.97, 1)
 const LINE = Color4.create(0.97, 0.8, 0.9, 1)
 /** a row's health bar: its size, and its inside full (UI px) */
 const BAR = { w: 64, h: 14, inside: 60 }
-/** the panel's width, where it sits (UI px from the right, from the top), how far off the screen it goes, the most rows */
+/** the panel's width, where it sits (UI px from the right, from the top), the most rows */
 const W = 330
-const RIGHT = 26
-const TOP = 170
+const RIGHT = 24
+const TOP = 88
+/** the LEAVE button: where it sits (UI px from the right and the top: left of the help button), its height */
+const LEAVE = { right: 88, top: 24, h: 48 }
 const ROWS = 8
 /** each player's row's height */
 const ROW_H = 34
@@ -117,22 +119,17 @@ function PartyPanel() {
   list.sort((a, b) => b.damage - a.damage)
   const rows = list.slice(0, ROWS)
   const sure = Date.now() < sureUntil
+  // (off the screen to the right when put away)
+  const away = (1 - k) * (W + LEAVE.right + 20)
   return (
-    <UiEntity
-      uiTransform={{
-        positionType: 'absolute',
-        position: { right: Math.round(RIGHT - (1 - k) * (W + RIGHT + 20)), top: TOP },
-        width: W,
-        flexDirection: 'column',
-        alignItems: 'center'
-      }}
-    >
+    <UiEntity uiTransform={{ positionType: 'absolute', width: '100%', height: '100%' }}>
       <UiEntity
         uiTransform={{
+          positionType: 'absolute',
+          position: { right: Math.round(LEAVE.right - away), top: LEAVE.top },
           width: sure ? 220 : 150,
-          height: 44,
-          margin: { bottom: 10 },
-          borderRadius: 22,
+          height: LEAVE.h,
+          borderRadius: LEAVE.h / 2,
           borderWidth: 3,
           borderColor: INK,
           justifyContent: 'center',
@@ -150,6 +147,8 @@ function PartyPanel() {
       </UiEntity>
       <UiEntity
         uiTransform={{
+          positionType: 'absolute',
+          position: { right: Math.round(RIGHT - away), top: TOP },
           width: W,
           height: 60 + rows.length * ROW_H,
           flexDirection: 'column',

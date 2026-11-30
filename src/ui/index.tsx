@@ -4,6 +4,7 @@ import { Announce } from './Announce'
 import { FightHud } from './FightHud'
 import { Flash } from './Flash'
 import { Health } from './Health'
+import { Help } from './Help'
 import { HordeHud } from './HordeHud'
 import { Letterbox } from './Letterbox'
 import { PartyHud } from './PartyHud'
@@ -21,6 +22,7 @@ export function setupUi() {
         <FightHud />
         <SkillBar />
         <Health />
+        <Help />
       </ScreenInsetArea>
       <Letterbox />
       <Flash />

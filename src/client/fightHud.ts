@@ -5,6 +5,7 @@ import { Horde, Phase, inArenaPhase } from '../shared/schemas'
 import { state as announce } from '../ui/Announce'
 import { state as hud } from '../ui/FightHud'
 import { state as health } from '../ui/Health'
+import { state as help } from '../ui/Help'
 import { state as horde } from '../ui/HordeHud'
 import { state as bar } from '../ui/SkillBar'
 import { dropping } from './drop'
@@ -17,7 +18,7 @@ import { bossHearts, boss, inParty, ofShownRaid, party } from './state'
  * out first (src/ui/HordeHud.tsx: its shield's three hearts, or its horde of keycaps) sliding out from under the boss's
  * panel while there is any; and the announcements
  * (src/ui/Announce.tsx: the server's, and the call to fight at the end of the way in), each sliding out from under
- * them for a few seconds, coloured by its tone.
+ * them for a few seconds, coloured by its tone. The help button (src/ui/Help.tsx) is hidden during the drop.
  */
 
 /** the boss's panel's place (UI px from the top) shown and put away, its height; the skill slots' and health bar's place
@@ -114,6 +115,7 @@ export function setupFightHud() {
     // (not during the drop: the cinematic has the screen)
     const show = !!p && inArenaPhase(ph) && inParty() && currentPlace() === 'arena' && !dropping()
     open = ease(open, show ? 1 : 0, dt)
+    help.hidden = dropping()
     hud.hidden = open === 0
     hud.top = lerp(PANEL.away, PANEL.top, open)
     bar.bottom = lerp(SLOTS.away, SLOTS.bottom, open)
