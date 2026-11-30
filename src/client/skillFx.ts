@@ -37,41 +37,54 @@ const LILAC = Color3.create(0.7, 0.45, 1)
 const BLUE = Color3.create(0.3, 0.65, 1)
 const GREEN = Color3.create(0.35, 1, 0.35)
 const PLAIN = Color3.create(1, 1, 1)
-/** the circle's colour, aiming and cast, for every skill: warm white (red is the boss's danger colour) */
+/** the aiming circle's colour, for every skill: warm white (red is the boss's danger colour) */
 export const AIM = Color3.create(1, 0.93, 0.8)
 
+/** how long a marker ring takes to pop up (ms) */
+const POP_MS = 180
+
+/** A marker ring popping up (the aiming circle, the boss's red warnings): its size (0 to 1, a little past 1 on the
+ * way) `ms` after it showed. */
+export function popIn(ms: number) {
+  const k = Math.min(1, Math.max(0, ms / POP_MS)) - 1
+  return 1 + 2.7 * k * k * k + 1.7 * k * k
+}
+
 /**
- * Where each picture is in its file, as a plane's corners (u, v: 0..1, v up), both its faces: two files hold two
- * pictures each, side by side - fx_rings.png the aiming circle (left) and the shockwave ring (right, both from
- * asset_pipeline/lib/paint.py), fx_bolts.png the blue bolt (left) and the pink one (right). A pixel in from the
- * middle, so neither picks up its neighbour's edge. The corners go in the Explorer's order (its PlaneFactory): the
- * front bottom-left, top-left, top-right, bottom-right, then the back bottom-right, top-right, top-left, bottom-left.
+ * Where each picture is in its file, as a plane's corners (u, v: 0..1, v up), both its faces: fx_atlas.png holds the
+ * effects' pictures (asset_pipeline/lib/paint.py FX_CELLS: the aiming circle, the shockwave ring, the Shockwave's
+ * burst, ...), fx_bolts.png the blue bolt (left) and the pink one (right). A pixel in from each picture's edges, so
+ * none picks up its neighbour's. The corners go in the Explorer's order (its PlaneFactory): the front bottom-left,
+ * top-left, top-right, bottom-right, then the back bottom-right, top-right, top-left, bottom-left.
  */
+function corners(u0: number, v0: number, u1: number, v1: number) {
+  return [u0, v0, u0, v1, u1, v1, u1, v0, u1, v0, u1, v1, u0, v1, u0, v0]
+}
 function half(right: boolean, px: number) {
-  const u0 = right ? 0.5 + 1 / px : 0
-  const u1 = right ? 1 : 0.5 - 1 / px
-  return [u0, 0, u0, 1, u1, 1, u1, 0, u1, 0, u1, 1, u0, 1, u0, 0]
+  return right ? corners(0.5 + 1 / px, 0, 1, 1) : corners(0, 0, 0.5 - 1 / px, 1)
+}
+/** the effects' atlas: its file, its size (px) */
+export const FX = { file: 'fx_atlas.png', size: 1024 }
+/** A cell of the effects' atlas (x, y, w, h px, its top row first: paint.py FX_CELLS). */
+function cell(x: number, y: number, w: number, h: number) {
+  const s = FX.size
+  return corners((x + 1) / s, 1 - (y + h - 1) / s, (x + w - 1) / s, 1 - (y + 1) / s)
 }
 export const UV = {
-  target: half(false, 512), shock: half(true, 512), bolt: half(false, 1024), boltPink: half(true, 1024)
+  target: cell(0, 512, 256, 256), shock: cell(256, 512, 256, 256), burst: cell(512, 0, 512, 512),
+  bolt: half(false, 1024), boltPink: half(true, 1024)
 }
 
 /** a picture: its file, the part of it (UV), its colour and glow */
 type Look = { tex: string; uvs?: number[]; color: Color3; glow: number }
-const CIRCLE: Look = { tex: 'fx_rings.png', uvs: UV.target, color: AIM, glow: 1.1 }
-const SHOCK = (color: Color3, glow: number): Look => ({ tex: 'fx_rings.png', uvs: UV.shock, color, glow })
+const SHOCK = (color: Color3, glow: number): Look => ({ tex: FX.file, uvs: UV.shock, color, glow })
 type Pose = { position: Vector3; rotation: Quaternion; scale: Vector3; alpha: number }
-type Piece = { e: Entity; look: Look; t0: number; dur: number; alpha: number; step: (k: number) => Partial<Pose>;
-  kept: boolean }
+type Piece = { e: Entity; look: Look; t0: number; dur: number; alpha: number; step: (k: number) => Partial<Pose> }
 
 const live: Piece[] = []
 /** the smoke's emitters: the Lightning's blue, the Spikes' green */
 const smokes: Record<'blue' | 'green', Entity | null> = { blue: null, green: null }
 let light: Entity | null = null
-/** the circles marking where skills land, taken in turn: made up front, hidden, so their picture has loaded by the
- * time one shows (a fresh one would show as a blank white square for its first moments) */
-const circles: Entity[] = []
-let nextCircle = 0
 let lightUntil = 0
 let lightFrom = 0
 let lightPeak = 0
@@ -87,21 +100,15 @@ function paint(e: Entity, look: Look, alpha: number) {
 
 const AWAY = Vector3.create(ARENA.x, ARENA.y - 30, ARENA.z)
 
-/** A picture on a plane, played from t0 (ms, Date.now) for dur ms: `step` gives its pose at k (0..1) of the way
- * (`kept`: on a plane made up front, put away again after, else a new one, gone after). */
-function piece(look: Look, t0: number, dur: number, step: (k: number) => Partial<Pose>, face?: BillboardMode,
-  kept?: Entity) {
-  const e = kept ?? engine.addEntity()
-  if (kept) {
-    // (taken again while still showing an earlier one: that one stops, or it would hide this one when it ends)
-    for (let i = live.length - 1; i >= 0; i--) if (live[i].e === kept) live.splice(i, 1)
-  } else {
-    Transform.create(e, { position: AWAY, scale: Vector3.Zero() })
-    MeshRenderer.setPlane(e, look.uvs)
-    if (face !== undefined) Billboard.create(e, { billboardMode: face })
-    paint(e, look, 0)
-  }
-  live.push({ e, look, t0, dur, alpha: 0, step, kept: !!kept })
+/** A picture on a new plane, played from t0 (ms, Date.now) for dur ms: `step` gives its pose at k (0..1) of the way;
+ * gone after. */
+function piece(look: Look, t0: number, dur: number, step: (k: number) => Partial<Pose>, face?: BillboardMode) {
+  const e = engine.addEntity()
+  Transform.create(e, { position: AWAY, scale: Vector3.Zero() })
+  MeshRenderer.setPlane(e, look.uvs)
+  if (face !== undefined) Billboard.create(e, { billboardMode: face })
+  paint(e, look, 0)
+  live.push({ e, look, t0, dur, alpha: 0, step })
 }
 
 const smooth = (k: number) => k * k * (3 - 2 * k)
@@ -120,22 +127,19 @@ const bolt = (uvs: number[], t0: number, dur: number, x: number, z: number, h: n
     alpha: (Math.floor(k * 7) % 2 === 0 ? 1 : dim) * (k < 0.6 ? 1 : 1 - smooth((k - 0.6) / 0.4))
   }), BillboardMode.BM_Y)
 
-/** A skill (its SKILLS index; an aimed one) at (x, z), cast now: its circle while it falls, then its impact as it
- * lands. */
+/** A skill (its SKILLS index; an aimed one) at (x, z), cast now: its impact as it lands. */
 export function skillFx(kind: number, x: number, z: number) {
   const skill = SKILLS[kind]
   const now = Date.now()
   const land = now + skill.delayMs
   const r = skill.radius
-  const circle = circles[nextCircle++ % circles.length]
-  piece(CIRCLE, now, skill.delayMs, () => ({ ...flat(x, z, 0, r * 2), alpha: 1 }), undefined, circle)
   if (kind === 0) shockwave(x, z, r, land)
   else if (kind === 1) lightning(x, z, r, land)
   else spikes(x, z, r, land)
 }
 
 function shockwave(x: number, z: number, r: number, land: number) {
-  piece({ tex: 'fx_burst.png', color: PLAIN, glow: 1.1 }, land, 450, (k) => ({
+  piece({ tex: FX.file, uvs: UV.burst, color: PLAIN, glow: 1.1 }, land, 450, (k) => ({
     position: Vector3.create(x, FLOOR + 2.5, z), scale: Vector3.scale(Vector3.One(), 10 * Math.min(1, k / 0.18)),
     alpha: k < 0.18 ? 1 : 1 - smooth((k - 0.18) / 0.82)
   }), BillboardMode.BM_ALL)
@@ -145,7 +149,7 @@ function shockwave(x: number, z: number, r: number, land: number) {
   piece(SHOCK(LILAC, 1.0), land + 90, 650, (k) => ({
     ...flat(x, z, 0.12, r * 2 * (0.3 + 0.7 * out(k))), alpha: (1 - k) ** 1.5 * 0.8
   }))
-  piece({ tex: 'fx_burst.png', color: PLAIN, glow: 0.9 }, land, 500, (k) => ({
+  piece({ tex: FX.file, uvs: UV.burst, color: PLAIN, glow: 0.9 }, land, 500, (k) => ({
     ...flat(x, z, 0.08, r * 2 * (0.9 + 0.5 * out(k)), 40 * k), alpha: 1 - smooth(k)
   }))
   for (let i = 0; i < 5; i++) {
@@ -278,13 +282,6 @@ function later(at: number, fn: () => void) {
 }
 
 export function setupSkillFx() {
-  for (let i = 0; i < 3; i++) {
-    const e = engine.addEntity()
-    Transform.create(e, { position: AWAY, rotation: FLAT, scale: Vector3.One() })
-    MeshRenderer.setPlane(e, CIRCLE.uvs)
-    paint(e, CIRCLE, 0)
-    circles.push(e)
-  }
   for (let i = 0; i < SPIKES.pool; i++) {
     const e = engine.addEntity()
     Transform.create(e, { position: AWAY, scale: Vector3.Zero() })
@@ -308,10 +305,7 @@ export function setupSkillFx() {
         paint(p.e, p.look, alpha)
       }
       if (k >= 1) {
-        if (p.kept) {
-          paint(p.e, p.look, 0)
-          Transform.getMutable(p.e).position = AWAY
-        } else engine.removeEntity(p.e)
+        engine.removeEntity(p.e)
         live.splice(i, 1)
       }
     }

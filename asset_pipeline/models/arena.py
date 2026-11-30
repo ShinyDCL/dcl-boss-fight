@@ -12,16 +12,16 @@ static set for now: what stands in the arena all the time.
   The keys have no case round them and nothing under them: off their edge, or through a fallen tile, is a fall
 - Arena_Respawn: the respawn cloud off the south rim, up over the floor, where a knocked out player waits (unable
   to move) watching the fight until they are back in (src/client/health.ts); its flat top at its origin
-- Arena_Pad: a jump pad, a round key printed with an arrow pointing up, on a glowing ring (src/client/arena.ts throws a player standing on it up); placed
-  at arena_layout.PADS
+- Arena_Pad: a jump pad, a round blank key with a glowing ring on its top, a little in from its edge
+  (src/client/keys.ts throws a player standing on it up); placed at arena_layout.PADS
 - Arena_KeyLit: one floor key a hair larger all round, its top the whole image: src/client/arena.ts lays copies over the keys
   players stand on and gives each its letter and a glowing colour (keys_lit_glow.png, painted for the scene)
 - Arena_Decor: speaker towers and light trusses on clouds (no colliders)
 - Arena_Floaties_0..2: the floating puffy hearts, stars and notes in three groups (each bobs on its own)
 - Arena_DiscoBall: one disco ball of radius 1, placed (and scaled) at every disco spot; each turns
 - Arena_Clouds: candy clouds well out all round the floor, from level with it upwards
-- Arena_Stage: the little round stage the panda stands on while the keyboard collapses (src/client/floor.ts raises it
-  under it; no collider), its top at its origin
+- Arena_Stage: the key the panda stands on while the keyboard collapses: one wide blank dark keycap, like a space
+  bar (src/client/floor.ts raises it under it, turned the way it faces; no collider), its top at its origin
 - Arena_Spiral: the disco spin's spiral of light round the panda (src/client/attackFx.ts shows it and turns it): a
   thin warm white line of light winding up round it in a ribbon of glitter, narrowing as it rises, two rings of light
   round its foot; origin on the floor at its axis
@@ -308,9 +308,11 @@ def build_disco(col):
     return m.build(col)
 
 
+PAD_RING_IN = 0.35   # the pad's glowing ring: this far in from its edge (to the ring's middle)
+
+
 def build_pad(col):
-    """A jump pad: a round key printed with an arrow pointing up (its top 0.18 m over the floor keys) on a glowing
-    ring."""
+    """A jump pad: a round blank key (its top 0.18 m over the floor keys) with a glowing ring on its top."""
     m = G.Model("Arena_Pad")
     pad(m)
     obj = m.build(col)
@@ -319,11 +321,12 @@ def build_pad(col):
 
 
 def pad(m):
-    """The jump pad's parts: the round key and its glowing ring."""
+    """The jump pad's parts: the round blank key, and the glowing ring half sunk in its flat top (which spans 0.2 m
+    in from the edge), PAD_RING_IN in from the edge."""
     lv = [(0.0, -0.7), (0.12, -0.05), (0.2, 0.0), (0.4, 0.0)]
-    m.add(keycap(PAD_RADIUS, PAD_RADIUS, 0, 0, "UP", y0=0.18, rc=PAD_RADIUS, nc=6, levels=lv), "Keycaps")
-    ring = G.torus(PAD_RADIUS + 0.1, 0.08, 40, 6)
-    G.move(ring, (0, 0.05, 0))
+    m.add(keycap(PAD_RADIUS, PAD_RADIUS, 0, 0, "", y0=0.18, rc=PAD_RADIUS, nc=6, levels=lv), "Keycaps")
+    ring = G.torus(PAD_RADIUS - PAD_RING_IN, 0.06, 48, 6)
+    G.move(ring, (0, 0.18, 0))
     m.add(ring, "glow_cyan")
 
 
@@ -345,22 +348,13 @@ def build_key_lit(col):
     return m.build(col)
 
 
-STAGE_R = 4.0         # the panda's stage: its top's radius (the panda's feet are about 2.2 m apart)
+STAGE = (2.3, 1.3)    # the panda's key: half its width (across its feet: about 2.2 m apart) and half its depth
 
 
 def stage(m):
-    """The panda's stage: a round pink top (its top at y 0.03, a hair over the keys') with a glowing rim, tapering
-    underneath to a point like a spinning top, seen from below when the keys round it have fallen."""
-    r = STAGE_R
-    body = G.lathe([(0.0, 0.03), (r - 0.15, 0.03), (r, -0.08), (r, -0.45), (r - 0.6, -0.8), (1.2, -2.6),
-                    (0.0, -2.9)], 48)
-    m.add(body, "pink", 0.08)
-    ring = G.torus(r + 0.05, 0.1, 64, 6)
-    G.move(ring, (0, -0.25, 0))
-    m.add(ring, "glow_lemon")
-    dots = G.torus(r * 0.62, 0.06, 48, 5)
-    G.move(dots, (0, 0.06, 0))
-    m.add(dots, "glow_white")
+    """The panda's key: one wide blank keycap in the keys' dark slate, like a space bar (its top at y 0.03, a hair
+    over the floor keys'), closed underneath (seen from below when the keys round it have fallen)."""
+    m.add(keycap(STAGE[0], STAGE[1], 0, 0, "", y0=0.03, rc=0.2, bottom=True), "Keycaps")
 
 
 def build_stage(col):

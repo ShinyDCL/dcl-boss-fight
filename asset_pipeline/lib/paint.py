@@ -22,7 +22,7 @@ SWATCHES = {
     # glowing (the Glow material)
     "glow_pink": PINK, "glow_cyan": CYAN, "glow_lemon": LEMON, "glow_white": WHITE,
     # new colours go at the end: a cell's place is in every model's UVs (inserting one would change them all)
-    "berry": BERRY, "glow_warm": WARM,
+    "berry": BERRY, "glow_warm": WARM, "glow_red": DANGER,
 }
 SW_SIZE, SW_CELL = 256, 16
 
@@ -200,10 +200,10 @@ def model_textures():
         "checker_floor": checker(512, BLUSH * 0.5 + BUBBLE * 0.5, WHITE, 2),
         "stripes_candy": stripes(256, [PINK, WHITE], 4, 45),
         "stripes_cyan": stripes(256, [CYAN, WHITE], 4, 45),
-        "heart": heart_core(),
         "grille": grille(256),
         "eye": panda_eye(),
-        "eye_evil": boss_eye(),
+        # the boss's evil eyes and its belly heart side by side (one material: mats.ATLAS)
+        "boss_face": np.concatenate([boss_eye(), heart_core(512)], axis=1),
         "cloud": cloud_grad(),
         "stickers": sticker_atlas(),
         "swirl": swirl(512),
@@ -216,11 +216,10 @@ def model_textures():
         "vinyl": vinyl(),
         "aura": aura(),
         "keycaps": keycaps(),
-        # the disco spin's spiral of glitter; the walls of light round the warnings on the floor (red) and the players'
-        # aiming circles (warm white)
+        # the disco spin's spiral of glitter
         "spiral": spiral_band(),
-        "wall_danger": wall_glow(DANGER),
-        "wall_aim": wall_glow(WARM),
+        # the effects' pictures together (FX_CELLS), the walls of light round the warnings among them (mats.ATLAS)
+        "fx_atlas": fx_atlas(),
         # the boss's tornadoes: their brush strokes (on their inner sheet), and their deep blue sheets of wind
         "tornado": tornado_strokes_map(),
         "tornado_core": tornado_column(),
@@ -272,7 +271,7 @@ def spike_crystal(w=192, h=512, seed=23):
 
 # --- the arena's keycaps: dark slate caps with white legends, like a real keyboard ---------------------------------
 # The legends come from lib/legends.png (rendered by asset_pipeline/legends.py): LEGEND_GRID x LEGEND_GRID cells in
-# the order of KEY_LEGENDS (models/arena_layout.py: the floor's characters, the pads' arrow, a blank, the horde's X).
+# the order of KEY_LEGENDS (models/arena_layout.py: the floor's characters, a blank, the horde's X).
 from arena_layout import (HORDE, KEY_LEGENDS, LEGEND_GRID, TORNADO_H, tornado_curl,  # noqa: E402
                           tornado_profile, tornado_strokes)
 
@@ -317,16 +316,16 @@ def legend_at(i, h, w):
 def keycaps(size=1024):
     """The keys' atlas: cell i (row-major, LEGEND_GRID per row, top row first) is KEY_LEGENDS[i] on a slate face a
     touch lighter towards the middle; each cell's corner is plain body colour (the keys' sides use it). The horde's
-    X (HORDE) is in the body's own slate: the scene lights the body red round it (keys_lit_glow), so it shows dark
-    on red."""
+    X (HORDE) is a slate X on a red key (the boss's danger red: its sides red too)."""
     img = canvas(size, size, KEY_BODY)
     for i in range(len(KEY_LEGENDS)):
         y0, y1, x0, x1 = cell_box(i, size)
         h, w = y1 - y0, x1 - x0
         x, y = coords(w, h, -1, 1, -1, 1)
-        cell = canvas(w, h, KEY_BODY)
+        horde = KEY_LEGENDS[i] == HORDE
+        cell = canvas(w, h, DANGER if horde else KEY_BODY)
         cell[..., :3] = np.clip(cell[..., :3] * (0.94 + 0.1 * np.clip(1 - np.hypot(x, y) * 0.8, 0, 1))[..., None], 0, 1)
-        blend(cell, legend_at(i, h, w), KEY_BODY if KEY_LEGENDS[i] == HORDE else KEY_TEXT)
+        blend(cell, legend_at(i, h, w), KEY_BODY if horde else KEY_TEXT)
         img[y0:y1, x0:x1] = cell
     return img
 
@@ -350,18 +349,16 @@ def keys_lit_glow(size=1024):
 def scene_textures():
     """Textures no model uses, that the scene's code puts on models and particles: {file name: painted image}."""
     return {
-        "keys_lit_glow.png": keys_lit_glow(),
         "fx_shield.png": shield(),
-        "p_confetti.png": confetti(),
         "p_glitter.png": glitter(),
-        "fx_flash.png": flash_burst(),
         "fx_speedlines.png": speed_lines(),
-        # the aiming circle and the shockwave ring side by side (src/client/skillFx.ts UV: which is where; the
-        # shockwave ring also pulses out over the launch pad: src/client/launchRings.ts)
-        "fx_rings.png": np.concatenate([target_ring(), shock_ring()], axis=1),
         "ui_skills.png": skill_icons(),
         "fx_glint.png": glint(),
         "ui_vignette.png": vignette(),
+        # the boss's confetti as it bursts (src/client/fx.ts)
+        "p_confetti.png": confetti(),
+        # the keys' glow mask: the scene lights the floor's keys with it (src/client/keyLook.ts)
+        "keys_lit_glow.png": keys_lit_glow(),
     }
 
 
@@ -514,6 +511,36 @@ def vignette(w=256, h=144):
     return img
 
 
+def confetti(size=128):
+    """The confetti's sprite: a little cluster of pieces (strips, squares, dots) scattered at angles, white on clear
+    with no outline (the particle system tints it)."""
+    img = canvas(size, size, WHITE, 0.0)
+    x, y = coords(size, size, -1, 1, -1, 1)
+    px = 2.5 / size
+    r = np.random.default_rng(7)
+    a = np.zeros_like(x)
+    # (spread over a disc, none touching another)
+    spots = []
+    while len(spots) < 8:
+        p = r.uniform(-0.68, 0.68, 2)
+        if math.hypot(*p) < 0.7 and all(math.hypot(p[0] - q[0], p[1] - q[1]) > 0.42 for q in spots):
+            spots.append(p)
+    for k, (cx, cy) in enumerate(spots):
+        t = r.uniform(0, math.pi)
+        u = (x - cx) * math.cos(t) + (y - cy) * math.sin(t)
+        v = -(x - cx) * math.sin(t) + (y - cy) * math.cos(t)
+        kind = k % 3
+        if kind == 0:
+            d = sd_box(u, v, 0, 0, 0.2, 0.065, 0.03)
+        elif kind == 1:
+            d = sd_box(u, v, 0, 0, 0.1, 0.1, 0.025)
+        else:
+            d = sd_circle(u, v, 0, 0, 0.085)
+        a = np.maximum(a, cover(d, px))
+    img[..., 3] = a
+    return img
+
+
 def shock_ring(size=256):
     """The Shockwave's shockwave, seen from above (fitted): a bright thin ring at its edge with a soft glow trailing inside
     it. White (the scene tints it)."""
@@ -527,16 +554,15 @@ def shock_ring(size=256):
 
 
 def target_ring(size=256):
-    """A skill's aiming circle, seen from above (fitted to it): a bold ring at its edge, a fainter one inside, a soft
-    wash between, four ticks pointing in at the middle. White (the scene tints it red)."""
+    """A skill's aiming circle, seen from above (fitted to it): a bold ring right at its edge (meeting the wall of light
+    round it: Arena_WallAim, Arena_WallDanger), a fainter one inside, a soft wash between. White (the scene tints it
+    red)."""
     img = canvas(size, size, WHITE, 0.0)
     x, y = coords(size, size, -1, 1, -1, 1)
     r = np.hypot(x, y)
-    a = cover(np.abs(r - 0.93) - 0.05, 0.02) * 0.95                   # the edge
+    a = cover(np.abs(r - 0.95) - 0.05, 0.02) * 0.95                   # the edge
     a = np.maximum(a, cover(np.abs(r - 0.55) - 0.018, 0.02) * 0.6)    # the inner ring
-    a = np.maximum(a, cover(r - 0.9, 0.02) * 0.22)                    # the wash
-    tick = (np.abs(x) < 0.03) & (np.abs(y) > 0.62) & (np.abs(y) < 0.86) |         (np.abs(y) < 0.03) & (np.abs(x) > 0.62) & (np.abs(x) < 0.86)
-    a = np.maximum(a, tick * 0.85)
+    a = np.maximum(a, cover(r - 0.95, 0.02) * 0.22)                   # the wash
     img[..., 3] = np.clip(a, 0, 1)
     return img
 
@@ -563,6 +589,54 @@ def speed_lines(w=128, h=1024, cols=11, seed=7):
 
 
 # --- the boss fight ---------------------------------------------------------------------------------------------------
+# The effects' atlas (fx_atlas.png, FX_SIZE square): where each picture is (x, y, w, h px, top row first). Keep in step
+# with src/client/skillFx.ts FX. The walls of light (on models: mats.ATLAS) have a gutter round them of their own
+# edges (FX_GUTTER), so a sample just past one never picks up a neighbour.
+FX_SIZE = 1024
+FX_GUTTER = 16
+FX_CELLS = {
+    "flash": (0, 0, 512, 512),            # the way in's flash (src/ui/Flash.tsx)
+    "burst": (512, 0, 512, 512),          # the Shockwave's burst (lib/fx_burst.png: made outside, see README)
+    "target": (0, 512, 256, 256),         # the aiming circle (and the boss's red warnings)
+    "shock": (256, 512, 256, 256),        # the shockwave ring (also over the launch pad)
+    "wall_danger": (528, 528, 128, 128),  # the walls of light round the warnings (red)
+    "wall_aim": (688, 528, 128, 128),     # and round the players' aiming circles (warm white)
+}
+
+
+def fx_cell_uv(name):
+    """A cell of the effects' atlas as Blender UVs (u0, v0, u1, v1; v up)."""
+    x, y, w, h = FX_CELLS[name]
+    return (x / FX_SIZE, 1 - (y + h) / FX_SIZE, (x + w) / FX_SIZE, 1 - y / FX_SIZE)
+
+
+def read_picture(name):
+    """A picture kept in lib/ (RGBA, 0..1, top row first)."""
+    import os
+    import bpy
+    img = bpy.data.images.load(os.path.join(os.path.dirname(os.path.abspath(__file__)), name))
+    w, h = img.size
+    px = np.array(img.pixels[:], np.float32).reshape(h, w, 4)
+    bpy.data.images.remove(img)
+    return np.flipud(px).copy()
+
+
+def fx_atlas():
+    """The effects' pictures on one sheet (FX_CELLS), clear between them."""
+    img = np.zeros((FX_SIZE, FX_SIZE, 4), np.float32)
+    pics = {"flash": flash_burst(), "burst": read_picture("fx_burst.png"), "target": target_ring(),
+            "shock": shock_ring(), "wall_danger": wall_glow(DANGER), "wall_aim": wall_glow(WARM)}
+    for name, pic in pics.items():
+        x, y, w, h = FX_CELLS[name]
+        assert pic.shape[:2] == (h, w), name
+        if name.startswith("wall"):
+            g = FX_GUTTER
+            img[y - g:y + h + g, x - g:x + w + g] = np.pad(pic, ((g, g), (g, g), (0, 0)), mode="edge")
+        else:
+            img[y:y + h, x:x + w] = pic
+    return img
+
+
 def heart_core(size=256):
     """The panda's weak point: a glossy glowing heart."""
     img = canvas(size, size, PINK)
@@ -606,18 +680,6 @@ def shield(size=512):
     img[..., 3] = np.maximum(img[..., 3], np.clip((best - 0.55) / 0.45, 0, 1) ** 2 * 0.4)
     blend(img, edge, WHITE, 0.95)
     return img
-
-
-def confetti(size=128):
-    """The confetti's sprite: a white strip with an ink rim on clear (the particle system tints it)."""
-    img = canvas(size, size, WHITE, 0.0)
-    x, y = coords(size, size, -1, 1, -1, 1)
-    d = sd_box(x, y, 0, 0, 0.75, 0.32, 0.1)
-    blend(img, cover(d - 0.12, 0.05), INK, 1)
-    blend(img, cover(d, 0.05), WHITE, 1)
-    return img
-
-
 
 
 def glint(size=512):
@@ -735,8 +797,8 @@ def swirl(size=512):
 def skill_icons(size=256):
     """The skills' icons for their slots at the bottom of the screen, side by side in the skills' order (the Shockwave,
     the Lightning, the Spikes, the Shield; the UI crops each), each filling its square: candy stickers like the rest of
-    the game - flat shapes in thick navy ink with a soft shadow under them and white glints, on a light lilac tile of
-    halftone dots (so the colours stand out)
+    the game - flat shapes in thick navy ink with a soft shadow under them and white glints, on a plain very light pink
+    tile (the HUD's panels' pink), its corners rounded as the slots' (src/ui/SkillBar.tsx)
     - Shockwave: a spiky pink star, lighter at its heart, white in the middle (the burst it makes)
     - Lightning: a blue bolt striking down into a dark cloud
     - Spikes: a fan of five green spikes shooting up, the middle one tallest, a lighter streak up each
@@ -758,7 +820,7 @@ def skill_icons(size=256):
             blend(img, cover(sd_sparkle(x, y, cx, cy, r), px), WHITE)
 
     def tile():
-        return halftone(size, size, LILAC, hexc("c9b0ff"), cell=0.08, rmin=0.25, rmax=0.85)
+        return canvas(size, size, hexc("fff0f7"))
 
     # the Shockwave
     img = tile()
@@ -817,5 +879,9 @@ def skill_icons(size=256):
     blend(img, cover(sd_star(x, y, 0, -0.1, 0.34, 0.15, n=5) - 0.02, px), hexc("9fd2ff"))
     glints(img, ((-0.42, -0.46, 0.14), (0.72, 0.66, 0.11)))
     out[:, 3 * size:] = img
+    # rounded corners, as the slot's frame (16 of 96 px round): the UI does not round a picture with its frame
+    round_corners = cover(sd_box(x, y, 0, 0, 1.2, 1.2, 2.4 * 16 / 96), px)
+    for k in range(4):
+        out[:, k * size:(k + 1) * size, 3] *= round_corners
     return out
 

@@ -9,7 +9,7 @@ import { arenaLoaded, arenaReady, loadArena, unloadArena } from './arena'
 import { dropping, startDrop } from './drop'
 import { safeSpot } from './floor'
 import { amOut, takeHit } from './health'
-import { inParty, isServerAlive, local, partyPhase } from './state'
+import { inParty, isServerAlive, local, partyPhase, shownRaid } from './state'
 
 /**
  * The two places and the ways between them. The lobby (a floating plaza) and the arena (a keyboard dance floor, 16 m
@@ -168,7 +168,10 @@ function inLobby(pos: Vector3, now: number) {
   const phase = partyPhase()
   if (!mine) {
     offPadFor = 0
-    if (onLaunchPadTop(pos) && local.address && isServerAlive() && now - joinSentAt > RESEND_MS && now - leftAt > RESEND_MS) {
+    // (not while every raid is busy: shared/schemas.ts RAIDS)
+    const free = shownRaid() >= 0
+    if (onLaunchPadTop(pos) && local.address && free && isServerAlive() && now - joinSentAt > RESEND_MS &&
+      now - leftAt > RESEND_MS) {
       send('join')
     }
     // back in the lobby and out of the party: let the arena go
@@ -177,7 +180,7 @@ function inLobby(pos: Vector3, now: number) {
   }
   // just asked to leave: the server has not dropped us yet
   if (now - leftAt < LEAVE_WAIT_MS) return
-  // in the party: the arena loads while the countdown runs (a late joiner waits for it here)
+  // in the party: the arena loads while the countdown runs
   preloadArena()
   if (inArenaPhase(phase)) {
     offPadFor = 0

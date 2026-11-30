@@ -6,18 +6,18 @@ import { Color3, Color4, Quaternion, Vector3 } from '@dcl/sdk/math'
 
 import { LAUNCH_PAD } from '../shared/layout'
 import { currentPlace } from './places'
-import { UV } from './skillFx'
+import { FX, UV } from './skillFx'
 
 /**
  * Warm white circles pulsing out over the launch pad's top step, one after the other, so it reads as the spot to
- * stand on: each a ring of light with a soft glow trailing inside it (the shockwave ring of fx_rings.png) lying on
+ * stand on: each a ring of light with a soft glow trailing inside it (the shockwave ring of fx_atlas.png) lying on
  * the step, growing from nothing in its middle out to the step's edge, where it goes and starts again. The growing is
  * the renderer's own (a looping Tween: smooth), each ring started half a pulse after the other; the rings don't fade
  * (a new see-through level is a new material, and the renderer shows one a few frames late: it stutters). Only shown
  * while the player is in the lobby.
  */
 
-const TEX = 'assets/scene/models/textures/fx_rings.png'
+const TEX = 'assets/scene/models/textures/' + FX.file
 /** a soft warm white */
 const WARM = Color3.create(1, 0.9, 0.74)
 /** how many rings, how long each takes to grow out (ms), the radius its ring grows to (m: its outside just inside the

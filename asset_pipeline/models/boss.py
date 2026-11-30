@@ -15,14 +15,13 @@ frame: origin at the centre of its hit sphere, FEET below it on the floor.
 - Boss_Arm_L, Boss_Arm_R: a chubby black arm hanging at the side (shoulder and arm one seamless mesh; origin at the
   shoulder's pivot, SHOULDER on the body) going into a candy cuff and a round paw: toes down, the palm (a pink heart
   pad, pink toe beans) turned half to the thigh, half forward; the scene swings it about the shoulder
-- Boss_Amp: a floating heart (origin at its centre): three of them hold up the panda's headphones-on shield
+- Boss_Heart: a big floating glowing red heart (origin at its centre): three of them hold up the panda's headphones-on
+  shield
 - Boss_Aura: a glowing wall of light standing round it on the floor (origin at its centre, on the floor), seen
   from inside and out: the scene shows it and turns it on the boss's entrance
-- Boss_Minion, Boss_MinionKeys: one of the horde the panda calls: three keycaps as big as the floor's huddled
-  together, each with an X on its top, on little black feet (origin on the floor at
-  the trio's middle, its front at -z). The feet and the keys are two models: the keys are the floor's (the keys'
-  atlas, its horde X cell), and the scene lights them up red as it does the floor's tiles about to fall
-  (src/client/horde.ts), which would light the feet too in one model
+- Boss_Minion: one of the horde the panda calls: three keycaps as big as the floor's huddled together, each with an
+  X on its top (origin on the floor at the trio's middle, its front at -z). The keys are the
+  floor's (the keys' atlas, its horde X cell: a slate X on a red key)
 
 Keep FEET, HEAD, TAIL, CORE and SHOULDER in step with src/shared/fight.ts and src/client/boss.ts (and ../scene.py).
 """
@@ -372,16 +371,16 @@ def build_arm(col, sx):
     return m.build(col)
 
 
-def build_amp(col):
-    """A big puffy glowing pink heart standing upright, a thin glowing ring tilted round it."""
-    m = G.Model("Boss_Amp")
-    heart = G.puffy(G.heart_outline(2.1, 1.9, soft=0.08), 0.42)
+def build_boss_heart(col):
+    """A big puffy heart in the boss's danger red (its attacks' marks: paint.DANGER) standing upright (keep
+    its size in step with src/shared/fight.ts SHIELD.heartRadius and heartY: its bottom over the floor)."""
+    m = G.Model("Boss_Heart")
+    heart = G.puffy(G.heart_outline(3.48, 3.18, soft=0.16, notch=0.08), 0.7)    # (a rounder tip: the ink wraps it)
     G.move(heart, (0, 0, 0), rot=(-90, 0, 0))
-    G.move(heart, (0, 0.1, 0))
-    m.add(heart, "glow_pink", 0.07)
-    ring = G.torus(1.5, 0.06, 40, 6)
-    G.move(ring, (0, 0, 0), rot=(70, 0, 15))
-    m.add(ring, "glow_cyan")
+    G.move(heart, (0, 0.17, 0))
+    m.add(heart, "glow_red", 0.07)
+    # (its own material on the red: Glow's glow and shine washed it out to a pale pink)
+    m.parts[0] = (m.parts[0][0], "BossHeartRed")
     return m.build(col)
 
 
@@ -402,39 +401,23 @@ RIGGED = ("Boss",)
 
 
 MINION_KEYS = ((0.0, -0.93), (-0.81, 0.47), (0.81, 0.47))   # the trio's keys (x, z): one in front, two behind
-MINION_LIFT = 0.16    # their bottoms this far over the floor (on their feet)
+MINION_LIFT = 0.16    # their bottoms this far over the floor
 
 
 def minion_keys(m):
-    """One of the horde's keys: three keycaps as big as the floor's (KEY_HALF; arena.py), huddled in a triangle, an
-    X on each top; no outline, as the
-    floor's (the scene's red glow would cover it)."""
+    """One of the horde's keys: three keycaps as big as the floor's (KEY_HALF; arena.py), huddled in a triangle, red
+    with a slate X on each top (the keys' atlas, its horde cell); no outline, as the floor's."""
     top = -KEY_LEVELS[0][1]
     for x, z in MINION_KEYS:
         m.add(keycap(KEY_HALF, KEY_HALF, x, z, paint.HORDE, y0=top + MINION_LIFT, bottom=True), "Keycaps")
 
 
-def minion_feet(m):
-    """One of the horde's feet: two little black ones under each of its keys."""
-    for x, z in MINION_KEYS:
-        for sx in (-1, 1):
-            foot = G.sphere(0.2, 0.13, 0.24, 12, 6)
-            G.move(foot, (x + sx * 0.4, 0.13, z))
-            m.add(foot, BLACK)
-
-
 def build_minion(col):
     m = G.Model("Boss_Minion")
-    minion_feet(m)
-    return m.build(col)
-
-
-def build_minion_keys(col):
-    m = G.Model("Boss_MinionKeys")
     minion_keys(m)
     return m.build(col)
 
 
 def build_all(col):
     import boss_rig
-    return [boss_rig.build_megapaw(col), build_amp(col), build_aura(col), build_minion(col), build_minion_keys(col)]
+    return [boss_rig.build_megapaw(col), build_boss_heart(col), build_aura(col), build_minion(col)]

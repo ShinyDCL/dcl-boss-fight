@@ -21,7 +21,7 @@ export interface State {
 export const state: State = {
   hidden: true,
   top: 140,
-  height: 96,
+  height: 77,
   text: 'DEFEAT MEGAPAW!',
   sub: '',
   bg: { r: 1, g: 0.42, b: 0.74, a: 1 },
@@ -33,13 +33,13 @@ export function Announce() {
     {
       base: {
         uiTransform: {
-          width: 620,
+          width: 496,
           height: state.height,
           flexDirection: 'column',
           alignItems: 'center',
           justifyContent: 'center',
-          borderRadius: 22,
-          borderWidth: 5,
+          borderRadius: 18,
+          borderWidth: 3,
           borderColor: { r: 0.14, g: 0.08, b: 0.32, a: 1 }
         },
         uiBackground: { color: state.bg }
@@ -47,6 +47,13 @@ export function Announce() {
       active: { uiTransform: { display: 'none' } }
     },
     state.hidden === true
+  )
+  const sub = useInteraction(
+    {
+      base: { uiTransform: { width: 480, height: 24 } },
+      active: { uiTransform: { display: 'none' } }
+    },
+    state.sub === ''
   )
   return (
     <UiEntity
@@ -60,21 +67,23 @@ export function Announce() {
     >
       <UiEntity {...panel}>
         <Label
-          uiTransform={{ width: 600, height: 54 }}
+          uiTransform={{ width: 480, height: 43 }}
           value={`<b>${state.text}</b>`}
-          fontSize={44}
+          fontSize={30}
           textAlign="middle-center"
           textWrap="nowrap"
           color={state.color}
         />
-        <Label
-          uiTransform={{ width: 600, height: 30 }}
-          value={`${state.sub}`}
-          fontSize={22}
-          textAlign="middle-center"
-          textWrap="nowrap"
-          color={state.color}
-        />
+        <UiEntity {...sub}>
+          <Label
+            uiTransform={{ width: 480, height: 24 }}
+            value={`${state.sub}`}
+            fontSize={18}
+            textAlign="middle-center"
+            textWrap="nowrap"
+            color={state.color}
+          />
+        </UiEntity>
       </UiEntity>
     </UiEntity>
   )

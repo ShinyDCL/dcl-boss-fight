@@ -15,13 +15,11 @@ import { state as letterbox } from '../ui/Letterbox'
 import { showAnnounce } from './fightHud'
 import { startFightShow } from './floor'
 import { landingRipple } from './keys'
-import { confettiBurst } from './fx'
 import { LOBBY_SKY, setSky, settleSky } from './sky'
 import { party, serverNow } from './state'
 
 /**
- * The way into the arena, a little cinematic. When the party goes (the countdown ran out, or a late joiner steps on
- * the launch pad):
+ * The way into the arena, a little cinematic. When the party goes (the countdown ran out):
  * 1. the screen flashes pink, and under the flash the player is moved high over the arena, facing the boss, onto a
  *    hidden floor; the flash holds until they are there, then the floor goes, and once they are falling the flash
  *    clears, so neither the move nor a standing start shows
@@ -30,8 +28,8 @@ import { party, serverNow } from './state'
  *    with them exactly: placed from their position each frame, it lagged a frame and they seemed to shake)
  * 3. past the speed lines' bottom they are gone, and the camera cuts to high above them, watching them land (a puff
  *    of pink dust, and the keys lighting up in a rainbow ring racing out from them)
- * 4. the boss's entrance (only for the party's way in, not for a late joiner: the fight is on): quick cuts round
- *    Megapaw, a glow turning round it and confetti, while the sky flashes through candy colours and its clouds whirl,
+ * 4. the boss's entrance (not if the fight started without them: their arena took too long to load): quick cuts round
+ *    Megapaw, a glow turning round it, while the sky flashes through candy colours and its clouds whirl,
  *    settling back to day; the last shot closes in on its head from the front, the whole head in view, and holds
  *    there till everyone's way in has got that far (the server is told, and says when the fight starts:
  *    shared/fight.ts FIGHT_TIMING)
@@ -47,7 +45,7 @@ import { party, serverNow } from './state'
 const TEX = 'assets/scene/models/textures/'
 /** the fall: its middle (over the middle key of a tile of 3 x 3 keys: everyone falls down its middle, so lands on that
  * key; avatars pass through each other), the speed lines' bottom over the floor, and how far over that it starts */
-const FALL = { x: ARENA.x + 2.4, z: ARENA.z - 21.6, bottom: ARENA.y + 14, height: 50 }
+const FALL = { x: ARENA.x + 2.4, z: ARENA.z - 16.8, bottom: ARENA.y + 14, height: 50 }
 /** the speed lines: panels this many round, this far from the middle; one texture tile is this many metres tall,
  * and they race up this many tiles a second */
 const LINES = { panels: 12, radius: 5.4, tile: 16, speed: 3 }
@@ -80,7 +78,7 @@ const FLASH = {
 /** the top camera: this high over the arena */
 const TOP_HIGH = 13
 /** after landing: the top shot holds this long (the keys' rings of light out from the landing: src/client/keys.ts
- * landingRipple); the boss reveal lasts till the fight starts (a late joiner's this long), the fight's light show starting
+ * landingRipple); the boss reveal lasts till the fight starts (this long, if it is on already), the fight's light show starting
  * this far into it (its camera has pulled back by then: cams.reveal's transition) */
 const TOP_HOLD_MS = 1700
 const REVEAL_MS = 1400
@@ -383,7 +381,7 @@ function jump() {
   void movePlayerTo({ newRelativePosition: top, cameraTarget: boss, avatarTarget: boss })
   movedAt = Date.now()
   seenFalling = false
-  // the party's way in (not a late joiner's): the boss's entrance after the landing
+  // the boss's entrance after the landing (not if the fight started without them)
   entrance = party()?.phase === Phase.INTRO
   skyAt = 0
   useCamera(cams.orbit)
@@ -472,7 +470,6 @@ function step(now: number) {
       if (c !== cut) {
         cut = c
         placeCut(c)
-        if (c === 2) confettiBurst(Vector3.create(BOSS.x, BOSS.y, BOSS.z), Color4.create(1, 0.45, 0.78, 1), 120, 16)
       }
       return
     }
@@ -498,7 +495,7 @@ function step(now: number) {
 
   if (stage === 'reveal') {
     if (entrance && since > REVEAL_SHOW_MS) startFightShow()
-    // back to them as the fight starts (a late joiner's is on already)
+    // back to them as the fight starts (or at once, if it is on already)
     if (since > REVEAL_MS && party()?.phase !== Phase.INTRO) handBack()
   }
 }
@@ -517,7 +514,6 @@ function startEntrance(p: Vector3, now: number) {
   placeCut(0)
   useCamera(cams.cut)
   showAura(true)
-  confettiBurst(Vector3.create(BOSS.x, ARENA.y + 0.6, BOSS.z), Color4.create(0.4, 0.9, 1, 1), 80, 12)
   skyAt = now
   stage = 'entrance'
   stageAt = now

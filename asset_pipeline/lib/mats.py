@@ -19,7 +19,6 @@ DEFS = {
     "Glow": ("swatch", 0.6, 0.4, None),
     "PolkaPink": ("polka_pink", 0.0, 0.5, None),
     "CandyCyan": ("stripes_cyan", 0.0, 0.35, None),
-    "Heart": ("heart", 0.6, 0.25, None),          # the panda's weak point, glowing
     "PolkaCyan": ("polka_cyan", 0.0, 0.5, None),
     "PolkaLav": ("polka_lav", 0.0, 0.5, None),
     "PolkaLemon": ("polka_lemon", 0.0, 0.5, None),
@@ -28,7 +27,7 @@ DEFS = {
     "Candy": ("stripes_candy", 0.0, 0.35, None),
     "Grille": ("grille", 0.0, 0.7, None),
     "Eye": ("eye", 0.6, 0.25, None),
-    "EyeEvil": ("eye_evil", 0.6, 0.25, None),     # the boss's
+    "BossFace": ("boss_face", 0.6, 0.25, None),   # the boss's evil eyes and its belly heart (ATLAS)
     "Cloud": ("cloud", 0.0, 0.9, None),
     "Stickers": ("stickers", 0.0, 0.5, "MASK"),
     "Swirl": ("swirl", 0.0, 0.3, None),
@@ -42,12 +41,23 @@ DEFS = {
                                                     # launch pad's ring, the arena spotlights' beams
     "Keycaps": ("keycaps", 0.1, 0.62, None),
     "Spiral": ("spiral", 0.6, 0.5, "BLEND"),       # the disco spin's spiral of glitter
-    "WallDanger": ("wall_danger", 0.6, 0.5, "BLEND"),   # the walls of light round the boss's warnings
-    "WallAim": ("wall_aim", 0.6, 0.5, "BLEND"),         # round the players' aiming circles
+    "FxAtlas": ("fx_atlas", 0.6, 0.5, "BLEND"),   # the walls of light round the boss's warnings and the players'
+                                                  # aiming circles (ATLAS)
     "Mirror": ("swatch", 0.0, 0.08, None),        # the disco balls' mirror tiles: metallic (METALLIC), reflecting the sky      # the light legends glow faintly; the dark bodies next to nothing
     "Tornado": ("tornado", 0.6, 0.5, "BLEND"),         # the boss's tornadoes' brush strokes and glitter
     "TornadoCore": ("tornado_core", 0.45, 0.5, "BLEND"),  # their see-through sheets of wind
     "Spike": ("spike", 0.6, 0.4, None),           # the players' Spikes skill's crystal spikes, glowing electric green
+    "BossHeartRed": ("swatch", 0.15, 0.85, None),       # the shield's hearts: the danger red, matte and faintly glowing (more
+                                                  # glow and shine washed it out to a pale pink)
+}
+
+# Parts painted for a picture that sits in an atlas: material name -> (the atlas's material, its cell as UVs u0, v0,
+# u1, v1): the part's UVs (0..1) are squeezed into the cell (geo.Model.add).
+ATLAS = {
+    "EyeEvil": ("BossFace", (0.0, 0.0, 0.5, 1.0)),
+    "Heart": ("BossFace", (0.5, 0.0, 1.0, 1.0)),
+    "WallDanger": ("FxAtlas", paint.fx_cell_uv("wall_danger")),
+    "WallAim": ("FxAtlas", paint.fx_cell_uv("wall_aim")),
 }
 
 INK_RGB = tuple(paint.INK)

@@ -2,17 +2,18 @@ import { engine, InputModifier, Physics, Transform } from '@dcl/sdk/ecs'
 import { Vector3 } from '@dcl/sdk/math'
 import { movePlayerTo } from '~system/RestrictedActions'
 
-import { Atk, HP, damageOf, hitAt } from '../shared/attacks'
+import { Atk, HP, damageOf, hitAt, pushHit } from '../shared/attacks'
 import { ARENA, RESPAWN } from '../shared/layout'
 import { room } from '../shared/messages'
 import { Horde, Member, isCombat } from '../shared/schemas'
 import { state as hud } from '../ui/Health'
 import { state as screen } from '../ui/Screen'
-import { attackNow } from './attackFx'
+import { attackNow, pushFx } from './attackFx'
+import { bossShownAt } from './boss'
 import { dropping } from './drop'
 import { safeSpotAway } from './floor'
 import { currentPlace } from './places'
-import { bossPose, inParty, local, partyPhase, serverNow } from './state'
+import { bossPose, inParty, local, ofShownRaid, partyPhase, serverNow } from './state'
 
 /**
  * The local player's health (shared/attacks.ts HP; the server keeps it: Member.hp). This client tests its own player
@@ -72,7 +73,7 @@ function inFight() {
 }
 
 /**
- * The boss hurt the local player (src: 0 its attack `id` of `kind`, 1 a fall, 2 keycap `id` of its horde), from
+ * The boss hurt the local player (src: 0 its attack `id` of `kind`, 1 a fall, 2 keycap `id` of its horde, 3 its push), from
  * (x, z), `up` how hard it throws them up (0..1; null: no push): pushed and the server told. Not again for a moment
  * (a fall counts anyway). Whether it was told.
  */
@@ -103,10 +104,8 @@ function face() {
 /** Where to come back: clear of the horde's keycaps still up and of the panda. */
 function backSpot() {
   const avoid: { x: number; z: number }[] = [bossPose()]
-  for (const [, h] of engine.getEntitiesWith(Horde)) {
-    if (!h.active) continue
-    for (let i = 0; i < h.xs.length; i++) if (h.alive[i]) avoid.push({ x: h.xs[i], z: h.zs[i] })
-  }
+  const h = ofShownRaid(engine.getEntitiesWith(Horde))
+  if (h?.active) for (let i = 0; i < h.xs.length; i++) if (h.alive[i]) avoid.push({ x: h.xs[i], z: h.zs[i] })
   return safeSpotAway(BACK.x, BACK.z, avoid, BACK.clear)
 }
 
@@ -166,7 +165,7 @@ export function setupHealth() {
     if (out) hud.outText = 'Back in ' + Math.max(1, Math.ceil((m.outUntil > now ? m.outUntil - now : HP.outMs) / 1000))
     const p = Transform.getOrNull(engine.PlayerEntity)?.position
     // out: onto the respawn cloud (again if they are ever off it, a fall too); back in: onto the floor, facing the
-    // panda, safe for a moment (as on the server)
+    // panda, safe for a moment (till the shield the server puts up round them shows)
     if (out && (!wasOut || (p && Vector3.distance(p, CLOUD) > RESPAWN.r + 1.5 && Date.now() - sentAt > 1500))) {
       sentAt = Date.now()
       void movePlayerTo({ newRelativePosition: CLOUD, cameraTarget: face(), avatarTarget: face() })
@@ -177,9 +176,12 @@ export function setupHealth() {
       void movePlayerTo({ newRelativePosition: backSpot(), cameraTarget: face(), avatarTarget: face() })
     }
     wasOut = out
-    if (!fight || out) return
+    if (!fight || out || !p) return
+    // its push: too close to it (where it is shown), thrown away at once
     const n = attackNow()
-    if (!n || !p) return
+    const push = n?.attack.kind === Atk.GLITCH ? null : pushHit(bossShownAt(), p)
+    if (push && takeHit(3, 0, push)) pushFx(push.x, push.z)
+    if (!n) return
     const hit = hitAt(n.attack, n.t, p)
     // (glitter stars and walls sting without a push; the disco balls and the slams throw)
     const kind = n.attack.kind

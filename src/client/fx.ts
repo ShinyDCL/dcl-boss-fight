@@ -7,12 +7,12 @@ import { Color4, Quaternion, Vector3 } from '@dcl/sdk/math'
 import { ARENA } from '../shared/layout'
 
 /**
- * The fight's effects, pooled (made once, reused): damage numbers popping up and floating away, and a couple of
- * particle bursts (confetti when an amp pops, the victory shower). Particles stay within the desktop budget: 2
- * emitters, 380 particles at most.
+ * The fight's effects: damage numbers popping up and floating away (pooled: made once, reused), the boss's confetti
+ * as it bursts (a burst and a shower, each its own emitter: one played again with the same settings did not fire
+ * again; p_confetti.png: a cluster of pieces, white, tinted by the particles' colours), and effects run a moment
+ * later (after).
  */
 
-const TEX = 'assets/scene/models/textures/'
 const HIDDEN = Vector3.create(ARENA.x, ARENA.y - 30, ARENA.z)
 
 class Pool {
@@ -57,50 +57,51 @@ export function floatText(p: Vector3, text: string, color: Color4, size = 4) {
   floating.push({ e, born: Date.now(), color })
 }
 
-// --- particles --------------------------------------------------------------------------------------------------
-const emitters = {} as Record<'pop' | 'victory', Entity>
+// --- confetti ---------------------------------------------------------------------------------------------------
+const TEX = 'assets/scene/models/textures/'
 const WHITE = Color4.create(1, 1, 1, 1)
 const FADE = { start: WHITE, end: Color4.create(1, 1, 1, 0) }
+let shower: Entity | null = null
 
-function burst(count: number, color: Color4, speed: number, size: number, tex: string, max: number, gravity: number) {
-  return {
-    rate: 0, loop: false, lifetime: 1.0, maxParticles: max, gravity,
-    initialSize: { start: size * 0.5, end: size }, sizeOverTime: { start: 1, end: 0.2 },
+/** A big burst of confetti (the boss bursting). */
+export function confettiBurst(p: Vector3, color: Color4, count = 50, speed = 9) {
+  const e = engine.addEntity()
+  Transform.create(e, { position: p })
+  ParticleSystem.create(e, {
+    rate: 0, loop: false, lifetime: 1.0, maxParticles: 120, gravity: 1.6,
+    initialSize: { start: 0.6, end: 1.2 }, sizeOverTime: { start: 1, end: 0.2 },
     initialVelocitySpeed: { start: speed * 0.4, end: speed },
     initialColor: { start: color, end: WHITE },
     colorOverTime: FADE,
-    texture: { src: TEX + tex }, blendMode: PBParticleSystem_BlendMode.PSB_ALPHA, billboard: true,
+    texture: { src: TEX + 'p_confetti.png' }, blendMode: PBParticleSystem_BlendMode.PSB_ALPHA, billboard: true,
     shape: ParticleSystem.Shape.Sphere({ radius: 0.3 }), simulationSpace: PBParticleSystem_SimulationSpace.PSS_WORLD,
     rotationOverTime: Quaternion.fromEulerDegrees(0, 0, 180),
     bursts: { values: [{ time: 0, count, cycles: 1, interval: 0.01, probability: 1 }] }
-  }
+  })
+  after(2500, () => engine.removeEntity(e))
 }
 
-/** A big burst of confetti: a shield's heart popping, the boss bursting. */
-export function confettiBurst(p: Vector3, color: Color4, count = 50, speed = 9) {
-  Transform.getMutable(emitters.pop).position = p
-  ParticleSystem.createOrReplace(emitters.pop, burst(count, color, speed, 0.6, 'p_confetti.png', 120, 1.6))
-}
-
-/** The victory: confetti raining from where the boss was. */
+/** The victory: confetti raining from where the boss was, till stopVictoryShower. */
 export function victoryShower(p: Vector3) {
-  Transform.getMutable(emitters.victory).position = p
-  ParticleSystem.createOrReplace(emitters.victory, {
-    rate: 70, lifetime: 3.6, maxParticles: 260, gravity: 0.5, loop: true,
-    initialSize: { start: 0.5, end: 1.0 }, sizeOverTime: { start: 1, end: 0.4 },
+  stopVictoryShower()
+  shower = engine.addEntity()
+  Transform.create(shower, { position: p })
+  ParticleSystem.create(shower, {
+    rate: 40, lifetime: 3.6, maxParticles: 160, gravity: 0.5, loop: true,
+    initialSize: { start: 0.9, end: 1.6 }, sizeOverTime: { start: 1, end: 0.4 },
     initialVelocitySpeed: { start: 6, end: 14 },
     initialColor: { start: Color4.create(1, 0.45, 0.78, 1), end: Color4.create(1, 0.92, 0.45, 1) },
     colorOverTime: FADE,
     texture: { src: TEX + 'p_confetti.png' }, blendMode: PBParticleSystem_BlendMode.PSB_ALPHA,
     shape: ParticleSystem.Shape.Sphere({ radius: 3 }), simulationSpace: PBParticleSystem_SimulationSpace.PSS_WORLD,
     rotationOverTime: Quaternion.fromEulerDegrees(200, 90, 40), billboard: true,
-    bursts: { values: [{ time: 0, count: 160, cycles: 1, interval: 0.01, probability: 1 }] }
+    bursts: { values: [{ time: 0, count: 100, cycles: 1, interval: 0.01, probability: 1 }] }
   })
 }
 
 export function stopVictoryShower() {
-  const ps = ParticleSystem.getMutableOrNull(emitters.victory)
-  if (ps) ps.active = false
+  if (shower !== null) engine.removeEntity(shower)
+  shower = null
 }
 
 // --- deferred effects --------------------------------------------------------------------------------------------
@@ -112,10 +113,6 @@ export function after(ms: number, fn: () => void) {
 }
 
 export function setupFx() {
-  for (const k of ['pop', 'victory'] as const) {
-    emitters[k] = engine.addEntity()
-    Transform.create(emitters[k], { position: HIDDEN })
-  }
   engine.addSystem(function fxSystem() {
     const now = Date.now()
     for (let i = floating.length - 1; i >= 0; i--) {

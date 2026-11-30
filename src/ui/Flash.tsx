@@ -34,7 +34,9 @@ export function Flash() {
             width: state.burstSize, height: state.burstSize, minWidth: state.burstSize, minHeight: state.burstSize
           }}
           uiBackground={{
-            texture: { src: 'assets/scene/models/textures/fx_flash.png' }, textureMode: 'stretch',
+            // (the flash's cell of the effects' atlas: src/client/skillFx.ts FX)
+            texture: { src: 'assets/scene/models/textures/fx_atlas.png' }, textureMode: 'stretch',
+            uvs: [0, 0.501, 0, 0.999, 0.499, 0.999, 0.499, 0.501],
             color: state.burstColor
           }}
         />

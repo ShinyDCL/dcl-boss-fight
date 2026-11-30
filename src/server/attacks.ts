@@ -2,11 +2,11 @@ import { engine, Entity } from '@dcl/sdk/ecs'
 import { syncEntity } from '@dcl/sdk/network'
 
 import {
-  ATK, ATTACKS, Atk, Attack, FLOOR, attackLength, discoPath, glitchCopies, glitchRounds, glitterStrikes, glitterWarnAt,
-  inBounds, onFloor, pawAngle, pawSpots, patternLength, patternSeed, slamPhase
+  ATK, ATTACKS, Atk, Attack, BACKWARDS, FLOOR, attackLength, discoPath, glitchCopies, glitchRounds, glitterStrikes, glitterWarnAt,
+  inBounds, onFloor, pawAngle, pawSpots, patternLength, slamPhase
 } from '../shared/attacks'
 import { ARENA } from '../shared/layout'
-import { BossAttack, SYNC, Tornadoes } from '../shared/schemas'
+import { BossAttack, RAIDS, SYNC, Tornadoes, raidSync } from '../shared/schemas'
 import { TORNADO } from '../shared/tornado'
 import { bossPose, faceBoss, moveBoss } from './fight'
 
@@ -17,69 +17,87 @@ import { bossPose, faceBoss, moveBoss } from './fight'
  * moment before each shows (the glitter's next wave at the players' latest spots, each slam at its next target, the
  * panda turned so a paw comes down on them); the glitch moves the boss to its real copy each time they burst. The
  * glitter's, the disco's and the bomb's red circles are placed so that no two showing at once overlap. In phases 2
- * and 3 some attacks, the headphones shield and the horde bring tornadoes (shared/tornado.ts), for as long as they
- * last (TORNADO.minMs at least); while any are up it starts no glitch and no collapse (they never go with them).
+ * and 3 some attacks and the horde bring tornadoes (shared/tornado.ts), for as long as they last (TORNADO.minMs at
+ * least); a glitch or a collapse (never with them) waits for any still up to sink first.
+ * One of each per raid: every call is about the raid server.ts is running (useAttacks).
  */
 
 /** where a player in the fight stands (server-seen) */
 export type Target = { address: string; x: number; z: number }
 
-let ent: Entity
-let tornadoEnt: Entity
-let cur: Attack | null = null
-/** the last attack that ended, and when (a player's hit may arrive just after) */
-let last: { id: number; kind: Atk; endAt: number } = { id: 0, kind: Atk.NONE, endAt: 0 }
-let nextAt = 0
+/** each raid's attacks, and the one being run now (src/server/server.ts useRaid) */
+type St = {
+  raid: number
+  ent: Entity
+  tornadoEnt: Entity
+  cur: Attack | null
+  /** the last attack that ended, and when (a player's hit may arrive just after) */
+  last: { id: number; kind: Atk; endAt: number }
+  nextAt: number
+  lastKind: number
+  /** the attacks still to come this round of the phase's (shuffled: each once), and the phase they are for */
+  deck: Atk[]
+  deckPhase: number
+  lastPattern: number
+  /** the waves added so far (the glitter's, the slam's), the glitch's rounds the boss has been moved for */
+  waves: number
+  moved: number
+  /** the last slam's way (front or wide), and how many in a row */
+  lastWay: number
+  sameWay: number
+  /** whose the tornadoes up are: an attack's id, or HORDE_OWN; whether the horde was up at the last tick */
+  tornadoOwner: number
+  wasHorde: boolean
+}
+const all: St[] = []
+let s: St
+/** (every raid's attacks numbered apart: a player's hit names one) */
 let nextId = 1
-let lastKind = 0
-let lastPattern = -1
-/** the waves added so far (the glitter's, the slam's), the glitch's rounds the boss has been moved for */
-let waves = 0
-let moved = 0
-/** the last slam's way (front or wide), and how many in a row */
-let lastWay = 0
-let sameWay = 0
-/** whose the tornadoes up are: an attack's id, or SHIELD_OWN / HORDE_OWN; whether the shield and the horde were up
- * at the last tick */
-let tornadoOwner = 0
-const SHIELD_OWN = -1
 const HORDE_OWN = -2
-let wasShield = false
-let wasHorde = false
+
+export function useAttacks(r: number) {
+  s = all[r]
+}
 
 const log = (...a: unknown[]) => console.log('[SERVER]', ...a)
 
 export function initAttacks() {
-  ent = engine.addEntity()
-  BossAttack.create(ent, { id: 0, kind: 0, at: 0, seed: 0, n: 0, pts: [] })
-  syncEntity(ent, [BossAttack.componentId], SYNC.attack)
-  tornadoEnt = engine.addEntity()
-  Tornadoes.create(tornadoEnt, { at: 0, until: 0, seed: 0, n: 0 })
-  syncEntity(tornadoEnt, [Tornadoes.componentId], SYNC.tornado)
+  for (let raid = 0; raid < RAIDS; raid++) {
+    const ent = engine.addEntity()
+    BossAttack.create(ent, { raid, id: 0, kind: 0, at: 0, seed: 0, n: 0, pts: [] })
+    syncEntity(ent, [BossAttack.componentId], raidSync(SYNC.attack, raid))
+    const tornadoEnt = engine.addEntity()
+    Tornadoes.create(tornadoEnt, { raid, at: 0, until: 0, seed: 0, n: 0 })
+    syncEntity(tornadoEnt, [Tornadoes.componentId], raidSync(SYNC.tornado, raid))
+    all.push({
+      raid, ent, tornadoEnt, cur: null, last: { id: 0, kind: Atk.NONE, endAt: 0 }, nextAt: 0, lastKind: 0,
+      deck: [], deckPhase: -1, lastPattern: -1, waves: 0, moved: 0, lastWay: 0, sameWay: 0, tornadoOwner: 0, wasHorde: false
+    })
+  }
 }
 
 /** The tornadoes sink back into the floor, from `now` on (not before TORNADO.minMs after they rose, unless
  * `atOnce`): only if they are `owner`'s (any: everyone's). */
 function endTornadoes(now: number, owner: number | null, atOnce = false) {
-  const w = Tornadoes.get(tornadoEnt)
-  if (!w.n || w.until <= now || (owner !== null && owner !== tornadoOwner)) return
+  const w = Tornadoes.get(s.tornadoEnt)
+  if (!w.n || w.until <= now || (owner !== null && owner !== s.tornadoOwner)) return
   const end = atOnce ? now + TORNADO.fade : Math.max(now + TORNADO.fade, w.at + TORNADO.minMs)
-  Tornadoes.getMutable(tornadoEnt).until = Math.min(w.until, end)
+  Tornadoes.getMutable(s.tornadoEnt).until = Math.min(w.until, end)
 }
 
 /** Now and then (phase's chance) tornadoes for `owner` until `until`: new ones, or the ones up already kept on (the
  * shield's and the horde's are never taken over by an attack). */
 function rollTornadoes(owner: number, phase: number, now: number, until: number) {
-  const w = Tornadoes.get(tornadoEnt)
+  const w = Tornadoes.get(s.tornadoEnt)
   const up = w.n > 0 && w.until > now
-  if ((up && owner > 0 && tornadoOwner < 0) || Math.random() >= TORNADO.chance[phase]) return
-  tornadoOwner = owner
+  if ((up && owner > 0 && s.tornadoOwner < 0) || Math.random() >= TORNADO.chance[phase]) return
+  s.tornadoOwner = owner
   if (up) {
-    Tornadoes.getMutable(tornadoEnt).until = Math.max(until, w.at + TORNADO.minMs)
+    Tornadoes.getMutable(s.tornadoEnt).until = Math.max(until, w.at + TORNADO.minMs)
     return
   }
   const n = TORNADO.count[phase]
-  Tornadoes.createOrReplace(tornadoEnt, { at: now, until, seed: Math.floor(Math.random() * 1e9), n })
+  Tornadoes.createOrReplace(s.tornadoEnt, { raid: s.raid, at: now, until, seed: Math.floor(Math.random() * 1e9), n })
   log('tornadoes', n)
 }
 
@@ -89,52 +107,63 @@ export function endAllTornadoes(now: number) {
 }
 
 function write() {
-  const a = BossAttack.getMutable(ent)
-  if (!cur) {
+  const a = BossAttack.getMutable(s.ent)
+  if (!s.cur) {
     a.kind = 0
     a.pts = []
     return
   }
-  a.id = cur.id
-  a.kind = cur.kind
-  a.at = cur.at
-  a.seed = cur.seed
-  a.n = cur.n
-  a.pts = cur.pts.map((v) => Math.round(v * 100) / 100)
+  a.id = s.cur.id
+  a.kind = s.cur.kind
+  a.at = s.cur.at
+  a.seed = s.cur.seed
+  a.n = s.cur.n
+  a.pts = s.cur.pts.map((v) => Math.round(v * 100) / 100)
 }
 
 /** The fight starts: the first attack a little after. */
 export function resetAttacks(now: number) {
-  cur = null
-  nextAt = now + ATTACKS.firstMs
-  lastKind = 0
-  wasShield = wasHorde = false
+  s.cur = null
+  s.nextAt = now + ATTACKS.firstMs
+  s.lastKind = 0
+  // (it opens with the opener, then the rest of phase 1's shuffled)
+  s.deck = [ATTACKS.opener, ...shuffled(ATTACKS.pool[0].filter((k) => k !== ATTACKS.opener))]
+  s.deckPhase = 0
+  s.wasHorde = false
   write()
   endTornadoes(now, null, true)
 }
 
 /** No attack (the fight ended, or the boss calls its horde); the next one `after` ms from now. */
 export function stopAttack(now: number, after = 0) {
-  if (cur) {
-    last = { id: cur.id, kind: cur.kind, endAt: now }
-    endTornadoes(now, cur.id)
-    cur = null
+  if (s.cur) {
+    s.last = { id: s.cur.id, kind: s.cur.kind, endAt: now }
+    endTornadoes(now, s.cur.id)
+    s.cur = null
     write()
   }
-  nextAt = Math.max(nextAt, now + after)
+  s.nextAt = Math.max(s.nextAt, now + after)
 }
 
 export function attacking() {
-  return cur !== null
+  return s.cur !== null
 }
 
-/** Whether attack `id` is on now or just ended (a player says it hit them), and the attack itself while it is on. */
+/** Whether attack `id` is on now or just ended (a player says it hit them), and its kind. */
 export function attackFor(id: number, now: number) {
-  if (cur && cur.id === id) return { ok: true, attack: cur, kind: cur.kind }
-  return { ok: last.id === id && now - last.endAt < 1500, attack: null, kind: last.kind }
+  if (s.cur && s.cur.id === id) return { ok: true, kind: s.cur.kind }
+  return { ok: s.last.id === id && now - s.last.endAt < 1500, kind: s.last.kind }
 }
 
 const pick = <T>(xs: T[]) => xs[Math.floor(Math.random() * xs.length)]
+function shuffled<T>(xs: T[]) {
+  const out = xs.slice()
+  for (let i = out.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1))
+    ;[out[i], out[j]] = [out[j], out[i]]
+  }
+  return out
+}
 const jitter = (m: number) => (Math.random() * 2 - 1) * m
 /** a spot anywhere on the floor, `m` in from its edges */
 const anywhere = (m: number) => onFloor(ARENA.x + jitter(FLOOR.hx - m), ARENA.z + jitter(FLOOR.hz - m), m)
@@ -144,49 +173,52 @@ function begin(kind: Atk, phase: number, now: number, targets: Target[]) {
   const a: Attack = { id: nextId++, kind, at: now, seed, n: phase, pts: [] }
   switch (kind) {
     case Atk.DISCO: {
-      const balls = ATK.disco.balls[phase]
       // one at (about) each player, the rest all over the floor, each hopping on whichever way; none of its circles
-      // overlapping another showing at the same time (the closest try, if none is clear)
+      // overlapping another showing at the same time, its own ball's included (a ball with no clear way is left out)
       const D = ATK.disco
+      // (a landing's circle shows from `warn` before it till `hit` + 80 after: src/client/attackFx.ts)
+      const clash = (l: { x: number; z: number; t: number }, m: { x: number; z: number; t: number }) =>
+        Math.abs(l.t - m.t) < D.warn + D.hit + 80 && Math.hypot(l.x - m.x, l.z - m.z) < 2 * D.radius + D.apart
       const landed: { x: number; z: number; t: number }[] = []
-      for (let k = 0; k < balls; k++) {
+      for (let k = 0; k < D.balls[phase]; k++) {
         const t = k < targets.length ? targets[k] : null
-        let best = { x: 0, z: 0, dir: 0, path: [] as { x: number; z: number; t: number }[], bad: Infinity }
-        for (let tries = 0; tries < 30 && best.bad > 0; tries++) {
-          const p = t && tries < 15 ? onFloor(t.x + jitter(2), t.z + jitter(2)) : anywhere(3)
+        // (its place in the throws: the balls left out leave no gap)
+        const i = a.pts.length / 3
+        for (let tries = 0; tries < 60; tries++) {
+          const p = t && tries < 20 ? onFloor(t.x + jitter(2), t.z + jitter(2)) : anywhere(3)
           const dir = Math.floor(Math.random() * 360)
-          const path = discoPath(k, p.x, p.z, dir)
-          let bad = 0
-          for (const l of path) {
-            for (const m of landed) {
-              const both = Math.abs(l.t - m.t) < D.warn + D.hit
-              if (both && Math.hypot(l.x - m.x, l.z - m.z) < 2 * D.radius + D.apart) bad++
-            }
+          const path = discoPath(i, p.x, p.z, dir)
+          if (path.some((l, j) => landed.some((m) => clash(l, m)) || path.slice(0, j).some((m) => clash(l, m)))) {
+            continue
           }
-          if (bad < best.bad) best = { x: p.x, z: p.z, dir, path, bad }
+          landed.push(...path)
+          a.pts.push(p.x, p.z, dir)
+          break
         }
-        landed.push(...best.path)
-        a.pts.push(best.x, best.z, best.dir)
       }
       break
     }
     case Atk.BOMB: {
       // one at (about) each player, the rest all over the floor, none of their circles overlapping another showing at
-      // the same time (from its throw till it blows up)
+      // the same time (from its throw till `hit` + 80 after it blows up: src/client/attackFx.ts; a ball with no clear
+      // spot is left out)
       const B = ATK.bomb
-      const near = Math.ceil((B.flight + B.hit) / B.gap)
+      const near = Math.ceil((B.flight + B.hit + 80) / B.gap)
       for (let k = 0; k < B.balls[phase]; k++) {
         const t = k < targets.length ? targets[k] : null
-        let p = anywhere(3)
-        for (let tries = 0; tries < 30; tries++) {
-          p = t && tries < 15 ? onFloor(t.x + jitter(1.5), t.z + jitter(1.5), 3) : anywhere(3)
+        // (its place in the throws: the balls left out leave no gap)
+        const i = a.pts.length / 2
+        for (let tries = 0; tries < 60; tries++) {
+          const p = t && tries < 20 ? onFloor(t.x + jitter(1.5), t.z + jitter(1.5), 3) : anywhere(3)
           let ok = true
-          for (let j = Math.max(0, k - near); j < k; j++) {
+          for (let j = Math.max(0, i - near); j < i; j++) {
             if (Math.hypot(a.pts[j * 2] - p.x, a.pts[j * 2 + 1] - p.z) < 2 * B.radius + B.apart) ok = false
           }
-          if (ok) break
+          if (ok) {
+            a.pts.push(p.x, p.z)
+            break
+          }
         }
-        a.pts.push(p.x, p.z)
       }
       break
     }
@@ -200,26 +232,19 @@ function begin(kind: Atk, phase: number, now: number, targets: Target[]) {
           const p = near
             ? inBounds(t.x + jitter(6), t.z + jitter(6))
             : inBounds(ARENA.x + jitter(30), ARENA.z + jitter(20))
-          if (spots.every((s) => Math.hypot(s.x - p.x, s.z - p.z) >= ATK.glitch.apart)) spots.push(p)
+          if (spots.every((o) => Math.hypot(o.x - p.x, o.z - p.z) >= ATK.glitch.apart)) spots.push(p)
         }
         while (spots.length < 3) spots.push(inBounds(ARENA.x + jitter(30), ARENA.z + jitter(20)))
-        for (const s of spots) a.pts.push(s.x, s.z)
+        for (const o of spots) a.pts.push(o.x, o.z)
       }
       break
     }
     case Atk.COLLAPSE: {
-      // patterns one after another (never the same twice running), each once the last is over, until it lasts long
-      // enough
-      const C = ATK.collapse
-      let at = 0
-      while (at + C.tail < C.minMs) {
-        let p = Math.floor(Math.random() * C.patterns)
-        if (p === lastPattern) p = (p + 1) % C.patterns
-        lastPattern = p
-        const i = a.pts.length / 2
-        a.pts.push(p, at)
-        at += patternLength(p, patternSeed(seed, i))
-      }
+      // one pattern (never the last collapse's), forward, then the same backwards once it is over
+      let p = Math.floor(Math.random() * ATK.collapse.patterns)
+      if (p === s.lastPattern) p = (p + 1) % ATK.collapse.patterns
+      s.lastPattern = p
+      a.pts.push(p, 0, p + BACKWARDS, patternLength(p, seed))
       break
     }
     case Atk.BARS: {
@@ -233,10 +258,10 @@ function begin(kind: Atk, phase: number, now: number, targets: Target[]) {
       break
     }
   }
-  cur = a
-  waves = 0
-  moved = 0
-  lastKind = kind
+  s.cur = a
+  s.waves = 0
+  s.moved = 0
+  s.lastKind = kind
   write()
   log('attack', Atk[kind], 'phase', phase + 1, 'id', a.id)
   // tornadoes with it, now and then: wandering the floor for as long as it lasts (none with a glitch or a collapse)
@@ -244,23 +269,23 @@ function begin(kind: Atk, phase: number, now: number, targets: Target[]) {
 }
 
 /** The glitter's next wave: a strike at (round) every player, and a few more all over the floor; no circle overlapping
- * another showing at the same time (the strikes at the players minding only their own wave's: a player standing
- * close to another is in the one strike, a player standing still is struck again; a strike with no clear spot is
+ * another showing at the same time, the last wave's included (a player standing close to another is in the one
+ * strike; one still in the last wave's circle is not struck again till it is over; a strike with no clear spot is
  * left out). */
 function glitterWave(a: Attack, targets: Target[]) {
   const G = ATK.glitter
   const showing = Math.ceil((G.warn + G.hit + 120) / G.gap)
-  const old = glitterStrikes(a).filter((s) => s.wave < waves && waves - s.wave < showing)
+  const old = glitterStrikes(a).filter((g) => g.wave < s.waves && s.waves - g.wave < showing)
   const mine: { x: number; z: number }[] = []
   const clear = (p: { x: number; z: number }, of: { x: number; z: number }[]) =>
-    of.every((s) => Math.hypot(s.x - p.x, s.z - p.z) >= 2 * G.radius + G.apart)
+    of.every((o) => Math.hypot(o.x - p.x, o.z - p.z) >= 2 * G.radius + G.apart)
   const add = (p: { x: number; z: number }) => {
     mine.push(p)
-    a.pts.push(p.x, p.z, waves)
+    a.pts.push(p.x, p.z, s.waves)
   }
   for (const t of targets) {
     const p = { x: t.x + jitter(1), z: t.z + jitter(1) }
-    if (clear(p, mine)) add(p)
+    if (clear(p, mine) && clear(p, old)) add(p)
   }
   for (let i = 0; i < G.extra; i++) {
     for (let tries = 0; tries < 20; tries++) {
@@ -274,8 +299,8 @@ function glitterWave(a: Attack, targets: Target[]) {
 }
 
 /** The attacks that don't go with the headphones-on shield: the glitch (the panda would vanish out of its bubble and
- * turn up somewhere else without it) and the slam (its arms would reach out through the bubble). */
-const NOT_SHIELDED = [Atk.GLITCH, Atk.SLAM]
+ * turn up somewhere else without it). */
+const NOT_SHIELDED = [Atk.GLITCH]
 
 /**
  * The attacks' tick (`phase`: 0..2; `targets`: the players still in, where the server sees them; `busy`:
@@ -283,70 +308,79 @@ const NOT_SHIELDED = [Atk.GLITCH, Atk.SLAM]
  * one that doesn't stops).
  */
 export function tickAttacks(now: number, phase: number, targets: Target[], busy: boolean, shield: boolean) {
-  // tornadoes with the shield and the horde, now and then, while they are up (an hour: till they go down)
-  if (shield !== wasShield) {
-    if (shield) rollTornadoes(SHIELD_OWN, phase, now, now + 3600000)
-    else endTornadoes(now, SHIELD_OWN)
-    wasShield = shield
-  }
-  if (busy !== wasHorde) {
+  // tornadoes with the horde, now and then, while it is up (an hour: till it goes down)
+  if (busy !== s.wasHorde) {
     if (busy) rollTornadoes(HORDE_OWN, phase, now, now + 3600000)
     else endTornadoes(now, HORDE_OWN)
-    wasHorde = busy
+    s.wasHorde = busy
   }
-  if (busy || (shield && cur && NOT_SHIELDED.includes(cur.kind))) {
+  if (busy || (shield && s.cur && NOT_SHIELDED.includes(s.cur.kind))) {
     stopAttack(now, ATTACKS.gapMs[phase])
     return
   }
-  if (!cur) {
-    if (now < nextAt || !targets.length) return
-    // (none that tornadoes don't go with while some are up: they would have to go at once)
-    const w = Tornadoes.get(tornadoEnt)
-    const windy = w.n > 0 && w.until > now
-    const pool = ATTACKS.pool[phase].filter(
-      (k) => k !== lastKind && !(shield && NOT_SHIELDED.includes(k)) && !(windy && !TORNADO.with.includes(k))
-    )
-    begin(pick(pool), phase, now, targets)
+  if (!s.cur) {
+    if (now < s.nextAt || !targets.length) return
+    const ok = (k: Atk) => k !== s.lastKind && !(shield && NOT_SHIELDED.includes(k))
+    // the next in the deck that may go now (one that may not waits in it for its turn); a new phase, a new deck
+    if (s.deckPhase !== phase) {
+      s.deck = shuffled(ATTACKS.pool[phase])
+      s.deckPhase = phase
+    }
+    // (none in it may: the phase's others join it, never one twice)
+    if (!s.deck.some(ok)) s.deck.push(...shuffled(ATTACKS.pool[phase].filter((k) => !s.deck.includes(k))))
+    const i = s.deck.findIndex(ok)
+    const pool = ATTACKS.pool[phase].filter(ok)
+    const kind = i >= 0 ? s.deck[i] : pool.length ? pick(pool) : null
+    if (kind === null) return
+    // tornadoes still up (the last attack's, the horde's) and this one doesn't go with them: they sink first
+    const w = Tornadoes.get(s.tornadoEnt)
+    if (w.n > 0 && w.until > now && !TORNADO.with.includes(kind)) {
+      endTornadoes(now, null, true)
+      s.nextAt = now + TORNADO.fade
+      return
+    }
+    if (i >= 0) s.deck.splice(i, 1)
+    begin(kind, phase, now, targets)
     return
   }
-  const a = cur
+  const a = s.cur
   const t = now - a.at
   let changed = false
   switch (a.kind) {
     case Atk.GLITTER:
       // each wave's targets a moment before its warnings show, at the players' latest spots
-      while (waves < ATK.glitter.waves[a.n] && t >= glitterWarnAt(waves) - ATK.glitter.lead) {
+      while (s.waves < ATK.glitter.waves[a.n] && t >= glitterWarnAt(s.waves) - ATK.glitter.lead) {
         glitterWave(a, targets)
-        waves++
+        s.waves++
         changed = true
       }
       break
     case Atk.SLAM:
       // each wave: a slam in front or out to the sides (never three alike running), turned so one paw comes down on
       // a player (give or take)
-      while (waves < ATK.slam.waves[slamPhase(a)] && t >= waves * ATK.slam.wave - ATK.slam.lead) {
+      while (s.waves < ATK.slam.waves[slamPhase(a)] && t >= s.waves * ATK.slam.wave - ATK.slam.lead) {
         let way = Math.random() < 0.5 ? 0 : 1
-        if (way === lastWay && sameWay >= 2) way = 1 - way
-        sameWay = way === lastWay ? sameWay + 1 : 1
-        lastWay = way
-        const tg = targets[(a.seed + waves) % Math.max(1, targets.length)]
+        if (way === s.lastWay && s.sameWay >= 2) way = 1 - way
+        s.sameWay = way === s.lastWay ? s.sameWay + 1 : 1
+        s.lastWay = way
+        const tg = targets[(a.seed + s.waves) % Math.max(1, targets.length)]
         const p = bossPose()
         if (tg) {
           const to = (Math.atan2(tg.x - p.x, tg.z - p.z) * 180) / Math.PI
           faceBoss(to + (Math.random() < 0.5 ? -1 : 1) * pawAngle(way) + jitter(12))
         }
         a.pts.push(...pawSpots(p.x, p.z, p.face, way), way)
-        waves++
+        s.waves++
         changed = true
       }
       break
     case Atk.GLITCH:
       // each round, as the copies burst: the boss is back at its real one
-      while (moved < glitchRounds(a) && t >= moved * ATK.glitch.total + ATK.glitch.burst) {
-        const g = glitchCopies(a, moved)
+      while (s.moved < glitchRounds(a) && t >= s.moved * ATK.glitch.total + ATK.glitch.burst) {
+        const g = glitchCopies(a, s.moved)
         const c = g.copies[g.real]
         moveBoss(c.x, c.z, c.face)
-        moved++
+        s.moved++
       }
       break
   }

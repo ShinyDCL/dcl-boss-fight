@@ -33,9 +33,14 @@ Run from the project root.
    python asset_pipeline/scene.py
    ```
 
-Not made here: the skills' effect pictures `fx_bolts.png` (the blue bolt and the pink one side by side), `fx_burst.png`
-and `p_smoke_cloud.png` in `assets/scene/models/textures/` are AI-generated images (ChatGPT), cut out and sized once
-(the smoke also lightened, its darker parts most); they are kept as they are.
+Not made here: the skills' effect pictures `fx_bolts.png` (the blue bolt and the pink one side by side) and
+`p_smoke_cloud.png` in `assets/scene/models/textures/`, and the Shockwave's burst `lib/fx_burst.png`, are AI-generated
+images (ChatGPT), cut out and sized once (the smoke also lightened, its darker parts most); they are kept as they are.
+The burst is copied into the effects' atlas `fx_atlas.png` (`paint.fx_atlas`) with the painted effect pictures.
+
+Textures are written squeezed: PNGs at zlib's hardest with the best filter per row (RGB when opaque), and the big
+opaque ones as JPEG (`export.JPEG`). Pictures that share a model's material sit in an atlas (`mats.ATLAS`: the
+boss's eyes and belly heart in `boss_face.jpg`, the walls of light in `fx_atlas.png`).
 
 ## What is in here
 

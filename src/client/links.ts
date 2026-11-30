@@ -7,21 +7,22 @@ import { ARENA } from '../shared/layout'
 import { isCombat } from '../shared/schemas'
 import { arenaLoaded } from './arena'
 import { currentPlace } from './places'
-import { amps, partyPhase } from './state'
+import { bossHearts, partyPhase } from './state'
 
 /**
  * What ties the boss to its shield: a light, see-through beam from the panda to each heart of its shield still up;
- * and over each heart its health, a little bar always turned to the camera (navy, filled pink with what is left). The
- * hearts float where src/client/boss.ts puts them (arena:Amp i).
+ * and over each heart its health, a little bar always turned to the camera (navy, filled red with what is left). The
+ * hearts float where src/client/boss.ts puts them (arena:Boss Heart i).
  */
 
 const AWAY = Vector3.create(ARENA.x, ARENA.y - 40, ARENA.z)
 /** the beams: how thick, their colour and see-through strength, how high on the panda they start (over the floor) */
-const BEAM = { w: 0.12, color: Color3.create(1, 0.72, 0.9), alpha: 0.35, from: 4.2 }
+const BEAM = { w: 0.3, color: Color3.create(1, 0.72, 0.9), alpha: 0.35, from: 4.2 }
 /** a heart's health bar: how wide and tall, how far over the heart's middle */
-const BAR = { w: 2.4, h: 0.3, edge: 0.07, over: 1.7 }
+const BAR = { w: 2.4, h: 0.3, edge: 0.07, over: 2.35 }
 const INK = Color4.create(0.14, 0.08, 0.32, 1)
-const PINK = Color3.create(1, 0.42, 0.74)
+/** the hearts' health: the boss's danger red, like the hearts (src/client/attackFx.ts DANGER) */
+const RED = Color3.create(1, 0.23, 0.42)
 
 const beams: Entity[] = []
 let shown = 0
@@ -53,14 +54,12 @@ function link(a: Vector3, b: Vector3) {
   })
 }
 
-function plane(parent: Entity, color: Color4, glow: number) {
+/** A flat plane in an unlit colour (lit, it showed grey: the sun often behind it). */
+function plane(parent: Entity, color: Color4) {
   const e = engine.addEntity()
   Transform.create(e, { parent })
   MeshRenderer.setPlane(e)
-  Material.setPbrMaterial(e, {
-    albedoColor: color, emissiveColor: Color3.create(color.r, color.g, color.b), emissiveIntensity: glow,
-    castShadows: false, roughness: 1, metallic: 0, specularIntensity: 0
-  })
+  Material.setBasicMaterial(e, { diffuseColor: color, castShadows: false })
   return e
 }
 
@@ -69,10 +68,10 @@ function makeBar() {
   const root = engine.addEntity()
   Transform.create(root, { position: AWAY })
   Billboard.create(root, { billboardMode: BillboardMode.BM_Y })
-  const back = plane(root, INK, 0)
+  const back = plane(root, INK)
   Transform.getMutable(back).scale = Vector3.create(BAR.w, BAR.h, 1)
   const fill = [-1, 1].map((side) => {
-    const f = plane(root, Color4.create(PINK.r, PINK.g, PINK.b, 1), 0.6)
+    const f = plane(root, Color4.create(RED.r, RED.g, RED.b, 1))
     Transform.getMutable(f).position = Vector3.create(0, 0, side * 0.02)
     return f
   })
@@ -99,10 +98,10 @@ export function setupLinks() {
     const on = arenaLoaded() && currentPlace() === 'arena' && isCombat(partyPhase())
     const bossRoot = on ? engine.getEntityOrNullByName('arena:Boss') : null
     const from = bossRoot ? Transform.getOrNull(bossRoot)?.position : null
-    const a = on ? amps() : null
+    const a = on ? bossHearts() : null
     for (let i = 0; i < 3; i++) {
       const up = !!a && a.active && (a.hp[i] ?? 0) > 0
-      const e = up ? engine.getEntityOrNullByName('arena:Amp ' + i) : null
+      const e = up ? engine.getEntityOrNullByName('arena:Boss Heart ' + i) : null
       const p = e ? Transform.getOrNull(e)?.position : null
       if (p && from) link(Vector3.create(from.x, ARENA.y + BEAM.from, from.z), p)
       drawBar(i, p ? Vector3.create(p.x, p.y + BAR.over, p.z) : null, a ? (a.hp[i] ?? 0) / Math.max(1, a.maxHp) : 0)

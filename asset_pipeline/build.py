@@ -144,7 +144,7 @@ def main():
     # textures no model uses, which the scene's code puts on models (the lit keys' glow)
     import paint
     for name, img in paint.scene_textures().items():
-        X.save_png(img, os.path.join(TEXTURES, name))
+        X.save_image(img, os.path.join(TEXTURES, name))
         print("TEXTURE %s (for the scene's code)" % name)
     save_library(GROUPS)       # every group's pieces, even when only some models were rebuilt
     print("BUILD DONE in %.0f s" % (time.time() - t0))

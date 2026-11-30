@@ -23,8 +23,8 @@ export const state: State = {
   top: 136,
   title: 'THE HORDE',
   color: { r: 1, g: 0.23, b: 0.42, a: 1 },
-  count: '0 / 16 DOWN',
-  leftPx: 412
+  count: '0 / 16 DESTROYED',
+  leftPx: 330
 }
 
 export function HordeHud() {
@@ -32,16 +32,16 @@ export function HordeHud() {
     {
       base: {
         uiTransform: {
-          width: 460,
-          height: 76,
+          width: 368,
+          height: 61,
           flexDirection: 'column',
           alignItems: 'center',
           justifyContent: 'center',
-          borderRadius: 20,
-          borderWidth: 5,
+          borderRadius: 16,
+          borderWidth: 3,
           borderColor: { r: 0.14, g: 0.08, b: 0.32, a: 1 }
         },
-        uiBackground: { color: { r: 1, g: 1, b: 1, a: 1 } }
+        uiBackground: { color: { r: 1, g: 0.94, b: 0.97, a: 1 } }
       },
       active: { uiTransform: { display: 'none' } }
     },
@@ -49,22 +49,22 @@ export function HordeHud() {
   )
   return (
     <UiEntity
-      uiTransform={{ positionType: 'absolute', position: { top: state.top }, width: '100%', height: 76, justifyContent: 'center' }}
+      uiTransform={{ positionType: 'absolute', position: { top: state.top }, width: '100%', height: 61, justifyContent: 'center' }}
     >
       <UiEntity {...panel}>
-        <UiEntity uiTransform={{ width: 420, height: 28, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+        <UiEntity uiTransform={{ width: 336, height: 22, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
           <Label
-            uiTransform={{ width: 200, height: 28 }}
+            uiTransform={{ width: 150, height: 22 }}
             value={`<b>${state.title}</b>`}
-            fontSize={22}
+            fontSize={18}
             textAlign="middle-left"
             textWrap="nowrap"
             color={state.color}
           />
           <Label
-            uiTransform={{ width: 220, height: 28 }}
+            uiTransform={{ width: 186, height: 22 }}
             value={`<b>${state.count}</b>`}
-            fontSize={20}
+            fontSize={16}
             textAlign="middle-right"
             textWrap="nowrap"
             color={{ r: 0.14, g: 0.08, b: 0.32, a: 1 }}
@@ -72,15 +72,15 @@ export function HordeHud() {
         </UiEntity>
         <UiEntity
           uiTransform={{
-            width: 420,
-            height: 22,
-            margin: { top: 6 },
-            borderRadius: 11,
-            borderWidth: 4,
+            width: 336,
+            height: 18,
+            margin: { top: 5 },
+            borderRadius: 9,
+            borderWidth: 3,
             borderColor: { r: 0.14, g: 0.08, b: 0.32, a: 1 },
             overflow: 'hidden'
           }}
-          uiBackground={{ color: { r: 0.93, g: 0.9, b: 1, a: 1 } }}
+          uiBackground={{ color: { r: 1, g: 0.94, b: 0.97, a: 1 } }}
         >
           <UiEntity uiTransform={{ width: state.leftPx, height: '100%' }} uiBackground={{ color: state.color }} />
         </UiEntity>

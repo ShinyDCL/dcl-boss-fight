@@ -14,16 +14,16 @@ import { BOSS, CHASE } from './fight'
  * - GLITCH: the panda glitches into three copies round the floor, standing still, each turned its own way and
  *   flickering; they burst, and it is back at one of them; again, four or five times
  * - COLLAPSE: the keyboard falls apart in groups of 3 x 3 keys (red first) in one of seven patterns, and
- *   is put back together, and again in another pattern if it was over too soon; the panda stands on a little stage
+ *   is put back together, then the same pattern backwards; the panda stands on a little stage
  *   meanwhile. Falling through knocks a player out
- * - BARS: walls of red lightning (1.5 m: a running or double jump clears them) sweep straight over the floor from
+ * - BARS: walls of red lightning (1.4 m: a running or double jump clears them) sweep straight over the floor from
  *   its sides
  * - BOMB: the panda throws disco balls high over the floor; each blows up the moment it lands on its big red circle,
  *   in a cloud of red smoke, throwing whoever is in the circle
  * - SLAM: the panda raises its paws and slams them down, its arms stretching far out in front of it or out to its
  *   sides (red circles where they land), turning between slams, fast, again and again, throwing whoever is there up
  * A hit takes some of a player's health (src/client/health.ts); see HP and DAMAGE. In phases 2 and 3 tornadoes may
- * come with any attack but the glitch and the collapse, and with the headphones shield and the horde
+ * come with any attack but the glitch and the collapse, and with the horde
  * (shared/tornado.ts): they hurt no one, but slow down whoever is in one.
  */
 
@@ -39,9 +39,9 @@ export enum Atk {
 }
 
 /** The players' health: how much, how long a player hit can't be hit again, how long a player knocked out (no health
- * left, or fallen through the floor) sits out, how long one just back in can't be hit (more than safeMs: they land,
- * look round and get away), and what a touch of the horde takes. */
-export const HP = { max: 100, safeMs: 1500, outMs: 8000, backSafeMs: 3000, touch: 10 }
+ * left, or fallen through the floor) sits out, how long one just back in has their shield up (the Shield's bubble:
+ * more than safeMs: they land, look round and get away), and what a touch of the horde takes. */
+export const HP = { max: 100, safeMs: 1500, outMs: 5000, backSafeMs: 3000, touch: 10 }
 
 /** What each of the boss's attacks takes when it hits (the collapse hurts only by the fall through the floor). */
 export const DAMAGE: Partial<Record<Atk, number>> = {
@@ -49,22 +49,26 @@ export const DAMAGE: Partial<Record<Atk, number>> = {
 }
 
 /** What a hit takes off a player: src 0 the boss's attack of `kind`, 1 a fall through the floor (all of it: they are
- * knocked out), 2 a touch of the horde. */
+ * knocked out), 2 a touch of the horde, 3 its push. */
 export function damageOf(src: number, kind: number) {
   if (src === 1) return HP.max
   if (src === 2) return HP.touch
+  if (src === 3) return PUSH.damage
   return DAMAGE[kind as Atk] ?? 0
 }
 
-/** The attacks each phase picks from (phase index 0..2), the pause after one before the next, the first one's delay. */
+/** The attacks each phase deals out (phase index 0..2: each once, shuffled, then shuffled again; the fight opens
+ * with `opener`; the collapse twice in each, never twice running), the pause after one before the next, the first
+ * one's delay. */
 export const ATTACKS = {
   pool: [
-    [Atk.GLITTER, Atk.DISCO, Atk.BARS, Atk.SLAM, Atk.BOMB],
-    [Atk.GLITTER, Atk.DISCO, Atk.BARS, Atk.SLAM, Atk.GLITCH, Atk.COLLAPSE, Atk.BOMB],
-    [Atk.GLITTER, Atk.DISCO, Atk.BARS, Atk.SLAM, Atk.GLITCH, Atk.COLLAPSE, Atk.BOMB]
+    [Atk.GLITTER, Atk.DISCO, Atk.BARS, Atk.SLAM, Atk.COLLAPSE, Atk.BOMB, Atk.COLLAPSE],
+    [Atk.GLITTER, Atk.DISCO, Atk.BARS, Atk.SLAM, Atk.GLITCH, Atk.COLLAPSE, Atk.BOMB, Atk.COLLAPSE],
+    [Atk.GLITTER, Atk.DISCO, Atk.BARS, Atk.SLAM, Atk.GLITCH, Atk.COLLAPSE, Atk.BOMB, Atk.COLLAPSE]
   ],
   gapMs: [3200, 2600, 2200],
-  firstMs: 2500
+  firstMs: 2500,
+  opener: Atk.SLAM
 }
 
 /** Every attack's numbers (ms, metres). */
@@ -78,22 +82,23 @@ export const ATK = {
   },
   /** the panda starts spinning `spin` before the first ball; balls thrown `gap` apart from `first`, flying `flight`
    * to their first landing, then hopping on along their way (`hops`: each its time and length); each landing hits
-   * round it for `hit` either side; red circles `warn` ahead (no two showing at once overlapping: `apart` between
-   * their edges) */
+   * round it for `hit` either side; red circles `warn` ahead (no two showing at once overlapping, a ball's own
+   * landings included: `apart` between their edges, so each hop is at least 2 * radius + apart long) */
   disco: {
-    spin: 400, first: 700, gap: 280, flight: 1100, hops: [[560, 7], [500, 6], [440, 5], [380, 4]], radius: 2.3,
+    spin: 400, first: 700, gap: 280, flight: 1100, hops: [[560, 7], [500, 6.5], [440, 6], [380, 6]], radius: 2.3,
     hit: 120, warn: 800, balls: [22, 28, 34], tail: 600, ballR: 1.1, apart: 1
   },
   /** `rounds` of: the panda flickers `flicker`, then three copies stand till `burst`, when they burst (hitting
    * `radius` round each for `hit`); it is back at the real one; the next round `total` after */
   glitch: { flicker: 600, burst: 2300, hit: 160, radius: 5, total: 3100, apart: 11, rounds: [4, 4, 5] },
-  /** each group's red warning lasts `warn` before it falls; it takes `fall` to drop away, `rise` to come back; patterns
-   * follow one another until it lasts at least `minMs` */
-  collapse: { warn: 900, fall: 750, rise: 600, tail: 400, patterns: 7, minMs: 10000 },
-  /** walls `gap` apart, each sweeping at `speed` from `past` beyond the floor's edge where it comes in to as far
-   * beyond the other, `h` tall and `thick` deep (as drawn: src/client/attackFx.ts; a player touching it is hit:
-   * `body`, an avatar's half width, past its faces) */
-  bars: { gap: 1100, speed: 8, past: 8, thick: 0.2, h: 1.5, body: 0.3, count: [7, 9, 11] },
+  /** each pattern sweeps the floor in `sweep` (its first group turning red `lead` after it starts); each group's red
+   * warning lasts `warn` before it falls, it takes `fall` to drop away, stays down `stay`, takes `rise` to come
+   * back; a collapse plays its pattern forward, then the same backwards */
+  collapse: { lead: 500, sweep: 3000, warn: 900, fall: 750, stay: 1000, rise: 600, tail: 400, patterns: 7 },
+  /** walls `gap` apart, each sweeping at `speed` from `past` beyond the floor's edge where it comes in (just clear of
+   * it) to as far beyond the other, `h` tall and `thick` deep (as
+   * drawn: src/client/attackFx.ts; a player touching it is hit: `body`, an avatar's half width, past its faces) */
+  bars: { gap: 1100, speed: 8, past: 1, thick: 0.2, h: 1.4, body: 0.3, count: [7, 9, 11] },
   /** waves `wave` apart: the paws rise `rise`, slam down in `down`, hit for `hit`, stay, and come back up
    * (asset_pipeline/models/boss_rig.py SLAM_MS); the server sends each wave's paws `lead` before it starts (so their
    * circles show from its start everywhere) */
@@ -244,59 +249,71 @@ for (const [px, pz] of PADS.at) {
 }
 export const underPad = (c: number, r: number) => padTiles.has(r * TC + c)
 
+/** A pattern number marked as played backwards (its order reversed: the last group to fall the first). */
+export const BACKWARDS = 100
+
 /**
- * When tile (c, r) turns red (ms after its pattern began; it falls ATK.collapse.warn later) and when it comes back
- * up, in pattern `p` (seed `s`), or null if it stays. The patterns:
+ * How far through pattern `p`'s sweep tile (c, r) turns red (0: at its start, 1: at its end), in pattern `p` (seed
+ * `s`), or null if it stays. Every pattern sweeps the floor in the same time and every group falls and stays down the
+ * same time (ATK.collapse), so all of them are as fast. The patterns:
  * 0 a diagonal wave crumbling across from one corner, the floor put back together behind it
  * 1 a checkerboard: one colour falls, comes back, then the other
  * 2 a ring closing in from the edges
  * 3 a spiral: a sweep turning round the middle, further round the further out
- * 4 rows falling one by one from one side, each back a moment later
+ * 4 lines falling one by one from one of the floor's short ends (west or east) to the other
  * 5 random holes
- * 6 a cross through the middle, splitting the floor in four
+ * 6 a cross through the middle, splitting the floor in four, growing out from the middle
  */
-function patternTimes(p: number, s: number, c: number, r: number): { warn: number; back: number } | null {
-  const C = ATK.collapse
-  const down = (warn: number, stay: number) => ({ warn, back: warn + C.warn + C.fall + stay })
+function patternOrder(p: number, s: number, c: number, r: number): number | null {
   switch (p) {
     case 0: {
       const fc = s & 1 ? c : TC - 1 - c
       const fr = s & 2 ? r : TR - 1 - r
-      return down(500 + (fc + fr) * 300, 700)
+      return (fc + fr) / (TC - 1 + TR - 1)
     }
-    case 1: {
-      const odd = (c + r + s) % 2 === 1
-      return odd ? down(500, 2000) : down(3900, 2000)
-    }
+    case 1:
+      return (c + r + s) % 2 === 1 ? 0 : 1
     case 2: {
       const ring = Math.min(c, r, TC - 1 - c, TR - 1 - r)
-      return ring > 2 ? null : { warn: 500 + ring * 900, back: 6400 }
+      return ring > 2 ? null : ring / 2
     }
     case 3: {
-      const p = tileCentre(c, r)
-      const dx = (p.x - ARENA.x) / FLOOR.hx
-      const dz = (p.z - ARENA.z) / FLOOR.hz
+      const q = tileCentre(c, r)
+      const dx = (q.x - ARENA.x) / FLOOR.hx
+      const dz = (q.z - ARENA.z) / FLOOR.hz
       const rad = Math.hypot(dx, dz)
       if (rad < 0.3) return null
       const ang = (Math.atan2(dx, dz) / (2 * Math.PI) + 1 + (s % 4) / 4) % 1
-      return down(500 + ((ang + rad * 0.5) % 1) * 3400, 700)
+      return (ang + rad * 0.5) % 1
     }
-    case 4: {
-      // (one row red at a time: the next turns red as this one falls)
-      const k = s & 1 ? r : TR - 1 - r
-      return down(400 + k * (C.warn + 50), 800)
-    }
+    case 4:
+      return (s & 1 ? c : TC - 1 - c) / (TC - 1)
     case 5: {
       const q = rng(s * 977 + r * TC + c)
-      return q() < 0.38 ? down(500 + q() * 2200, 2400) : null
+      return q() < 0.38 ? q() : null
     }
     case 6: {
-      const midC = c === TC / 2 - 1 || c === TC / 2
-      const midR = r === TR / 2 - 1 || r === TR / 2
-      return midC || midR ? down(500, 3500) : null
+      const mc = TC / 2 - 0.5
+      const mr = TR / 2 - 0.5
+      const midC = Math.abs(c - mc) < 1
+      const midR = Math.abs(r - mr) < 1
+      if (!midC && !midR) return null
+      // (out from the middle along each arm)
+      const along = Math.min(midC ? (Math.abs(r - mr) - 0.5) / (mr - 0.5) : 1, midR ? (Math.abs(c - mc) - 0.5) / (mc - 0.5) : 1)
+      return Math.max(0, along)
     }
   }
   return null
+}
+
+/** When tile (c, r) turns red (ms after its pattern began; it falls ATK.collapse.warn later) and when it comes back
+ * up, in pattern `p` (seed `s`; BACKWARDS added: played backwards), or null if it stays. */
+function patternTimes(p: number, s: number, c: number, r: number): { warn: number; back: number } | null {
+  const C = ATK.collapse
+  const k = patternOrder(p % BACKWARDS, s, c, r)
+  if (k === null) return null
+  const warn = C.lead + (p >= BACKWARDS ? 1 - k : k) * C.sweep
+  return { warn, back: warn + C.warn + C.fall + C.stay }
 }
 
 /** How long pattern `p` (seed `s`) takes, every tile back and settled. */
@@ -311,16 +328,11 @@ export function patternLength(p: number, s: number) {
   return end
 }
 
-/** Pattern i of a collapse's seed (each pattern its own). */
-export const patternSeed = (seed: number, i: number) => seed + i * 7919
-
-/** A collapse's patterns, one after another: which and when each starts (ms after the attack began). Its points:
- * the pattern and its start, for each. */
+/** A collapse's patterns, one after another: which and when each starts (ms after the attack began), all with the
+ * attack's seed (played backwards, the same pattern). Its points: the pattern and its start, for each. */
 function patterns(a: Attack) {
   const out: { p: number; at: number; s: number }[] = []
-  for (let i = 0; i + 1 < a.pts.length; i += 2) {
-    out.push({ p: a.pts[i], at: a.pts[i + 1], s: patternSeed(a.seed, i / 2) })
-  }
+  for (let i = 0; i + 1 < a.pts.length; i += 2) out.push({ p: a.pts[i], at: a.pts[i + 1], s: a.seed })
   return out
 }
 
@@ -454,6 +466,19 @@ export const slamPhase = (a: Attack) => Math.max(0, Math.min(2, a.n))
 
 /** A hit: where it came from (for the push) and how hard it throws up (0..1). */
 type Hit = { x: number; z: number; up: number }
+
+/**
+ * The boss's push, on top of its attacks: a player coming within `near` of its middle (not while it glitches) is
+ * thrown away at once by a shockwave bursting out of it (its ring racing out to `radius`), taking `damage`. Their own
+ * scene sees it and throws them, with no wait for the server, which only checks they were near.
+ */
+export const PUSH = { near: 5, radius: 7.5, damage: 10, up: 0.6 }
+
+/** Whether the boss standing at b pushes a player standing at p (world; y their feet). */
+export function pushHit(b: { x: number; z: number }, p: { x: number; y: number; z: number }): Hit | null {
+  if (p.y - ARENA.y > 3) return null
+  return Math.hypot(p.x - b.x, p.z - b.z) < PUSH.near ? { x: b.x, z: b.z, up: PUSH.up } : null
+}
 
 /**
  * Whether attack `a`, t ms after it began, hits a player standing at p (world; y their feet). Falling through the

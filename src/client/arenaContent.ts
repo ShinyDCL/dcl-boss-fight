@@ -1499,23 +1499,23 @@ export const ARENA_CONTENT: Record<string, Record<string, Record<string, unknown
       "invisibleMeshesCollisionMask": 0
     }
   },
-  "arena:Amp 0": {
+  "arena:Boss Heart 0": {
     "core::GltfContainer": {
-      "src": "assets/scene/models/Boss_Amp.glb",
+      "src": "assets/scene/models/Boss_Heart.glb",
       "visibleMeshesCollisionMask": 0,
       "invisibleMeshesCollisionMask": 0
     }
   },
-  "arena:Amp 1": {
+  "arena:Boss Heart 1": {
     "core::GltfContainer": {
-      "src": "assets/scene/models/Boss_Amp.glb",
+      "src": "assets/scene/models/Boss_Heart.glb",
       "visibleMeshesCollisionMask": 0,
       "invisibleMeshesCollisionMask": 0
     }
   },
-  "arena:Amp 2": {
+  "arena:Boss Heart 2": {
     "core::GltfContainer": {
-      "src": "assets/scene/models/Boss_Amp.glb",
+      "src": "assets/scene/models/Boss_Heart.glb",
       "visibleMeshesCollisionMask": 0,
       "invisibleMeshesCollisionMask": 0
     }

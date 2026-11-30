@@ -23,7 +23,6 @@ The clips (32 frames a second; at the music's 128 BPM a beat is 15 frames):
   third), each 2.2 m: the hips rocking over the planted foot and dipping as it lands, the swinging leg lifted high at
   the knee, the sneakers kept flat, the arms swinging against the legs, the head bobbing and kept level, the tail
   wiggling; looping (the scene plays it while the server walks it at shared/fight.ts CHASE.speed)
-- Dizzy: slumped forward, swaying and wobbling its head, arms dangling; looping
 - Defeat: the head spinning round, the arms flung up (the scene then pops it)
 - Shuffle: its glitter strike's dance, 4 beats, looping: a running-man shuffle, a knee up every beat while the
   other foot slides back, the arms pumping
@@ -294,22 +293,6 @@ def walk(f):
     return p
 
 
-def dizzy(f):
-    a = math.tau * f / FPS                        # a 1 s loop
-    p = rest_pose()
-    p["Spine"] = {"rot": [(X, -8), (Y, math.sin(a + 1.0) * 8)]}
-    p["Spine1"] = {"rot": [(X, -4)]}
-    p["Head"] = {"rot": [(Y, math.sin(a) * 22), (X, 8)]}
-    p["Tail"] = {"rot": [(Z, math.sin(a) * 12)]}
-    legs_bend(p, 0.4)
-    for i, (side, _) in enumerate(SIDES):
-        o = out_sign(side)
-        p[side + "Arm"] = {"rot": [(Y, o * (2 + math.sin(a + i * math.pi) * 10))]}
-        p[side + "ForeArm"] = {"rot": [(Y, o * math.sin(a + i * math.pi - 0.8) * 8)]}
-        p[side + "Hand"] = {"rot": [(Y, o * math.sin(a + i * math.pi - 1.6) * 10)]}
-    return p
-
-
 def defeat(f, last):
     e = smooth(f / last)
     p = rest_pose()
@@ -454,7 +437,6 @@ def clips(rig):
     slam_last = round(SLAM_MS[-1] * FPS / 1000)
     for name, frames, fn in (("Dance", range(0, 8 * BEAT + 1), dance),
                              ("Walk", range(0, 4 * BEAT + 1), walk),
-                             ("Dizzy", range(0, FPS + 1), dizzy),
                              ("Defeat", range(0, last + 1), lambda f: defeat(f, last)),
                              ("Shuffle", range(0, 4 * BEAT + 1), shuffle),
                              ("Spin", range(0, FPS + 1), spin),

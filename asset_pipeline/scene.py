@@ -154,16 +154,17 @@ discos = [sp for sp in AL.floaty_spots() if sp[5] == AL.DISCO]
 for i, (x, y, z, size, _, _) in enumerate(discos):
     r = AL.disco_radius(size)
     ent("arena:Disco %d" % i, (ax + x, ay + y, az + z), scale=(r, r, r), **scenery("Arena_DiscoBall"), **HIDDEN)
-# the boss, in the middle of the floor: a root at the centre of its body (BOSS_Y above the keys at full size;
+# the boss, a tile north of the floor's middle (BOSS_Z: src/shared/fight.ts BOSS.z): a root at the centre of its body (BOSS_Y above the keys at full size;
 # src/client/boss.ts sizes it down by src/shared/fight.ts BOSS.scale, turns it and moves it), the panda on it (one rigged model, models/boss_rig.py: the code plays
-# its clips), the three heart amps of its shield on their own (the code moves them)
+# its clips), the three hearts of its shield on their own (the code moves them)
 BOSS_Y = 9.0
-boss = ent("arena:Boss", (ax, ay + BOSS_Y, az), **HIDDEN)
+BOSS_Z = 4.8
+boss = ent("arena:Boss", (ax, ay + BOSS_Y, az + BOSS_Z), **HIDDEN)
 ent("arena:Boss Model", (0, 0, 0), parent=boss, **scenery("Boss"), **HIDDEN)
 for i in range(3):
-    ent("arena:Amp %d" % i, (ax, ay - 20, az), **scenery("Boss_Amp"), **HIDDEN)
+    ent("arena:Boss Heart %d" % i, (ax, ay - 20, az), **scenery("Boss_Heart"), **HIDDEN)
 # its entrance: a glow standing round it on the floor (src/client/drop.ts shows it and turns it)
-ent("arena:Boss Aura", (ax, ay + 0.05, az), **scenery("Boss_Aura"), **HIDDEN)
+ent("arena:Boss Aura", (ax, ay + 0.05, az + BOSS_Z), **scenery("Boss_Aura"), **HIDDEN)
 # its stage while the keyboard collapses, its spiral of light while it spins, its glitched copies (the code moves and
 # shows them)
 ent("arena:Stage", (ax, ay - 20, az), **scenery("Arena_Stage"), **HIDDEN)
@@ -178,8 +179,20 @@ R = AL.RESPAWN
 ent("arena:Respawn", (ax, ay + R["up"], az - AL.HZ - R["off"]), **glb("Arena_Respawn"), **HIDDEN)
 
 
+# every picture the code puts on screen or on a mesh (not those inside the models), asked for ahead of the models:
+# written first in the composite (and so in main.crdt), before the scene's code even runs (keep under 40: past
+# that the loading reports stop coming)
+PRELOAD = ["fx_atlas.png", "fx_speedlines.png", "fx_glint.png", "fx_bolts.png", "fx_shield.png",
+           "p_smoke_cloud.png", "p_glitter.png", "keycaps.jpg", "keys_lit_glow.png", "ui_vignette.png", "ui_skills.png",
+           "p_confetti.png"]
+# the music (src/client/music.ts)
+SOUNDS = ["lobby_loop", "arena_intro", "arena_loop"]
+ent("Preload", (0, 0, 0), **{"core::AssetLoad": {"assets": [M + "textures/" + t for t in PRELOAD] + [
+    "assets/scene/sounds/" + s + ".ogg" for s in SOUNDS]}})
+
+
 def main():
-    by = {}
+    by = {"core::AssetLoad": {}}
     content = {}
     for eid, name, tr, comps in ENTITIES:
         if name.startswith("arena:"):

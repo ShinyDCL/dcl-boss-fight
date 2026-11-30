@@ -2,6 +2,32 @@
  "version": 1,
  "components": [
   {
+   "name": "core::AssetLoad",
+   "data": {
+    "792": {
+     "json": {
+      "assets": [
+       "assets/scene/models/textures/fx_atlas.png",
+       "assets/scene/models/textures/fx_speedlines.png",
+       "assets/scene/models/textures/fx_glint.png",
+       "assets/scene/models/textures/fx_bolts.png",
+       "assets/scene/models/textures/fx_shield.png",
+       "assets/scene/models/textures/p_smoke_cloud.png",
+       "assets/scene/models/textures/p_glitter.png",
+       "assets/scene/models/textures/keycaps.jpg",
+       "assets/scene/models/textures/keys_lit_glow.png",
+       "assets/scene/models/textures/ui_vignette.png",
+       "assets/scene/models/textures/ui_skills.png",
+       "assets/scene/models/textures/p_confetti.png",
+       "assets/scene/sounds/lobby_loop.ogg",
+       "assets/scene/sounds/arena_intro.ogg",
+       "assets/scene/sounds/arena_loop.ogg"
+      ]
+     }
+    }
+   }
+  },
+  {
    "name": "core::Transform",
    "data": {
     "512": {
@@ -5257,9 +5283,9 @@
     "762": {
      "json": {
       "position": {
-       "x": 98.4,
+       "x": 108.0,
        "y": 8.0,
-       "z": 84.0
+       "z": 112.8
       },
       "rotation": {
        "x": 0,
@@ -5278,9 +5304,9 @@
     "763": {
      "json": {
       "position": {
-       "x": 88.8,
+       "x": 69.6,
        "y": 8.0,
-       "z": 112.8
+       "z": 93.6
       },
       "rotation": {
        "x": 0,
@@ -5532,7 +5558,7 @@
       "position": {
        "x": 96.0,
        "y": 17.0,
-       "z": 96.0
+       "z": 100.8
       },
       "rotation": {
        "x": 0,
@@ -5637,7 +5663,7 @@
       "position": {
        "x": 96.0,
        "y": 8.05,
-       "z": 96.0
+       "z": 100.8
       },
       "rotation": {
        "x": 0,
@@ -5869,6 +5895,27 @@
        "x": 96.0,
        "y": 16.0,
        "z": 55.2
+      },
+      "rotation": {
+       "x": 0,
+       "y": 0,
+       "z": 0,
+       "w": 1
+      },
+      "scale": {
+       "x": 1,
+       "y": 1,
+       "z": 1
+      },
+      "parent": 0
+     }
+    },
+    "792": {
+     "json": {
+      "position": {
+       "x": 0,
+       "y": 0,
+       "z": 0
       },
       "rotation": {
        "x": 0,
@@ -7216,17 +7263,17 @@
     },
     "777": {
      "json": {
-      "value": "arena:Amp 0"
+      "value": "arena:Boss Heart 0"
      }
     },
     "778": {
      "json": {
-      "value": "arena:Amp 1"
+      "value": "arena:Boss Heart 1"
      }
     },
     "779": {
      "json": {
-      "value": "arena:Amp 2"
+      "value": "arena:Boss Heart 2"
      }
     },
     "780": {
@@ -7287,6 +7334,11 @@
     "791": {
      "json": {
       "value": "arena:Respawn"
+     }
+    },
+    "792": {
+     "json": {
+      "value": "Preload"
      }
     }
    },

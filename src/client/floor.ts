@@ -2,12 +2,12 @@ import { engine, Entity, GltfNodeModifiers, Transform, VisibilityComponent } fro
 import { Color3, Quaternion, Vector3 } from '@dcl/sdk/math'
 
 import {
-  ATK, Atk, Attack, FLOOR, TC, TILE, TR, rng, tileAt, tileCentre, tileState, tileTimes, underPad
+  ATK, Atk, Attack, TC, TILE, TR, rng, tileAt, tileCentre, tileState, tileTimes, underPad
 } from '../shared/attacks'
-import { ARENA, KEYS, PADS } from '../shared/layout'
+import { ARENA, PADS } from '../shared/layout'
 import { Phase } from '../shared/schemas'
 import { arenaLoaded, onArenaLoad } from './arena'
-import { attackNow, impacts } from './attackFx'
+import { attackNow, impacts, pushImpact } from './attackFx'
 import { LIT_GLOW, RED, candyColor, keyLook } from './keyLook'
 import { currentPlace } from './places'
 import { stageHue } from './sky'
@@ -15,10 +15,8 @@ import { bossPose, partyPhase, serverNow } from './state'
 
 /**
  * The arena's floor, tile by tile (3 x 3 keys each, entities arena:Tile <column> <row>: asset_pipeline/scene.py):
- * - the keyboard collapse (shared/attacks.ts COLLAPSE): a tile about to fall lights up red (as a key lit by feet),
- *   then swings down like a trapdoor (hinged on its edge towards the tile that fell just before it, so they go one
- *   after another like dominoes; outwards if none did) and drops away (a jump pad in its middle with it), and comes
- *   back up later; the panda stands on its little stage (arena:Stage) meanwhile. Red wins over everything: a tile
+ * - the keyboard collapse (shared/attacks.ts COLLAPSE): a tile about to fall lights up red (as a key lit by feet)
+ *   and stays still, then drops away (a jump pad in its middle with it), and comes back up later; the panda stands on its own wide key (arena:Stage) meanwhile. Red wins over everything: a tile
  *   that is red, falling or coming back shows no light show, and no footsteps light its keys (src/client/keys.ts)
  * - the light show, like an RGB keyboard's effects, for the big moments (a player landing on the way in lights the
  *   keys themselves: src/client/keys.ts landingRipple): the fight starting (a rainbow ripple swirling out from the middle,
@@ -34,10 +32,6 @@ import { bossPose, partyPhase, serverNow } from './state'
 /** how far a fallen tile drops (out of sight below the floor), and how far below it starts coming back up */
 const DROP = 26
 const RISE_FROM = 5
-/** a falling tile swings down this far (degrees) over the first `swing` of its fall, then drops; a neighbour that
- * turned red up to `pushMs` before it is the one it falls after (its hinge on that side) */
-const TIP = { deg: 100, swing: 0.55, pushMs: 1500 }
-const HALF = (TILE * KEYS.pitch) / 2
 /** the light show's looks are worked out this often (seconds) */
 const TICK = 1 / 20
 
@@ -45,8 +39,6 @@ const TICK = 1 / 20
  * it falls with it) */
 type Tile = {
   e: Entity; c: number; r: number; look: string; state: string; at: Vector3; pad: Entity | null; shaken: boolean
-  /** the way it swings down (a unit x, z: away from its hinge) */
-  dir: { x: number; z: number }
 }
 let tiles: Tile[] = []
 /** the tiles by tileIndex */
@@ -70,7 +62,7 @@ function find() {
       if (!e) continue
       const p = tileCentre(c, r)
       const at = Vector3.create(p.x, ARENA.y, p.z)
-      tiles.push({ e, c, r, look: '', state: 'up', at, pad: null, shaken: false, dir: { x: 0, z: 1 } })
+      tiles.push({ e, c, r, look: '', state: 'up', at, pad: null, shaken: false })
       byIndex.set(tileIndex(c, r), tiles[tiles.length - 1])
     }
   }
@@ -154,45 +146,11 @@ function showOn(t: Tile, now: number): { color: Color3; glow: number; key: strin
 
 // --- the collapse --------------------------------------------------------------------------------------------------
 
-/** A tile (and its pad) `y` over its resting place, shaken about by up to `shake`, swung down `tip` degrees about
- * its hinge (its edge behind t.dir). */
-function place(t: Tile, y: number, shake: number, tip = 0) {
-  const a = (tip * Math.PI) / 180
-  // (the hinge stays put: the middle swings down round it)
-  const out = HALF * (Math.cos(a) - 1)
-  const p = Vector3.create(
-    t.at.x + t.dir.x * out + shake * (Math.random() - 0.5),
-    t.at.y + y - HALF * Math.sin(a),
-    t.at.z + t.dir.z * out + shake * (Math.random() - 0.5)
-  )
-  const rotation = tip ? Quaternion.fromAngleAxis(tip, Vector3.create(t.dir.z, 0, -t.dir.x)) : Quaternion.Identity()
-  for (const e of t.pad ? [t.e, t.pad] : [t.e]) {
-    const tr = Transform.getMutable(e)
-    tr.position = p
-    tr.rotation = rotation
-  }
-}
-
-/** Which way tile t swings down in collapse `a`, turning red at `warn`: away from the neighbour that turned red last
- * before it (within TIP.pushMs), or out from the floor's middle if none did. */
-function tipWay(t: Tile, a: Attack, warn: number) {
-  let best: { x: number; z: number } | null = null
-  let bestAt = -Infinity
-  for (const [dc, dr] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
-    const c = t.c + dc
-    const r = t.r + dr
-    if (c < 0 || r < 0 || c >= TC || r >= TR) continue
-    const n = tileTimes(a, c, r, warn - 1)
-    if (n && n.warn > warn - TIP.pushMs && n.warn > bestAt) {
-      bestAt = n.warn
-      best = { x: -dc, z: -dr }
-    }
-  }
-  if (best) return best
-  const dx = t.at.x - ARENA.x
-  const dz = t.at.z - ARENA.z
-  if (Math.abs(dx) / FLOOR.hx >= Math.abs(dz) / FLOOR.hz) return { x: Math.sign(dx) || 1, z: 0 }
-  return { x: 0, z: Math.sign(dz) || 1 }
+/** A tile (and its pad) `y` over its resting place, shaken about by up to `shake`. */
+function place(t: Tile, y: number, shake: number) {
+  const p = Vector3.create(t.at.x + shake * (Math.random() - 0.5), t.at.y + y, t.at.z + shake * (Math.random() - 0.5))
+  Transform.getMutable(t.e).position = p
+  if (t.pad) Transform.getMutable(t.pad).position = p
 }
 
 /** A tile shown or not, its pad with it. */
@@ -206,21 +164,18 @@ function show(e: Entity, on: boolean) {
   if (!v || v.visible !== on) VisibilityComponent.createOrReplace(e, { visible: on })
 }
 
-/** A tile's place while a collapse goes on (`a`, `ms` in; null: none): red and still, swinging down and dropping
- * away out of sight, coming back up, in place. */
+/** A tile's place while a collapse goes on (`a`, `ms` in; null: none): red and still, dropping away out of sight,
+ * coming back up, in place. */
 function collapse(t: Tile, a: Attack | null, ms: number, st: string) {
   const tt = a ? tileTimes(a, t.c, t.r, ms) : null
-  if (st === 'warn' && t.state !== 'warn' && a && tt) {
-    t.dir = tipWay(t, a, tt.warn)
+  if (st === 'warn' && t.state !== 'warn') {
     // (still while red: not left where an impact last shook it)
     if (t.shaken) place(t, 0, 0)
     t.shaken = false
   }
   if (st === 'down' && tt) {
     const k = Math.min(1, (ms - tt.warn - ATK.collapse.warn) / ATK.collapse.fall)
-    const s = Math.min(1, k / TIP.swing)
-    const d = Math.max(0, (k - TIP.swing) / (1 - TIP.swing))
-    place(t, -DROP * d * d, 0, TIP.deg * s * s)
+    place(t, -DROP * k * k, 0)
     showTile(t, k < 1)
   } else if (st === 'rising' && tt) {
     const k = Math.min(1, (ms - tt.back) / ATK.collapse.rise)
@@ -236,21 +191,21 @@ function collapse(t: Tile, a: Attack | null, ms: number, st: string) {
 /** The floor shaking round the boss's impacts (src/client/attackFx.ts impacts): each tile standing near one jolts
  * about, less the longer ago and (but for an `even` one) the further off, heaved up by a blast (`pop`); settled
  * again after. */
-function quake(hits: { x: number; z: number; age: number; r: number; amp: number; even: boolean; pop: boolean }[]) {
+function quake(hits: { x: number; z: number; age: number; r: number; strength: number; even: boolean; pop: boolean }[]) {
   for (const t of tiles) {
     if (t.state !== 'up') continue
-    let amp = 0
+    let strength = 0
     let pop = false
     for (const h of hits) {
       const d = Math.hypot(t.at.x - h.x, t.at.z - h.z)
-      const a = d < h.r ? h.amp * (1 - h.age / 500) * (h.even ? 1 : 1 - d / h.r) : 0
-      if (a > amp) {
-        amp = a
+      const a = d < h.r ? h.strength * (1 - h.age / 500) * (h.even ? 1 : 1 - d / h.r) : 0
+      if (a > strength) {
+        strength = a
         pop = h.pop
       }
     }
-    if (amp > 0.005) {
-      place(t, pop ? amp * (0.5 + 0.5 * Math.random()) : (Math.random() - 0.5) * 2 * amp, amp)
+    if (strength > 0.005) {
+      place(t, pop ? strength * (0.5 + 0.5 * Math.random()) : (Math.random() - 0.5) * 2 * strength, strength)
       t.shaken = true
     } else if (t.shaken) {
       place(t, 0, 0)
@@ -259,7 +214,8 @@ function quake(hits: { x: number; z: number; age: number; r: number; amp: number
   }
 }
 
-/** The stage under the panda while the keyboard collapses: up from below as it starts, down again at its end. */
+/** The panda's key under it while the keyboard collapses: up from below as it starts, down again at its end, turned
+ * the way the panda faces (it is wider than deep). */
 function drawStage(a: Attack | null, ms: number, len: number) {
   if (!stage) return
   if (!a) {
@@ -273,7 +229,7 @@ function drawStage(a: Attack | null, ms: number, len: number) {
   show(stage, k > 0)
   Transform.createOrReplace(stage, {
     position: Vector3.create(p.x, ARENA.y - 3 * (1 - k * (2 - k)), p.z),
-    rotation: Quaternion.Identity()
+    rotation: Quaternion.fromEulerDegrees(0, p.face, 0)
   })
 }
 
@@ -284,6 +240,12 @@ const busy = new Set<number>()
 /** Whether the tile under floor key (column, row) is red, fallen or coming back (no footsteps light it then). */
 export function keyBusy(c: number, r: number) {
   return busy.has(tileIndex(Math.floor(c / TILE), Math.floor(r / TILE)))
+}
+
+/** Whether the tile under floor key (column, row) is dropping away, gone or coming back up (its jump pad with it). */
+export function keySunk(c: number, r: number) {
+  const st = byIndex.get(tileIndex(Math.floor(c / TILE), Math.floor(r / TILE)))?.state
+  return st === 'down' || st === 'rising'
 }
 
 /** The tile under floor key (column, row): its entity and where it rests, or null (src/client/keys.ts puts a lit key
@@ -357,7 +319,7 @@ export function setupFloor() {
       if (st !== 'up') busy.add(tileIndex(t.c, t.r))
       collapse(t, a, ms, st)
     }
-    quake(a0 ? impacts(a0.attack, a0.t) : [])
+    quake([...(a0 ? impacts(a0.attack, a0.t) : []), ...pushImpact()])
     drawStage(a, ms, a0 ? a0.length : 0)
     acc += dt
     if (acc < TICK) return

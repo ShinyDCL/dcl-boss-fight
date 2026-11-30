@@ -1,13 +1,15 @@
-import { engine } from '@dcl/sdk/ecs'
+import { engine, Transform } from '@dcl/sdk/ecs'
 import { isStateSyncronized } from '@dcl/sdk/network'
 import { getPlayer } from '@dcl/sdk/players'
 
 import { BossPose as Pose, startPose } from '../shared/fight'
-import { Amps, Boss, BossPose, Heartbeat, Member, Party, Phase } from '../shared/schemas'
+import { room } from '../shared/messages'
+import { BossHearts, Boss, BossPose, Heartbeat, Member, Party, Phase, canJoin } from '../shared/schemas'
 
 /**
  * What the client knows of the server: who the local player is, whether the server is awake (its heartbeat), and
- * the party it runs.
+ * the raid it follows (shownRaid): the server runs up to RAIDS at once (shared/schemas.ts), and every read here of a
+ * party, its members, the boss and its doings is that raid's.
  */
 export const local = { address: '' }
 
@@ -56,9 +58,35 @@ export function startHeartbeatWatch() {
 }
 
 // --- the party ----------------------------------------------------------------------------------------------------
-export function party() {
-  for (const [, p] of engine.getEntitiesWith(Party)) return p
+/** The raid the local player is in, or -1. */
+export function myRaid() {
+  if (!local.address) return -1
+  for (const [, m] of engine.getEntitiesWith(Member)) if (m.address === local.address) return m.raid
+  return -1
+}
+
+/** The raid this client follows: the local player's; out of any, the one the launch pad would put them in (its
+ * countdown running, else the first one free); -1: every raid is busy. */
+export function shownRaid() {
+  const mine = myRaid()
+  if (mine >= 0) return mine
+  let free = -1
+  for (const [, p] of engine.getEntitiesWith(Party)) {
+    if (p.phase === Phase.COUNTDOWN) return p.raid
+    if (canJoin(p.phase) && (free < 0 || p.raid < free)) free = p.raid
+  }
+  return free
+}
+
+/** The shown raid's one of a raid's things (`all`: engine.getEntitiesWith(it)), or null. */
+export function ofShownRaid<T extends { raid: number }>(all: Iterable<[unknown, T]>): T | null {
+  const r = shownRaid()
+  for (const [, v] of all) if (v.raid === r) return v
   return null
+}
+
+export function party() {
+  return ofShownRaid(engine.getEntitiesWith(Party))
 }
 
 export function partyPhase(): Phase {
@@ -67,31 +95,44 @@ export function partyPhase(): Phase {
 
 /** How many players are in the party. */
 export function partySize() {
+  const r = shownRaid()
   let n = 0
-  for (const _ of engine.getEntitiesWith(Member)) n++
+  for (const [, m] of engine.getEntitiesWith(Member)) if (m.raid === r) n++
   return n
 }
 
 /** Whether the local player is in the party (queued on the launch pad or in the arena). */
 export function inParty() {
-  if (!local.address) return false
-  for (const [, m] of engine.getEntitiesWith(Member)) if (m.address === local.address) return true
-  return false
+  return myRaid() >= 0
+}
+
+/** how often the local player tells the server where they are while in the party (ms) */
+const HERE_MS = 250
+
+/** Tell the server where the local player is, every HERE_MS while they are in the party (it aims the boss with it:
+ * src/server/server.ts positionOf). */
+export function startPositionReports() {
+  let sentAt = 0
+  engine.addSystem(function positionReportSystem() {
+    const now = Date.now()
+    if (now - sentAt < HERE_MS || !isStateSyncronized() || !inParty()) return
+    const p = Transform.getOrNull(engine.PlayerEntity)?.position
+    if (!p) return
+    sentAt = now
+    void room.send('here', { x: p.x, y: p.y, z: p.z })
+  })
 }
 
 // --- the fight ----------------------------------------------------------------------------------------------------
 export function boss() {
-  for (const [, b] of engine.getEntitiesWith(Boss)) return b
-  return null
+  return ofShownRaid(engine.getEntitiesWith(Boss))
 }
 
 /** Where the server has the boss: its pose, whether it walks, who it chases. */
 export function bossPose(): Pose & { walking: boolean; target: string } {
-  for (const [, b] of engine.getEntitiesWith(BossPose)) return b
-  return { ...startPose(), walking: false, target: '' }
+  return ofShownRaid(engine.getEntitiesWith(BossPose)) ?? { ...startPose(), walking: false, target: '' }
 }
 
-export function amps() {
-  for (const [, a] of engine.getEntitiesWith(Amps)) return a
-  return null
+export function bossHearts() {
+  return ofShownRaid(engine.getEntitiesWith(BossHearts))
 }

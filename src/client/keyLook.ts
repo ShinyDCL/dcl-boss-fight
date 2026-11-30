@@ -5,13 +5,13 @@ import { KEYS } from '../shared/layout'
 
 /**
  * How the scene lights the keyboard's keys, one look for every one of them: a key lit by feet (src/client/keys.ts),
- * a tile red before it falls or in a light show (src/client/floor.ts), the horde's keys (src/client/horde.ts). The
+ * a tile red before it falls or in a light show (src/client/floor.ts). The
  * floor keys' own atlas (slate body, white letter: never tinted, so the letter keeps its colour) glowing through its
  * glow mask (keys_lit_glow.png: bright in the middle, dimmer to the rim and sides, nothing on the letter) in the
  * key's colour: lit from inside.
  */
 
-export const KEYS_ATLAS = 'assets/scene/models/textures/keycaps.png'
+export const KEYS_ATLAS = 'assets/scene/models/textures/keycaps.jpg'
 export const KEYS_GLOW = 'assets/scene/models/textures/keys_lit_glow.png'
 
 /**
@@ -19,14 +19,14 @@ export const KEYS_GLOW = 'assets/scene/models/textures/keys_lit_glow.png'
  * the models' (whose glow is capped at 0.6): this is the value tuned in-world in the boss-fight scene
  */
 export const LIT_GLOW = 1.1
-/** a red key's colour (a tile about to fall, the horde): a deeper red than the boss's danger red
- * (src/client/attackFx.ts DANGER), which glowing this bright reads as pink */
-export const RED = Color3.create(1, 0.04, 0.1)
+/** a red key's colour (a tile about to fall): a little deeper than the boss's danger red (the horde's keys,
+ * src/client/attackFx.ts DANGER), which glowing this bright reads as pink */
+export const RED = Color3.create(1, 0.04, 0.12)
 
 /** the atlas's legends in cell order (asset_pipeline/models/arena_layout.py KEY_LEGENDS): each character of the
- * floor's words once, in the order they first come; then the pads' arrow, a blank and the horde's X (3 more) */
+ * floor's words once, in the order they first come; then a blank and the horde's X (2 more) */
 const LEGENDS = Array.from(new Set(KEYS.words.join('')))
-const GRID = Math.ceil(Math.sqrt(LEGENDS.length + 3))
+const GRID = Math.ceil(Math.sqrt(LEGENDS.length + 2))
 const CELL = Vector2.create(1 / GRID, 1 / GRID)
 
 /** Where a letter's face sits in the atlas (texture offset: the cell's bottom-left corner, uv origin bottom-left). */

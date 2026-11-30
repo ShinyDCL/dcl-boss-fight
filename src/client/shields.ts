@@ -6,7 +6,7 @@ import { Color3, Color4, Quaternion, Vector2, Vector3 } from '@dcl/sdk/math'
 
 import { Member } from '../shared/schemas'
 import { currentPlace } from './places'
-import { local, serverNow } from './state'
+import { local, serverNow, shownRaid } from './state'
 
 /**
  * The players' shields (shared/fight.ts SKILLS: the Shield): while a member's is up (Member.shieldUntil, set by the
@@ -56,8 +56,9 @@ export function setupShields() {
     const up = new Set<string>()
     if (currentPlace() === 'arena') {
       const now = serverNow()
+      const r = shownRaid()
       for (const [, m] of engine.getEntitiesWith(Member)) {
-        if (m.shieldUntil > now && m.outUntil <= now) up.add(m.address)
+        if (m.raid === r && m.shieldUntil > now && m.outUntil <= now) up.add(m.address)
       }
     }
     for (const address of [...bubbles.keys()]) if (!up.has(address)) drop(address)

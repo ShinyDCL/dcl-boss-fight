@@ -16,10 +16,10 @@ WORDS = ("DECENTRALAND", "GAMEOVER2026", "THEFINALBOSS")
 WORD_LEN = len(WORDS[0])
 # the keys' legends, in the order of the keys' atlas's cells (drawn by ../legends.py, painted by lib/paint.py keycaps;
 # src/client/keyLook.ts works the cells out the same way): each character of the WORDS once, in the order they first
-# come, then the jump pads' arrow, a blank (the tiles' plates take its slate) and the horde's X (lower case: a cell of
+# come, then a blank (the tiles' plates and the jump pads take its slate) and the horde's X (lower case: a cell of
 # its own, drawn dark)
 HORDE = "x"
-KEY_LEGENDS = list(dict.fromkeys("".join(WORDS))) + ["UP", "", HORDE]
+KEY_LEGENDS = list(dict.fromkeys("".join(WORDS))) + ["", HORDE]
 # the atlas is LEGEND_GRID x LEGEND_GRID cells: as few as hold them all, so each is as big as it can be
 LEGEND_GRID = math.ceil(math.sqrt(len(KEY_LEGENDS)))
 HX, HZ = NX * PITCH / 2, NZ * PITCH / 2
@@ -33,8 +33,11 @@ STAND_Y = 2.5         # the towers and trusses (and their clouds) stand this muc
 # the jump pads: how many, how far they reach; where they stand: pad_spots() (PADS)
 PAD_COUNT = 10
 PAD_RADIUS = 1.6
-# where players arrive on the floor (src/client/places.ts ARENA_ARRIVAL): no pad right there
-ARRIVAL = (0.0, -24.0)
+# where the party lands (src/client/drop.ts FALL) and where the boss starts (src/shared/fight.ts BOSS): no pad by the
+# landing or in the landing shots' lane between the two (out past the boss), LANE wide on each side
+LANDING = (2.4, -16.8)
+BOSS_START = (0.0, 4.8)
+LANE = 8.0
 # the floating things: how many, in how many groups (each group one model, bobbing on its own)
 FLOATIES = 32
 FLOAT_GROUPS = 3
@@ -113,20 +116,30 @@ def floaty_spots():
 
 def pad_spots(count=PAD_COUNT, gap=12.0, middle=8.0, seed=41):
     """The jump pads' centres (x, z): each in the middle of a tile (it falls with its tile in the keyboard collapse:
-    src/client/floor.ts), at random but evenly spread over the whole floor, its middle too - each at least `gap` from
-    the others and from where players arrive, and `middle` from the floor's middle (where the boss stands at the
-    start; random tiles, kept when far enough: no rows, no corners), not on the two outermost rings of tiles."""
+    src/client/floor.ts), at random but evenly spread over the whole floor - each at least `gap` from the others and
+    from where the party lands, `middle` from where the boss starts, and out of the landing shots' lane (random tiles,
+    kept when far enough: no rows, no corners), not on the two outermost rings of tiles."""
     rng = random.Random(seed)
     tc, tr = NX // TILE, NZ // TILE
     for _ in range(200):                       # (a draw that boxes itself in starts again)
-        taken = [ARRIVAL]
+        taken = [LANDING]
         for _ in range(2000):
             p = tuple(round(v, 2) for v in tile_centre(rng.randint(2, tc - 3), rng.randint(2, tr - 3)))
-            if math.dist(p, (0.0, 0.0)) >= middle and all(math.dist(p, q) >= gap for q in taken):
+            if math.dist(p, BOSS_START) >= middle and lane_dist(p) >= LANE and all(math.dist(p, q) >= gap for q in taken):
                 taken.append(p)
                 if len(taken) == count + 1:
                     return taken[1:]
     raise ValueError("no room for %d pads %g m apart" % (count, gap))
+
+
+
+def lane_dist(p, past=8.0):
+    """How far p is from the landing shots' lane: the line from the landing to the boss's start, on `past` beyond it."""
+    (ax, az), (bx, bz) = LANDING, BOSS_START
+    length = math.hypot(bx - ax, bz - az)
+    ux, uz = (bx - ax) / length, (bz - az) / length
+    t = max(0.0, min(length + past, (p[0] - ax) * ux + (p[1] - az) * uz))
+    return math.dist(p, (ax + ux * t, az + uz * t))
 
 
 PADS = pad_spots()

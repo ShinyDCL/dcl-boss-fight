@@ -158,7 +158,7 @@ export function SkillBar() {
             height: 96,
             margin: { left: 8, right: 8 },
             borderRadius: 16,
-            borderWidth: 5,
+            borderWidth: 3,
             borderColor: state.frame1,
             overflow: 'hidden'
           }}
@@ -169,7 +169,7 @@ export function SkillBar() {
           }}
         >
           <UiEntity
-            uiTransform={{ positionType: 'absolute', position: { bottom: 0, left: 0 }, width: '100%', height: state.shade1 }}
+            uiTransform={{ positionType: 'absolute', position: { bottom: 0, left: 0 }, width: '100%', borderRadius: 13, height: state.shade1 }}
             uiBackground={{ color: { r: 0.05, g: 0.02, b: 0.1, a: 0.75 } }}
           />
           <UiEntity {...timer1}>
@@ -187,7 +187,7 @@ export function SkillBar() {
             }}
             uiBackground={{ color: { r: 0.14, g: 0.08, b: 0.32, a: 1 } }}
           >
-            <Label uiTransform={{ width: 24, height: 24 }} value="<b>1</b>" fontSize={16} color={{ r: 1, g: 0.84, b: 0.3, a: 1 }} />
+            <Label uiTransform={{ width: '100%', height: '100%' }} textAlign="middle-center" value="<b>1</b>" fontSize={16} color={{ r: 1, g: 0.84, b: 0.3, a: 1 }} />
           </UiEntity>
         </UiEntity>
         <UiEntity
@@ -196,7 +196,7 @@ export function SkillBar() {
             height: 96,
             margin: { left: 8, right: 8 },
             borderRadius: 16,
-            borderWidth: 5,
+            borderWidth: 3,
             borderColor: state.frame2,
             overflow: 'hidden'
           }}
@@ -207,7 +207,7 @@ export function SkillBar() {
           }}
         >
           <UiEntity
-            uiTransform={{ positionType: 'absolute', position: { bottom: 0, left: 0 }, width: '100%', height: state.shade2 }}
+            uiTransform={{ positionType: 'absolute', position: { bottom: 0, left: 0 }, width: '100%', borderRadius: 13, height: state.shade2 }}
             uiBackground={{ color: { r: 0.05, g: 0.02, b: 0.1, a: 0.75 } }}
           />
           <UiEntity {...timer2}>
@@ -225,7 +225,7 @@ export function SkillBar() {
             }}
             uiBackground={{ color: { r: 0.14, g: 0.08, b: 0.32, a: 1 } }}
           >
-            <Label uiTransform={{ width: 24, height: 24 }} value="<b>2</b>" fontSize={16} color={{ r: 1, g: 0.84, b: 0.3, a: 1 }} />
+            <Label uiTransform={{ width: '100%', height: '100%' }} textAlign="middle-center" value="<b>2</b>" fontSize={16} color={{ r: 1, g: 0.84, b: 0.3, a: 1 }} />
           </UiEntity>
         </UiEntity>
         <UiEntity
@@ -234,7 +234,7 @@ export function SkillBar() {
             height: 96,
             margin: { left: 8, right: 8 },
             borderRadius: 16,
-            borderWidth: 5,
+            borderWidth: 3,
             borderColor: state.frame3,
             overflow: 'hidden'
           }}
@@ -245,7 +245,7 @@ export function SkillBar() {
           }}
         >
           <UiEntity
-            uiTransform={{ positionType: 'absolute', position: { bottom: 0, left: 0 }, width: '100%', height: state.shade3 }}
+            uiTransform={{ positionType: 'absolute', position: { bottom: 0, left: 0 }, width: '100%', borderRadius: 13, height: state.shade3 }}
             uiBackground={{ color: { r: 0.05, g: 0.02, b: 0.1, a: 0.75 } }}
           />
           <UiEntity {...timer3}>
@@ -263,7 +263,7 @@ export function SkillBar() {
             }}
             uiBackground={{ color: { r: 0.14, g: 0.08, b: 0.32, a: 1 } }}
           >
-            <Label uiTransform={{ width: 24, height: 24 }} value="<b>3</b>" fontSize={16} color={{ r: 1, g: 0.84, b: 0.3, a: 1 }} />
+            <Label uiTransform={{ width: '100%', height: '100%' }} textAlign="middle-center" value="<b>3</b>" fontSize={16} color={{ r: 1, g: 0.84, b: 0.3, a: 1 }} />
           </UiEntity>
         </UiEntity>
         <UiEntity
@@ -272,7 +272,7 @@ export function SkillBar() {
             height: 96,
             margin: { left: 8, right: 8 },
             borderRadius: 16,
-            borderWidth: 5,
+            borderWidth: 3,
             borderColor: { r: 0.14, g: 0.08, b: 0.32, a: 1 },
             overflow: 'hidden'
           }}
@@ -283,7 +283,7 @@ export function SkillBar() {
           }}
         >
           <UiEntity
-            uiTransform={{ positionType: 'absolute', position: { bottom: 0, left: 0 }, width: '100%', height: state.shade4 }}
+            uiTransform={{ positionType: 'absolute', position: { bottom: 0, left: 0 }, width: '100%', borderRadius: 13, height: state.shade4 }}
             uiBackground={{ color: { r: 0.05, g: 0.02, b: 0.1, a: 0.75 } }}
           />
           <UiEntity {...timer4}>
@@ -301,7 +301,7 @@ export function SkillBar() {
             }}
             uiBackground={{ color: { r: 0.14, g: 0.08, b: 0.32, a: 1 } }}
           >
-            <Label uiTransform={{ width: 24, height: 24 }} value="<b>4</b>" fontSize={16} color={{ r: 1, g: 0.84, b: 0.3, a: 1 }} />
+            <Label uiTransform={{ width: '100%', height: '100%' }} textAlign="middle-center" value="<b>4</b>" fontSize={16} color={{ r: 1, g: 0.84, b: 0.3, a: 1 }} />
           </UiEntity>
         </UiEntity>
       </UiEntity>

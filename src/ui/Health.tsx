@@ -41,11 +41,11 @@ export function Health() {
           width: 260,
           height: 34,
           borderRadius: 17,
-          borderWidth: 4,
+          borderWidth: 3,
           borderColor: { r: 0.14, g: 0.08, b: 0.32, a: 1 },
           overflow: 'hidden'
         },
-        uiBackground: { color: { r: 0.93, g: 0.9, b: 1, a: 1 } }
+        uiBackground: { color: { r: 1, g: 0.94, b: 0.97, a: 1 } }
       },
       active: { uiTransform: { display: 'none' } }
     },
@@ -61,10 +61,10 @@ export function Health() {
           alignItems: 'center',
           justifyContent: 'center',
           borderRadius: 22,
-          borderWidth: 4,
+          borderWidth: 3,
           borderColor: { r: 0.14, g: 0.08, b: 0.32, a: 1 }
         },
-        uiBackground: { color: { r: 1, g: 1, b: 1, a: 1 } }
+        uiBackground: { color: { r: 1, g: 0.94, b: 0.97, a: 1 } }
       },
       active: { uiTransform: { display: 'none' } }
     },

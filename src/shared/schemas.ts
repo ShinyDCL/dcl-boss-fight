@@ -4,7 +4,7 @@ import { AUTH_SERVER_PEER_ID } from '@dcl/sdk/network/message-bus-sync'
 
 /**
  * Synced, server-written state, split by how often it changes: the party on phase changes, the boss on every hit,
- * where the boss stands a few times a second while it moves, the shield's amps while it is up, the boss's attack as it
+ * where the boss stands a few times a second while it moves, the shield's hearts while it is up, the boss's attack as it
  * goes, the horde while it runs, the heartbeat every 2 s, one member per player in the party.
  * Reached by a static import from index.ts: defineComponent must run before the engine seals.
  */
@@ -24,26 +24,32 @@ export enum Phase {
   VICTORY = 6
 }
 
-/** The party is in the arena (players go there, and late joiners straight in). */
+/** The party is in the arena (its players go there). */
 export const inArenaPhase = (p: number) => p >= Phase.INTRO && p <= Phase.VICTORY
 export const isCombat = (p: number) => p === Phase.P1 || p === Phase.P2 || p === Phase.P3
-export const canJoin = (p: number) => p !== Phase.VICTORY
+/** whether a raid takes players stepping onto the launch pad (only before it goes: a later one is another raid) */
+export const canJoin = (p: number) => p === Phase.IDLE || p === Phase.COUNTDOWN
+
+/** how many raids (each its own party, boss and fight, in the one arena) can run at once; each player's client
+ * shows only their own raid's (and hides the other raids' players in the arena) */
+export const RAIDS = 3
 
 export const TIMING = {
   /** from the first player stepping onto the launch pad to the party going to the arena */
-  countdownMs: 10000,
+  countdownMs: 9000,
   /** a fight with nobody left in it ends after this long */
   emptyEndMs: 6000,
   /** a member the server no longer sees in the scene is dropped after this long */
   goneMs: 6000
 }
 
-/** The party (one, sync id SYNC.party). */
+/** A raid's party (sync id raidSync(SYNC.party, raid)). */
 export const Party = engine.defineComponent('boss::Party', {
+  raid: Schemas.Int,
   phase: Schemas.Int,
   /** server time the phase began (Int64: Date.now() is 13 digits) */
   phaseStartedAt: Schemas.Int64,
-  /** counts up with every countdown, so clients can tell one party from the next */
+  /** counts up with every countdown (across every raid), so clients can tell one party from the next */
   runId: Schemas.Int,
   /** the first strike (server time) */
   fightStartedAt: Schemas.Int64,
@@ -51,17 +57,23 @@ export const Party = engine.defineComponent('boss::Party', {
   goAt: Schemas.Int64
 })
 
-/** The boss (one, sync id SYNC.boss): its health, its shield, immune (while its horde is out). */
+/** A raid's boss (sync id raidSync(SYNC.boss, raid)): its health, its shield, immune (while its horde is out), its
+ * last push (shared/attacks.ts PUSH): when it burst (server time; 0 none yet) and where. */
 export const Boss = engine.defineComponent('boss::Boss', {
+  raid: Schemas.Int,
   hp: Schemas.Int,
   maxHp: Schemas.Int,
   shielded: Schemas.Boolean,
-  immune: Schemas.Boolean
+  immune: Schemas.Boolean,
+  pushAt: Schemas.Int64,
+  pushX: Schemas.Number,
+  pushZ: Schemas.Number
 })
 
-/** The boss's attack (one, sync id SYNC.attack): shared/attacks.ts Attack; kind 0 none. Its points grow while it
- * runs (the next wave's targets). */
+/** A raid's boss's attack (sync id raidSync(SYNC.attack, raid)): shared/attacks.ts Attack; kind 0 none. Its points
+ * grow while it runs (the next wave's targets). */
 export const BossAttack = engine.defineComponent('boss::BossAttack', {
+  raid: Schemas.Int,
   id: Schemas.Int,
   kind: Schemas.Int,
   at: Schemas.Int64,
@@ -70,17 +82,19 @@ export const BossAttack = engine.defineComponent('boss::BossAttack', {
   pts: Schemas.Array(Schemas.Number)
 })
 
-/** The boss's tornadoes (one, sync id SYNC.tornado): shared/tornado.ts Tornadoes; n 0 none. */
+/** A raid's tornadoes (sync id raidSync(SYNC.tornado, raid)): shared/tornado.ts Tornadoes; n 0 none. */
 export const Tornadoes = engine.defineComponent('boss::Tornadoes', {
+  raid: Schemas.Int,
   at: Schemas.Int64,
   until: Schemas.Int64,
   seed: Schemas.Int,
   n: Schemas.Int
 })
 
-/** The horde (one, sync id SYNC.horde): the evil keycaps the boss calls while it is immune; where each is (x, z) and
- * whether it is still up. */
+/** A raid's horde (sync id raidSync(SYNC.horde, raid)): the evil keycaps the boss calls while it is immune; where
+ * each is (x, z) and whether it is still up. */
 export const Horde = engine.defineComponent('boss::Horde', {
+  raid: Schemas.Int,
   active: Schemas.Boolean,
   xs: Schemas.Array(Schemas.Number),
   zs: Schemas.Array(Schemas.Number),
@@ -88,10 +102,11 @@ export const Horde = engine.defineComponent('boss::Horde', {
 })
 
 /**
- * Where the boss stands (one, sync id SYNC.bossPose): its centre (x, z world), which way it faces (degrees, 0
- * towards +z), whether it is walking, and who it chases (an address, lower case; '' nobody).
+ * Where a raid's boss stands (sync id raidSync(SYNC.bossPose, raid)): its centre (x, z world), which way it faces
+ * (degrees, 0 towards +z), whether it is walking, and who it chases (an address, lower case; '' nobody).
  */
 export const BossPose = engine.defineComponent('boss::BossPose', {
+  raid: Schemas.Int,
   x: Schemas.Number,
   z: Schemas.Number,
   face: Schemas.Number,
@@ -99,8 +114,10 @@ export const BossPose = engine.defineComponent('boss::BossPose', {
   target: Schemas.String
 })
 
-/** The shield's three heart amps (one, sync id SYNC.amps): up or not, each one's health, where they float (x, z). */
-export const Amps = engine.defineComponent('boss::Amps', {
+/** A raid's shield's three hearts (sync id raidSync(SYNC.bossHearts, raid)): up or not, each one's health, where they
+ * float (x, z). */
+export const BossHearts = engine.defineComponent('boss::BossHearts', {
+  raid: Schemas.Int,
   active: Schemas.Boolean,
   hp: Schemas.Array(Schemas.Int),
   maxHp: Schemas.Int,
@@ -110,9 +127,11 @@ export const Amps = engine.defineComponent('boss::Amps', {
 /** Server liveness and clock (one, sync id SYNC.heartbeat). */
 export const Heartbeat = engine.defineComponent('boss::Heartbeat', { at: Schemas.Int64 })
 
-/** One per player in the party (auto sync id; matched by `address`, lower case). */
+/** One per player in a raid's party (auto sync id; matched by `address`, lower case). */
 export const Member = engine.defineComponent('boss::Member', {
   address: Schemas.String,
+  /** which raid (0 .. RAIDS - 1) */
+  raid: Schemas.Int,
   name: Schemas.String,
   /** damage dealt to the boss this fight */
   damage: Schemas.Int,
@@ -123,8 +142,10 @@ export const Member = engine.defineComponent('boss::Member', {
   shieldUntil: Schemas.Int64
 })
 
-/** Explicit sync ids of the singletons. */
-export const SYNC = { heartbeat: 2, party: 3, boss: 4, amps: 5, bossPose: 6, attack: 7, horde: 8, tornado: 9 }
+/** Explicit sync ids of the singletons (each raid's: raidSync). */
+export const SYNC = { heartbeat: 2, party: 3, boss: 4, bossHearts: 5, bossPose: 6, attack: 7, horde: 8, tornado: 9 }
+/** raid r's sync id of one of its singletons (`id`: SYNC's) */
+export const raidSync = (id: number, r: number) => id + 10 * r
 
 if (isServer()) {
   const serverOnly = (value: { senderAddress: string }) =>
@@ -134,7 +155,7 @@ if (isServer()) {
   Member.validateBeforeChange(serverOnly)
   Boss.validateBeforeChange(serverOnly)
   BossPose.validateBeforeChange(serverOnly)
-  Amps.validateBeforeChange(serverOnly)
+  BossHearts.validateBeforeChange(serverOnly)
   BossAttack.validateBeforeChange(serverOnly)
   Horde.validateBeforeChange(serverOnly)
   Tornadoes.validateBeforeChange(serverOnly)

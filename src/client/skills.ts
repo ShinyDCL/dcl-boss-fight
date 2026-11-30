@@ -1,6 +1,6 @@
 import {
   engine, Entity, GltfContainer, InputAction, inputSystem, Material, MaterialTransparencyMode, MeshRenderer,
-  PointerEventType, PointerLock, PrimaryPointerInfo, Transform
+  PointerEventType, PointerLock, PrimaryPointerInfo, Transform, VisibilityComponent
 } from '@dcl/sdk/ecs'
 import { Color4, Quaternion, Vector3 } from '@dcl/sdk/math'
 
@@ -13,24 +13,23 @@ import { dropping } from './drop'
 import { amOut } from './health'
 import { floatText } from './fx'
 import { currentPlace } from './places'
-import { AIM, UV, skillFx } from './skillFx'
-import { boss, inParty, local, partyPhase } from './state'
+import { AIM, FX, UV, popIn, skillFx } from './skillFx'
+import { boss, bossPose, inParty, local, partyPhase } from './state'
 
 /**
  * The players' skills (shared/fight.ts SKILLS), each on its number key: press it and a warm white circle lies on
  * the floor where you look (up to its range from you), in a see-through warm white wall of light (Arena_WallAim);
- * click to cast it there (its key again, or right-click: never mind; another skill's key: aim that one instead). It
+ * click to cast it there (the circle and its wall stay there till it lands) (its key again, or right-click: never mind; another skill's key: aim that one instead). It
  * lands with its effects (src/client/skillFx.ts) - the server decides what it hit, shown to whoever cast it; other
  * players' skills show the same way. The Shield is not aimed: its key puts it up at once (src/client/shields.ts).
  * Their slots at the bottom of the screen (src/ui/SkillBar.tsx: their icons) show them cooling down.
  */
 
-const TEX = 'assets/scene/models/textures/fx_rings.png'
+const TEX = 'assets/scene/models/textures/' + FX.file
 const WALL = 'assets/scene/models/Arena_WallAim.glb'
 /** the wall of light's height round the aiming circle */
 const WALL_H = 0.9
 const FLOOR = ARENA.y + 0.07
-const HIDDEN = Vector3.create(ARENA.x, ARENA.y - 30, ARENA.z)
 /** the slots' outline when not aimed: the navy ink of the game's stickers */
 const INK = { r: 0.14, g: 0.08, b: 0.32, a: 1 }
 const KEYS = [InputAction.IA_ACTION_3, InputAction.IA_ACTION_4, InputAction.IA_ACTION_5, InputAction.IA_ACTION_6]
@@ -39,18 +38,25 @@ const SLOT_PX = 90
 /** the damage a skill did, floating up, in its colour (by kind: pink, blue, green) */
 const DAMAGE_COLORS = [Color4.create(1, 0.45, 0.5, 1), Color4.create(0.5, 0.8, 1, 1), Color4.create(0.45, 1, 0.45, 1)]
 
-/** the skill being aimed (SKILLS index), -1 none */
+/** the skill being aimed (SKILLS index), -1 none, and since when (its circle pops up) */
 let aiming = -1
+let aimedAt = 0
 const cooldown = SKILLS.map(() => 0)
 let aimCircle: Entity | null = null
 let aimWall: Entity | null = null
+/** whether the marker (the circle and its wall) shows, and till when it stays where a skill was cast (it lands
+ * then) */
+let markerShown = false
+let castUntil = 0
 const target = Vector3.create(ARENA.x, FLOOR, ARENA.z)
 
 /** The aiming circle: made up front, hidden, so its picture has loaded by the time it shows (a fresh one would show as
- * a blank white square for its first moments). */
+ * a blank white square for its first moments). Hidden, not moved out of the scene's bounds (its wall, moved there,
+ * sometimes stayed gone). */
 function makeCircle() {
   const e = engine.addEntity()
-  Transform.create(e, { position: HIDDEN, rotation: Quaternion.fromEulerDegrees(90, 0, 0) })
+  Transform.create(e, { position: Vector3.create(ARENA.x, FLOOR, ARENA.z), rotation: Quaternion.fromEulerDegrees(90, 0, 0) })
+  VisibilityComponent.create(e, { visible: false })
   MeshRenderer.setPlane(e, UV.target)
   const tex = Material.Texture.Common({ src: TEX })
   Material.setPbrMaterial(e, {
@@ -61,23 +67,33 @@ function makeCircle() {
   return e
 }
 
-/** The aiming circle's wall of light (radius 1, 1 m tall: scaled to the circle), made up front like the circle. */
+/** The aiming circle's wall of light (radius 1, 1 m tall: scaled to the circle), made up front and hidden like the
+ * circle. */
 function makeWall() {
   const e = engine.addEntity()
-  Transform.create(e, { position: HIDDEN })
+  Transform.create(e, { position: Vector3.create(ARENA.x, ARENA.y + 0.02, ARENA.z) })
   GltfContainer.create(e, { src: WALL, visibleMeshesCollisionMask: 0, invisibleMeshesCollisionMask: 0 })
+  VisibilityComponent.create(e, { visible: false })
   return e
+}
+
+function showMarker(on: boolean) {
+  if (!aimCircle || !aimWall || markerShown === on) return
+  markerShown = on
+  VisibilityComponent.createOrReplace(aimCircle, { visible: on })
+  VisibilityComponent.createOrReplace(aimWall, { visible: on })
 }
 
 function showCircle(kind: number, x: number, z: number) {
   if (!aimCircle || !aimWall) return
   const t = Transform.getMutable(aimCircle)
   t.position = Vector3.create(x, FLOOR, z)
-  const r = SKILLS[kind].radius
+  const r = SKILLS[kind].radius * popIn(Date.now() - aimedAt)
   t.scale = Vector3.create(r * 2, r * 2, 1)
   const w = Transform.getMutable(aimWall)
   w.position = Vector3.create(x, ARENA.y + 0.02, z)
   w.scale = Vector3.create(r, WALL_H, r)
+  showMarker(true)
 }
 
 /** Where the circle goes: where the view's middle meets the floor, no further from the player than the range. */
@@ -122,11 +138,11 @@ function canCast() {
 
 function stopAiming() {
   aiming = -1
-  if (aimCircle) Transform.getMutable(aimCircle).position = HIDDEN
-  if (aimWall) Transform.getMutable(aimWall).position = HIDDEN
+  if (Date.now() >= castUntil) showMarker(false)
 }
 
 function cast(kind: number) {
+  castUntil = Date.now() + SKILLS[kind].delayMs
   stopAiming()
   cooldown[kind] = SKILLS[kind].cooldownMs / 1000
   skillFx(kind, target.x, target.z)
@@ -149,10 +165,12 @@ function listen() {
   room.onMessage('skillLand', (d) => {
     // (its look plays on its own: skillFx; this is only what it did - nothing when it missed)
     if (currentPlace() !== 'arena') return
-    const up = Vector3.create(d.x, ARENA.y + 4, d.z)
+    // (over the panda's head when it was hit: lower down, the panda hid them)
+    const b = bossPose()
+    const up = d.hit ? Vector3.create(b.x, ARENA.y + 12, b.z) : Vector3.create(d.x, ARENA.y + 4, d.z)
     if (d.kills > 0) floatText(Vector3.create(d.x, ARENA.y + 2.5, d.z), d.kills + ' DOWN', Color4.create(1, 0.88, 0.3, 1), 5)
     if (d.hit === 2) floatText(up, boss()?.immune ? 'IMMUNE' : 'SHIELDED', Color4.create(0.75, 0.6, 1, 1), 4)
-    else if (d.dmg > 0) floatText(up, String(d.dmg), DAMAGE_COLORS[d.kind] ?? DAMAGE_COLORS[0], 7)
+    else if (d.dmg > 0) floatText(up, String(d.dmg), DAMAGE_COLORS[d.kind] ?? DAMAGE_COLORS[0], 12)
   })
 }
 
@@ -189,6 +207,8 @@ export function setupSkills() {
   engine.addSystem(function skillsSystem(dt: number) {
     for (let k = 0; k < cooldown.length; k++) cooldown[k] = Math.max(0, cooldown[k] - dt)
     drawBar()
+    // the marker of a cast skill goes as it lands
+    if (aiming < 0 && markerShown && Date.now() >= castUntil) showMarker(false)
     if (!canCast()) {
       if (aiming >= 0) stopAiming()
       return
@@ -198,7 +218,10 @@ export function setupSkills() {
       if (aiming === k) stopAiming()
       else if (cooldown[k] > 0) continue
       else if (SKILLS[k].shieldMs) raiseShield(k)
-      else aiming = k
+      else {
+        aiming = k
+        aimedAt = Date.now()
+      }
     }
     if (aiming >= 0 && inputSystem.isTriggered(InputAction.IA_SECONDARY, PointerEventType.PET_DOWN)) stopAiming()
     if (aiming < 0) return

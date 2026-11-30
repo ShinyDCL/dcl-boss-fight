@@ -10,7 +10,7 @@ import { Tornadoes as TornadoesC } from '../shared/schemas'
 import { TORNADO, Tornadoes, tornadoAt, tornadoRadius, tornadoSize } from '../shared/tornado'
 import { arenaLoaded, onArenaLoad, onArenaUnload } from './arena'
 import { currentPlace } from './places'
-import { serverNow } from './state'
+import { ofShownRaid, serverNow } from './state'
 
 /**
  * The boss's tornadoes as every client draws them (shared/tornado.ts; the server says when: server/attacks.ts): each
@@ -171,8 +171,7 @@ function slow(on: boolean) {
 }
 
 function current(): Tornadoes | null {
-  for (const [, w] of engine.getEntitiesWith(TornadoesC)) return w
-  return null
+  return ofShownRaid(engine.getEntitiesWith(TornadoesC))
 }
 
 export function setupTornado() {

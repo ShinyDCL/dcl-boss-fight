@@ -7,12 +7,12 @@ import { HP } from '../shared/attacks'
 import { Member } from '../shared/schemas'
 import { hudSlide } from './fightHud'
 import { leaveArena } from './places'
-import { local, serverNow } from './state'
+import { local, serverNow, shownRaid } from './state'
 
 /**
- * The party panel on the right of the screen during the fight, a white sticker in thick navy ink like the rest of the
- * HUD: "PARTY" and how many, then a row per player (the most damage first; you in pink): their name, their health (a
- * little bar; OUT while they sit one out) and the damage they have done; under it a LEAVE button (click it, then again
+ * The party panel on the right of the screen during the fight, a very light pink sticker in navy ink like the rest of the
+ * HUD: "PARTY" and how many, a line under it, then a row per player (the most damage first; you in pink): their name, their health (a
+ * little bar; OUT while they sit one out) and the damage they have done; over it a LEAVE button (click it, then again
  * to be sure) that takes you out of the party and back to the lobby. It slides in from the right with the boss's panel
  * (src/client/fightHud.ts hudSlide).
  *
@@ -24,7 +24,10 @@ const INK = Color4.create(0.14, 0.08, 0.32, 1)
 const PINK = Color4.create(1, 0.42, 0.74, 1)
 const WHITE = Color4.White()
 const DIM = Color4.create(0.42, 0.36, 0.6, 1)
-const LILAC = Color4.create(0.93, 0.9, 1, 1)
+/** the panel's very light pink */
+const LIGHT = Color4.create(1, 0.94, 0.97, 1)
+/** the line under the title */
+const LINE = Color4.create(0.97, 0.8, 0.9, 1)
 /** a row's health bar: its size, and its inside full (UI px) */
 const BAR = { w: 64, h: 14, inside: 60 }
 /** the panel's width, where it sits (UI px from the right, from the top), how far off the screen it goes, the most rows */
@@ -32,6 +35,8 @@ const W = 330
 const RIGHT = 26
 const TOP = 170
 const ROWS = 8
+/** each player's row's height */
+const ROW_H = 34
 /** a second click on LEAVE within this long leaves (ms) */
 const SURE_MS = 3000
 
@@ -50,7 +55,7 @@ function HpBar(props: { hp: number }) {
   return (
     <UiEntity
       uiTransform={{ width: BAR.w, height: BAR.h, borderRadius: BAR.h / 2, borderWidth: 2, borderColor: INK, overflow: 'hidden' }}
-      uiBackground={{ color: LILAC }}
+      uiBackground={{ color: LIGHT }}
     >
       <UiEntity
         uiTransform={{ width: Math.round((BAR.inside * props.hp) / HP.max), height: '100%' }}
@@ -63,7 +68,7 @@ function HpBar(props: { hp: number }) {
 function Row(props: { name: string; me: boolean; hp: number; out: boolean; damage: number; key?: string }) {
   const name = props.name.length > 14 ? props.name.slice(0, 13) + '.' : props.name
   return (
-    <UiEntity uiTransform={{ width: W - 32, height: 34, flexDirection: 'row', alignItems: 'center' }}>
+    <UiEntity uiTransform={{ width: W - 32, height: ROW_H, flexDirection: 'row', alignItems: 'center' }}>
       <Label
         value={props.me ? '<b>' + name + '</b>' : name}
         fontSize={17}
@@ -98,7 +103,9 @@ function PartyPanel() {
   if (k <= 0) return null
   const now = serverNow()
   const list: { name: string; me: boolean; hp: number; out: boolean; damage: number }[] = []
+  const r = shownRaid()
   for (const [, m] of engine.getEntitiesWith(Member)) {
+    if (m.raid !== r) continue
     list.push({
       name: m.name,
       me: m.address === local.address,
@@ -122,37 +129,16 @@ function PartyPanel() {
     >
       <UiEntity
         uiTransform={{
-          width: W,
-          height: 52 + rows.length * 34,
-          flexDirection: 'column',
-          alignItems: 'center',
-          padding: { top: 8 },
-          borderRadius: 20,
-          borderWidth: 5,
-          borderColor: INK
-        }}
-        uiBackground={{ color: WHITE }}
-      >
-        <UiEntity uiTransform={{ width: W - 32, height: 32, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-          <Label value="<b>PARTY</b>" fontSize={20} color={PINK} textAlign="middle-left" uiTransform={{ width: 150, height: 30 }} />
-          <Label value={'<b>' + list.length + '</b>'} fontSize={18} color={INK} textAlign="middle-right" uiTransform={{ width: 60, height: 30 }} />
-        </UiEntity>
-        {rows.map((r, i) => (
-          <Row key={'r' + i} {...r} />
-        ))}
-      </UiEntity>
-      <UiEntity
-        uiTransform={{
           width: sure ? 220 : 150,
           height: 44,
-          margin: { top: 10 },
+          margin: { bottom: 10 },
           borderRadius: 22,
-          borderWidth: 4,
+          borderWidth: 3,
           borderColor: INK,
           justifyContent: 'center',
           alignItems: 'center'
         }}
-        uiBackground={{ color: sure ? PINK : WHITE }}
+        uiBackground={{ color: sure ? PINK : LIGHT }}
         onMouseDown={onLeave}
       >
         <Label
@@ -161,6 +147,28 @@ function PartyPanel() {
           color={sure ? WHITE : INK}
           uiTransform={{ width: 210, height: 40 }}
         />
+      </UiEntity>
+      <UiEntity
+        uiTransform={{
+          width: W,
+          height: 60 + rows.length * ROW_H,
+          flexDirection: 'column',
+          alignItems: 'center',
+          padding: { top: 8 },
+          borderRadius: 20,
+          borderWidth: 3,
+          borderColor: INK
+        }}
+        uiBackground={{ color: LIGHT }}
+      >
+        <UiEntity uiTransform={{ width: W - 32, height: 32, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+          <Label value="<b>PARTY</b>" fontSize={20} color={PINK} textAlign="middle-left" uiTransform={{ width: 150, height: 30 }} />
+          <Label value={'<b>' + list.length + '</b>'} fontSize={18} color={INK} textAlign="middle-right" uiTransform={{ width: 60, height: 30 }} />
+        </UiEntity>
+        <UiEntity uiTransform={{ width: W - 32, height: 2, margin: { top: 4, bottom: 2 } }} uiBackground={{ color: LINE }} />
+        {rows.map((r, i) => (
+          <Row key={'r' + i} {...r} />
+        ))}
       </UiEntity>
     </UiEntity>
   )

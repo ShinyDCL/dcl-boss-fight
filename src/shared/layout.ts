@@ -20,14 +20,14 @@ export const KEYS = { pitch: 1.6, nx: 48, nz: 36, words: ['DECENTRALAND', 'GAMEO
 /**
  * the jump pads: their centres (arena-local x, z: placed at random, evenly spread, by asset_pipeline/models/
  * arena_layout.py), how far they reach, their top over the keys, the throw (`out`
- * sideways per 1 up, the way the player faces; impulse `mag`, a little over the boss-fight scene's 27) and how soon again
+ * sideways per 1 up, the way the player faces; impulse `mag`) and how soon again
  */
 export const PADS = {
   at: PAD_SPOTS,
   radius: 1.6,
   top: 0.18,
   out: 0.5,
-  mag: 29,
+  mag: 24,
   cooldownMs: 900
 }
 

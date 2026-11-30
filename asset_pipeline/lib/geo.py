@@ -548,6 +548,17 @@ def uv_point(bm, u, v):
     return bm
 
 
+def uv_into(bm, u0, v0, u1, v1, inset=0.004):
+    """The part's UVs (0..1) squeezed into a cell of an atlas. Any reaching past 0..1 (a face over its picture's edge)
+    stop `inset` (of the cell) inside it, so they never show the next cell's picture."""
+    uv = bm.loops.layers.uv.active
+    for f in bm.faces:
+        for l in f.loops:
+            u, v = (min(1 - inset, max(inset, c)) for c in l[uv].uv)
+            l[uv].uv = (u0 + u * (u1 - u0), v0 + v * (v1 - v0))
+    return bm
+
+
 def uv_fit(bm, axis="z", box=None):
     """Planar UVs fitted to the part's bounds (0..1): for decals and painted faces. axis z: seen from -z (the front)."""
     uv = bm.loops.layers.uv.active
@@ -635,6 +646,9 @@ class Model:
         if mats.is_swatch(mat):
             uv_point(bm, *paint.swatch_uv(mat))
             mat = "Glow" if mat.startswith("glow_") else "Flat"
+        elif mat in mats.ATLAS:
+            mat, cell = mats.ATLAS[mat]
+            uv_into(bm, *cell)
         self.parts.append((bm, mat))
         if outline > 0:
             self.parts.append((outline_shell(bm, outline), "Ink"))

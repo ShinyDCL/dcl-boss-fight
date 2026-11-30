@@ -4,16 +4,18 @@ import {
 import { Color3, Vector3 } from '@dcl/sdk/math'
 
 import { arenaLoaded, onArenaLoad, onArenaUnload } from './arena'
-import { keyBusy, keyTile } from './floor'
+import { keyBusy, keySunk, keyTile } from './floor'
 import { LIT_GLOW, candyColor, keyLook } from './keyLook'
 import { TILE } from '../shared/attacks'
 import { ARENA, KEYS, PADS, keyCell, keyCentre } from '../shared/layout'
+import { Member } from '../shared/schemas'
+import { myRaid } from './state'
 
 /**
  * The arena's keyboard answers the feet: the keys under and right round anyone on it light up, together, in a colour
  * that runs smoothly through the candy colours as time goes by (never red: the boss's danger colour), and when they step off, the key dims in a few steps back to the plain
- * key, leaving a fading trail behind a runner. Every client draws it for every avatar it sees, from their positions,
- * so nothing is sent.
+ * key, leaving a fading trail behind a runner. Every client draws it for the local player and the others in their raid
+ * (not the other raids' players in the arena: they are hidden), from their positions, so nothing is sent.
  *
  * The floor's keys are merged into one model per tile of 3 x 3 keys, so a lit key is a copy of a key (Arena_KeyLit,
  * a hair larger all round) laid over it, from a pool made while the arena is loaded, put on the key's tile so it shakes
@@ -307,7 +309,8 @@ function update(l: Lit, now: number) {
 
 /**
  * The jump pads: standing on one throws the local player up and a little the way they face (PADS.out sideways per 1
- * up), off the pad. Only from standing on it (its top PADS.top over the keys): never while in the air above it.
+ * up), off the pad. Only from standing on it (its top PADS.top over the keys): never while in the air above it, nor
+ * once its tile has started to drop away in a collapse.
  */
 function pads(now: number) {
   const tr = Transform.getOrNull(engine.PlayerEntity)
@@ -318,6 +321,8 @@ function pads(now: number) {
   for (let i = 0; i < PADS.at.length; i++) {
     const [px, pz] = PADS.at[i]
     if (Math.hypot(p.x - (ARENA.x + px), p.z - (ARENA.z + pz)) > PADS.radius) continue
+    const cell = keyCell(px, pz)
+    if (cell && keySunk(cell.c, cell.r)) continue
     if (now < (padReadyAt.get(i) ?? 0)) continue
     padReadyAt.set(i, now + PADS.cooldownMs)
     const f = Vector3.rotate(Vector3.Forward(), tr.rotation)
@@ -383,7 +388,11 @@ function keysSystem(dt: number) {
   if (!arenaLoaded() || copies.length === 0) return
   const now = Date.now()
   let me = false
+  const r = myRaid()
+  const mine = new Set<string>()
+  for (const [, m] of engine.getEntitiesWith(Member)) if (m.raid === r) mine.add(m.address)
   for (const [e, id] of engine.getEntitiesWith(PlayerIdentityData)) {
+    if (e !== engine.PlayerEntity && !mine.has(id.address.toLowerCase())) continue
     const tr = Transform.getOrNull(e)
     if (!tr) continue
     if (e === engine.PlayerEntity) me = true

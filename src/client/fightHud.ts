@@ -9,7 +9,7 @@ import { state as horde } from '../ui/HordeHud'
 import { state as bar } from '../ui/SkillBar'
 import { dropping } from './drop'
 import { currentPlace } from './places'
-import { amps, boss, inParty, party } from './state'
+import { bossHearts, boss, inParty, ofShownRaid, party } from './state'
 
 /**
  * Drives the fight's HUD: the boss's panel (src/ui/FightHud.tsx: its health, the phases' pips) sliding down as the
@@ -22,22 +22,24 @@ import { amps, boss, inParty, party } from './state'
 
 /** the boss's panel's place (UI px from the top) shown and put away, its height; the skill slots' and health bar's place
  * (from the bottom) shown and put away; how fast they slide (per second) */
-const PANEL = { top: 24, away: -130, h: 104 }
+const PANEL = { top: 24, away: -110, h: 84 }
 const SLOTS = { bottom: 36, away: -150 }
 const HEALTH = { bottom: 146, away: -60 }
 const SLIDE = 7
 /** the horde's panel's height, and the gap under the panel it comes out from */
-const HORDE_H = 76
-const GAP = 8
+const HORDE_H = 61
+const GAP = 6
 /** the health bar's inside width, the horde's bar's */
-const BAR_PX = 628
-const HORDE_PX = 412
+const BAR_PX = 504
+const HORDE_PX = 330
 const ANNOUNCE_MS = 3200
 /** an announcement's sticker colour and its text's by tone: info, phase, shield, good */
 const INK = { r: 0.14, g: 0.08, b: 0.32, a: 1 }
 const WHITE = { r: 1, g: 1, b: 1, a: 1 }
+/** the panels' very light pink */
+const LIGHT = { r: 1, g: 0.94, b: 0.97, a: 1 }
 const TONES = [
-  { bg: WHITE, text: INK },
+  { bg: LIGHT, text: INK },
   { bg: { r: 1, g: 0.42, b: 0.74, a: 1 }, text: WHITE },
   { bg: { r: 0.72, g: 0.6, b: 1, a: 1 }, text: WHITE },
   { bg: { r: 1, g: 0.88, b: 0.3, a: 1 }, text: INK }
@@ -60,7 +62,7 @@ export function showAnnounce(text: string, sub: string, tone: number) {
   const t = TONES[tone] ?? TONES[0]
   announce.text = text
   announce.sub = sub
-  announce.height = sub ? 96 : 70
+  announce.height = sub ? 77 : 56
   announce.bg = t.bg
   announce.color = t.text
   announce.hidden = false
@@ -85,7 +87,7 @@ const DANGER = { r: 1, g: 0.23, b: 0.42, a: 1 }
 /** What must be taken out now, if anything: its name and colour, how many are down of how many, and how much of it
  * is left (0..1: the hearts' health, the keycaps still up). */
 function objective() {
-  const a = amps()
+  const a = bossHearts()
   if (a && a.active && a.hp.length) {
     let down = 0
     let left = 0
@@ -95,13 +97,11 @@ function objective() {
     }
     return { title: 'THE HEARTS', color: PINK, down, total: a.hp.length, left: left / (Math.max(1, a.maxHp) * a.hp.length) }
   }
-  for (const [, h] of engine.getEntitiesWith(Horde)) {
-    if (!h.active || !h.alive.length) return null
-    let up = 0
-    for (const v of h.alive) if (v) up++
-    return { title: 'THE HORDE', color: DANGER, down: h.alive.length - up, total: h.alive.length, left: up / h.alive.length }
-  }
-  return null
+  const h = ofShownRaid(engine.getEntitiesWith(Horde))
+  if (!h || !h.active || !h.alive.length) return null
+  let up = 0
+  for (const v of h.alive) if (v) up++
+  return { title: 'THE HORDE', color: DANGER, down: h.alive.length - up, total: h.alive.length, left: up / h.alive.length }
 }
 
 export function setupFightHud() {
@@ -127,7 +127,7 @@ export function setupFightHud() {
     if (h) {
       horde.title = h.title
       if (horde.color !== h.color) horde.color = h.color
-      horde.count = h.down + ' / ' + h.total + ' DOWN'
+      horde.count = h.down + ' / ' + h.total + ' DESTROYED'
       horde.leftPx = Math.round(HORDE_PX * h.left)
     }
     // the announcement, out from under them (once the panel is in place)
