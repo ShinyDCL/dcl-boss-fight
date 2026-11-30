@@ -203,7 +203,7 @@ def model_textures():
         "grille": grille(256),
         "eye": panda_eye(),
         # the boss's evil eyes and its belly heart side by side (one material: mats.ATLAS)
-        "boss_face": np.concatenate([boss_eye(), heart_core(512)], axis=1),
+        "boss_face": face_atlas(),
         "cloud": cloud_grad(),
         "stickers": sticker_atlas(),
         "swirl": swirl(512),
@@ -635,6 +635,26 @@ def fx_atlas():
         else:
             img[y:y + h, x:x + w] = pic
     return img
+
+
+# The boss's face atlas (boss_face.jpg: its evil eye and its belly heart side by side, FACE_CELL square each, on one
+# material: mats.ATLAS): each picture inside a gutter of its own edges (FACE_PAD), so a sample just past it (its rim, a
+# smaller mip level, the JPEG's blocks) never picks up the other's colour.
+FACE_CELL = 512
+FACE_PAD = 32
+
+
+def face_atlas():
+    s = FACE_CELL - 2 * FACE_PAD
+    p = ((FACE_PAD, FACE_PAD), (FACE_PAD, FACE_PAD), (0, 0))
+    return np.concatenate([np.pad(boss_eye(s), p, mode="edge"), np.pad(heart_core(s), p, mode="edge")], axis=1)
+
+
+def face_cell_uv(i):
+    """Picture i (0 the eye, 1 the heart) of the face atlas, inside its gutter, as Blender UVs (u0, v0, u1, v1)."""
+    w = 2 * FACE_CELL
+    return ((i * FACE_CELL + FACE_PAD) / w, FACE_PAD / FACE_CELL, ((i + 1) * FACE_CELL - FACE_PAD) / w,
+            1 - FACE_PAD / FACE_CELL)
 
 
 def heart_core(size=256):

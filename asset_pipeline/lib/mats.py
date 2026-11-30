@@ -54,8 +54,8 @@ DEFS = {
 # Parts painted for a picture that sits in an atlas: material name -> (the atlas's material, its cell as UVs u0, v0,
 # u1, v1): the part's UVs (0..1) are squeezed into the cell (geo.Model.add).
 ATLAS = {
-    "EyeEvil": ("BossFace", (0.0, 0.0, 0.5, 1.0)),
-    "Heart": ("BossFace", (0.5, 0.0, 1.0, 1.0)),
+    "EyeEvil": ("BossFace", paint.face_cell_uv(0)),
+    "Heart": ("BossFace", paint.face_cell_uv(1)),
     "WallDanger": ("FxAtlas", paint.fx_cell_uv("wall_danger")),
     "WallAim": ("FxAtlas", paint.fx_cell_uv("wall_aim")),
 }

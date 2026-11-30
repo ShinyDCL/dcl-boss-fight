@@ -215,7 +215,7 @@ def rest_pose():
 def mix(a, b, w):
     """Two poses blended (w: how much of b): turns scaled and stacked, shifts and sizes in between."""
     out = {}
-    for n in set(a) | set(b):
+    for n in sorted(set(a) | set(b)):     # (in order: the same clips, keyed the same, every build)
         pa, pb = a.get(n, {}), b.get(n, {})
         la, lb = Vector(pa.get("loc", (0, 0, 0))), Vector(pb.get("loc", (0, 0, 0)))
         sa, sb = Vector(pa.get("scale", (1, 1, 1))), Vector(pb.get("scale", (1, 1, 1)))
