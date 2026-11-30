@@ -2,14 +2,14 @@
   "ecs7": true,
   "runtimeVersion": "7",
   "display": {
-    "title": "SDK7 Scene Template",
-    "description": "template scene with SDK7",
-    "navmapThumbnail": "images/scene-thumbnail.png",
+    "title": "Megapaw",
+    "description": "Team up and take down Megapaw, a giant panda boss, on a keyboard dance floor in the sky.",
+    "navmapThumbnail": "images/thumbnail.jpg",
     "favicon": "favicon_asset"
   },
-  "owner": "",
+  "owner": "Shiny",
   "contact": {
-    "name": "SDK",
+    "name": "Shiny",
     "email": ""
   },
   "main": "bin/index.js",
