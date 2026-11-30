@@ -15,23 +15,27 @@ and laces; a piece of its own, as each leg is) all the foot (it stays whole as t
 blended between their bones by how close each is (its distance from the bone's line, less the limb's thickness
 there), so a knee, an elbow or the spine bends smoothly. The ink outlines follow the same bones.
 
-The clips (32 frames a second; at the music's 128 BPM a beat is 15 frames):
-- Dance: 8 beats, looping. A knee bounce on every beat (down on the beat, hips dipping, head nodding) all through;
-  beats 1-4 a side-to-side groove (the weight shifting every two beats) with fist pumps, left then right; beats 5-8
-  both arms up in a V swaying with the hips twisting, hands waving; gliding from one to the other in half a beat
+The clips (32 frames a second; the dances in time with the music, 125 BPM: a beat is 15.36 frames; the Walk's
+beat 15 frames, 128 BPM):
+- Jump: its dance (standing still in a fight), 8 beats, looping: a rave jump on every beat, landing in a crouch: a
+  fist pumping up on each jump (the right, then the left) for 4 beats, then both arms up waving
 - Walk: a heavy, waddling stomp, one step every two beats (its left foot down on the first, its right on the
   third), each 2.2 m: the hips rocking over the planted foot and dipping as it lands, the swinging leg lifted high at
   the knee, the sneakers kept flat, the arms swinging against the legs, the head bobbing and kept level, the tail
   wiggling; looping (the scene plays it while the server walks it at shared/fight.ts CHASE.speed)
 - Defeat: the head spinning round, the arms flung up (the scene then pops it)
-- Shuffle: its glitter strike's dance, 4 beats, looping: a running-man shuffle, a knee up every beat while the
-  other foot slides back, the arms pumping
+- Shuffle: a dance in the keyboard's collapse (or the Robot), 4 beats, looping: a hopping running-man shuffle, up off the floor between
+  beats with a knee up while the other foot slides back, landing on each beat, the arms pumping
 - Spin: a chunky ballerina on its left leg, the right one tucked up at the knee (a passe), the arms up and rounded in
   over its head (wide: its head is big), bobbing; looping (the scene turns it round)
 - Slam: its paw slam, once (0.9 s, shared/attacks.ts ATK.slam): the arms up over its head leaning back (0.33 s), then
   bent right over, the arms stretching out long and the paws (swelling) slammed down on the floor far in front of
   it (0.1 s), held, and back up
 - SlamWide: the same, the paws slammed down far out to either side of it
+- Stand: standing straight, still (as it glitches)
+- Robot: the other dance in the collapse, 8 beats, looping: stiff, a new pose snapped into on every beat (boxy arms, arms out with
+  the forearms hanging, an arm pointing, the body turning in steps, the head ticking round), the knees popping as
+  each locks in
 """
 import math
 
@@ -44,7 +48,8 @@ import geo as G
 
 NAME = "Boss"
 FPS = 32
-BEAT = 15             # frames a beat (128 BPM)
+BEAT = 15             # frames a beat of the Walk (128 BPM)
+MUSIC_BEAT = FPS * 60 / 125     # frames a beat of the music (125 BPM): the dances'
 SIDES = (("Left", 1), ("Right", -1))
 ANKLE_Y = -6.95       # where the leg goes into the sneaker
 SNEAKER_Y = -6.6      # below this (off the body's middle) the sneaker: all the foot's
@@ -102,7 +107,7 @@ def nearest(v, segs):
 def body_bones(v, segs):
     """The body's weights: each sneaker all its foot, each sock all its leg, the rest by nearness."""
     m = from_b(v)
-    if abs(m.x) > 0.3 and m.y < SOCK[1] + 0.6:
+    if m.y < SOCK[1] + 0.6:          # (only the legs and sneakers reach down here; the socks' inner sides nearly to x 0)
         side = "Left" if m.x > 0 else "Right"
         r = math.hypot(abs(m.x) - 1.75, m.z - 0.1)
         if abs(math.hypot(r - SOCK[0], m.y - SOCK[1]) - SOCK[2]) < 0.14:
@@ -228,44 +233,6 @@ def legs_bend(p, dip, extra=None):
         p[side + "Foot"] = {"rot": [(X, 16 * dip)]}
 
 
-def dance(f):
-    b = f / BEAT                                  # beats, 0..8
-    dip = 0.5 + 0.5 * math.cos(math.tau * b)      # 1 on the beat: knees bent, hips down
-    half = math.pi * b / 2                        # once round every 4 beats
-    shift = math.sin(half)                        # the weight on the left (1, beat 1) / right (-1, beat 3)
-    # beats 1-4: the groove and fist pumps
-    a = rest_pose()
-    a["Hips"] = {"loc": (-0.4 * shift, 0, -0.35 * dip), "rot": [(Y, -5 * shift)]}
-    a["Spine"] = {"rot": [(Y, 4 * shift), (Z, 5 * shift)]}
-    a["Spine1"] = {"rot": [(Y, 3 * shift)]}
-    a["Head"] = {"rot": [(X, -9 * dip), (Y, 6 * shift)]}
-    legs_bend(a, dip, {s: [(Y, 5 * shift)] for s, _ in SIDES})
-    for side, _ in SIDES:
-        o = out_sign(side)
-        # the left fist pumps over beats 1-2, the right over 3-4 (up on the beat between)
-        k = b % 4 if side == "Left" else (b + 2) % 4
-        pump = math.sin(math.pi * k / 2) ** 2 if k < 2 else 0.0
-        a[side + "Arm"] = {"rot": [(X, 75 * pump + 12 * dip * pump - 8 * (1 - pump)), (Y, o * 12 * pump)]}
-        a[side + "ForeArm"] = {"rot": [(X, 55 * pump)]}
-        a[side + "Hand"] = {"rot": [(X, 10 * pump)]}
-    # beats 5-8: arms up in a V, swaying, the hips twisting
-    c = rest_pose()
-    c["Hips"] = {"loc": (0, 0, -0.35 * dip), "rot": [(Z, 14 * shift)]}
-    c["Spine"] = {"rot": [(Z, -6 * shift), (Y, 3 * shift)]}
-    c["Spine1"] = {"rot": [(Y, 4 * shift)]}
-    c["Head"] = {"rot": [(X, -10 * dip), (Y, 8 * shift)]}
-    legs_bend(c, dip, {s: [(Z, -14 * shift)] for s, _ in SIDES})
-    for side, _ in SIDES:
-        o = out_sign(side)
-        c[side + "Arm"] = {"rot": [(Y, o * 120 + 12 * shift)]}   # up and out in a V (more: into the head)
-        c[side + "ForeArm"] = {"rot": [(Y, o * 8)]}
-        c[side + "Hand"] = {"rot": [(Y, 22 * math.sin(math.pi * b))]}
-    w = smooth((b - 3.5) / 0.5) if b < 6 else smooth((8 - b) / 0.5)
-    p = mix(a, c, w)
-    p["Tail"] = {"rot": [(Z, 20 * math.sin(math.pi * b))]}
-    return p
-
-
 def walk(f):
     """The stomp: s goes once round over two steps (4 beats); the left foot plants at s = 0, the right at pi."""
     s = math.tau * f / (4 * BEAT)
@@ -307,13 +274,18 @@ def defeat(f, last):
 
 
 def shuffle(f):
-    """A running-man shuffle, one step a beat: a knee lifting high while the other foot slides back, the hips dipping on
-    every step, the arms pumping against the legs, the body leaning in a little."""
-    b = f / BEAT                                   # beats, 0..4
+    """A running-man shuffle, one hopping step a beat: up off the floor between beats (a knee lifting high while the
+    other foot slides back) and landing on each in a dip, the arms pumping against the legs, the body leaning in a
+    little."""
+    b = f / MUSIC_BEAT                             # beats, 0..4
     step = math.sin(math.pi * b)                   # + the left knee up, - the right
     dip = 0.5 + 0.5 * math.cos(math.tau * b)       # 1 on each beat: down
+    air = math.sin(math.pi * min(1.0, max(0.0, (b % 1 - 0.12) / 0.76))) ** 0.7     # the hop, landing on the beat
+    bend = 6 + 24 * dip                            # the standing knee, bent most landing on the beat
+    # (the standing thigh back 12 degrees: how far the hips must come down for its foot to stay on the floor)
+    sink = 1.95 - 1.3 * math.cos(math.radians(bend - 12)) - 0.65 * math.cos(math.radians(bend + 12))
     p = rest_pose()
-    p["Hips"] = {"loc": (0.12 * step, 0, -0.28 * dip), "rot": [(Z, 6 * step)]}
+    p["Hips"] = {"loc": (0.12 * step, 0, -sink + 1.4 * air), "rot": [(Z, 6 * step)]}
     p["Spine"] = {"rot": [(X, -6), (Z, -5 * step)]}
     p["Spine1"] = {"rot": [(Y, 3 * step)]}
     p["Head"] = {"rot": [(X, -8 * dip), (Y, -4 * step)]}
@@ -322,9 +294,10 @@ def shuffle(f):
         o = out_sign(s_name)
         lift = max(0.0, step * k)
         plant = 1 - lift
-        p[s_name + "UpLeg"] = {"rot": [(X, 55 * lift - 12 * plant + 10 * dip * plant)]}
-        p[s_name + "Leg"] = {"rot": [(X, -75 * lift - 18 * dip * plant)]}
-        p[s_name + "Foot"] = {"rot": [(X, 20 * lift + 8 * dip * plant)]}
+        # the standing leg sliding back, its foot flat (toes down in the air), the other's knee up
+        p[s_name + "UpLeg"] = {"rot": [(X, 55 * lift + (bend - 12) * plant)]}
+        p[s_name + "Leg"] = {"rot": [(X, -75 * lift - 2 * bend * plant)]}
+        p[s_name + "Foot"] = {"rot": [(X, 20 * lift + (12 + bend - 18 * air) * plant)]}
         p[s_name + "Arm"] = {"rot": [(X, 10 - 28 * step * k), (Y, o * 8)]}
         p[s_name + "ForeArm"] = {"rot": [(X, 75)]}
         p[s_name + "Hand"] = {"rot": [(X, 5)]}
@@ -353,6 +326,93 @@ def spin(f):
         p[s_name + "Arm"] = {"rot": [(X, 10), (Y, o * (108 + 4 * bob))]}
         p[s_name + "ForeArm"] = {"rot": [(Y, o * 45)]}
         p[s_name + "Hand"] = {"rot": [(Y, o * 15)]}
+    return p
+
+
+def squat(p, bend, spread=0.0, tilt=0.0):
+    """Both legs bent by `bend` degrees, feet flat (thighs forwards, shins back twice as far, feet back again), spread
+    out by `spread` degrees (the feet turned back flat), their thighs turned back by `tilt` (the hips' own forward
+    tilt, so the legs keep straight under it). How far down the hips must go for the feet to stay on the floor."""
+    for side, _ in SIDES:
+        o = out_sign(side)
+        p[side + "UpLeg"] = {"rot": [(Y, o * spread), (X, bend + tilt)]}
+        p[side + "Leg"] = {"rot": [(X, -2 * bend)]}
+        p[side + "Foot"] = {"rot": [(X, -bend), (Y, -o * spread), (X, 2 * bend)]}
+    t = math.radians(-tilt)
+    # the hip joints sit 0.6 above the hips' pivot and 0.1 behind it: tilting forwards lowers them (the hips go down
+    # less)
+    socket = 0.6 - (-0.1 * math.sin(t) + 0.6 * math.cos(t))
+    return -socket + 1.95 * (1 - math.cos(math.radians(spread)) * math.cos(math.radians(bend)))
+
+
+def robot_pose(i):
+    """The robot's pose on beat i (0..7): its arms boxy (bent at right angles, forearms forwards), out with the
+    forearms hanging (bent at right angles), pointing or down, the body and head turned in steps."""
+    box, post, point, down = "box", "out", "point", "down"
+    # (left arm, right arm, body turn, head turn, head tilt, crouch)
+    seq = [(box, box, 0, 0, 0, 0.3), (box, box, 30, 20, 0, 0.3), (post, box, 30, 0, 0, 0.3),
+           (post, post, 0, 0, 12, 0.5), (box, point, -30, -25, 0, 0.3), (box, post, -30, 0, 0, 0.3),
+           (down, down, 0, 0, -10, 0.6), (post, post, 0, 15, 0, 0.3)][i % 8]
+    p = rest_pose()
+    drop = squat(p, 40 * seq[5])
+    p["Hips"] = {"loc": (0, 0, -drop), "rot": [(Z, seq[2] * 0.4)]}
+    p["Spine"] = {"rot": [(Z, seq[2] * 0.6)]}
+    p["Head"] = {"rot": [(Z, seq[3]), (Y, seq[4])]}
+    for side, arm in (("Left", seq[0]), ("Right", seq[1])):
+        o = out_sign(side)
+        if arm == box:
+            p[side + "Arm"] = {"rot": [(X, -10), (Y, o * 20)]}
+            p[side + "ForeArm"] = {"rot": [(X, 90)]}
+        elif arm == post:
+            p[side + "Arm"] = {"rot": [(Y, o * 85), (X, 10)]}
+            p[side + "ForeArm"] = {"rot": [(Y, -o * 90)]}
+        elif arm == point:
+            p[side + "Arm"] = {"rot": [(X, 88), (Y, o * 10)]}
+        else:
+            p[side + "Arm"] = {"rot": [(Y, o * 35)]}
+            p[side + "ForeArm"] = {"rot": [(Y, -o * 80)]}
+        p[side + "Hand"] = {"rot": [(X, -10)]}
+    return p
+
+
+def robot(f):
+    b = f / MUSIC_BEAT                             # beats, 0..8
+    i = min(7, int(b))
+    k = (b - i) / 0.22                             # snapped into each pose over a fifth of a beat, then held
+    p = mix(robot_pose(i - 1 if i else 7), robot_pose(i), smooth(k))
+    # the knees popping as it locks in (down and back up), the body shaking for a moment
+    jolt = math.sin(math.pi * min(1.0, max(0.0, (k - 1) / 1.2)))
+    p["Hips"]["loc"] = tuple(Vector(p["Hips"]["loc"]) + Vector((0, 0, -0.12 * jolt)))
+    p["Spine1"] = {"rot": [(Y, 2.5 * jolt * math.sin(b * 60))]}
+    p["Tail"] = {"rot": [(Z, 25 if i % 2 else -25)]}
+    return p
+
+
+def jump(f):
+    b = f / MUSIC_BEAT                             # beats, 0..8
+    k = b % 1
+    air = math.sin(math.pi * min(1.0, max(0.0, (k - 0.1) / 0.8))) ** 0.7     # up off the floor between beats
+    crouch = math.exp(-(k / 0.16) ** 2) + math.exp(-((1 - k) / 0.16) ** 2)
+    hands = smooth((b - 3.6) / 0.5) if b < 6 else smooth((8.2 - b) / 0.5)   # both arms up waving (beats 5-8)
+    p = rest_pose()
+    bend = 40 * crouch + 22 * air
+    drop = squat(p, bend)
+    for side, _ in SIDES:
+        p[side + "Foot"] = {"rot": [(X, bend - 20 * air)]}     # the toes pointing down in the air
+    p["Hips"] = {"loc": (0, 0, -drop + 1.8 * air)}
+    p["Spine"] = {"rot": [(X, -10 * crouch + 4 * air)]}
+    p["Head"] = {"rot": [(X, -14 * crouch + 10 * air)]}
+    p["Tail"] = {"rot": [(X, 30 * air - 15 * crouch)]}
+    fist = "Right" if (b % 2) < 1 else "Left"      # the fist pumping on this jump
+    wave = math.sin(math.pi * b)
+    for side, _ in SIDES:
+        o = out_sign(side)
+        pump = air if side == fist else 0.0
+        one = {"Arm": [(X, 20 - 20 * crouch + 15 * pump), (Y, o * (12 + 100 * pump))],
+               "ForeArm": [(X, 70 - 40 * pump), (Y, o * 20 * pump)], "Hand": [(X, 10)]}
+        both = {"Arm": [(Y, o * (115 + 8 * air)), (X, 10)], "ForeArm": [(Y, o * 15)], "Hand": [(Y, 25 * wave)]}
+        for part in ("Arm", "ForeArm", "Hand"):
+            p[side + part] = mix({"x": {"rot": one[part]}}, {"x": {"rot": both[part]}}, hands)["x"]
     return p
 
 
@@ -429,19 +489,27 @@ def key(rig, frame, pose, prev):
             pb.keyframe_insert(path, frame=frame)
 
 
+def music_frames(beats):
+    """The frames of a clip `beats` of the music long: each whole one, and the last exactly (between two)."""
+    n = beats * MUSIC_BEAT
+    return list(range(0, math.ceil(n))) + [n]
+
+
 def clips(rig):
     scene = bpy.context.scene
     scene.render.fps = FPS
     rig.animation_data_create()
     last = round(2.3 * FPS)
     slam_last = round(SLAM_MS[-1] * FPS / 1000)
-    for name, frames, fn in (("Dance", range(0, 8 * BEAT + 1), dance),
+    for name, frames, fn in (("Jump", music_frames(8), jump),
                              ("Walk", range(0, 4 * BEAT + 1), walk),
                              ("Defeat", range(0, last + 1), lambda f: defeat(f, last)),
-                             ("Shuffle", range(0, 4 * BEAT + 1), shuffle),
+                             ("Shuffle", music_frames(4), shuffle),
                              ("Spin", range(0, FPS + 1), spin),
                              ("Slam", range(0, slam_last + 1), lambda f: slam(f, "front")),
-                             ("SlamWide", range(0, slam_last + 1), lambda f: slam(f, "wide"))):
+                             ("SlamWide", range(0, slam_last + 1), lambda f: slam(f, "wide")),
+                             ("Robot", music_frames(8), robot),
+                             ("Stand", range(0, 2), lambda f: rest_pose())):
         act = bpy.data.actions.new(name)
         act.use_fake_user = True
         slot = act.slots.new("OBJECT", NAME)

@@ -17,9 +17,11 @@ import { bossHearts, boss, bossPose, party } from './state'
  * Megapaw from moment to moment, drawn by every client from the synced fight. The panda is one rigged model
  * (asset_pipeline/models/boss_rig.py) and its moves are clips in it, played here. It stands where the server has it
  * (glided there smoothly), facing the way it does, and stomps after the player it chases with its Walk (played as fast
- * as it goes: its feet keep up with the floor); standing, it dances; attacking, it does the attack's move
- * (src/client/attackFx.ts attackLook: its glitter dance, its spin, each slam from its start, gone while it glitches
- * and then at once where it is back, never gliding there); beaten it spins its head, flings up its arms, swells and
+ * as it goes: its feet keep up with the floor; between attacks and in those it walks through, shared/attacks.ts
+ * WALKS);
+ * standing, it dances (its Jump); some attacks have their own move (src/client/attackFx.ts attackLook: a dance on its
+ * stage in the collapse, its spin, each slam from its start, standing straight while it glitches, gone and then at
+ * once where it is back, never gliding there); beaten it spins its head, flings up its arms, swells and
  * bursts into confetti. Headphones-on puts an energy shield round it (a honeycomb
  * bubble) with three big hearts floating round the floor holding it up (src/client/links.ts ties them to it).
  *
@@ -28,12 +30,15 @@ import { bossHearts, boss, bossPose, party } from './state'
 
 const TEX = 'assets/scene/models/textures/'
 /** the clips that make up its moment-to-moment look (one plays at a time) */
-const MOVES = ['Dance', 'Walk', 'Defeat', 'Shuffle', 'Spin', 'Slam', 'SlamWide']
+const MOVES = ['Jump', 'Walk', 'Defeat', 'Shuffle', 'Spin', 'Slam', 'SlamWide', 'Robot', 'Stand']
 /** the moves played once (the others loop) */
 const ONCE = ['Defeat', 'Slam', 'SlamWide']
 /** the Walk clip's speed: it takes a step (asset_pipeline/models/boss_rig.py: 2.2 m at full size) every two beats at
  * 128 BPM; played so its steps cover the ground at the chase's speed */
 const WALK_SPEED = (CHASE.speed * ((2 * 60) / 128)) / (2.2 * BOSS.scale)
+/** how long it keeps walking after it stops (ms): a short stop (turning to its player, at the 6 m it stops short of
+ * them, sliding along the floor's edge) is walked through, not a dance cut off at once; turning round takes ~1.6 s */
+const WALK_ON_MS = 1600
 /** how fast the drawn boss catches up with the synced pose (per second) */
 const FOLLOW = 5
 type Parts = { root: Entity; model: Entity; bossHearts: Entity[] }
@@ -43,6 +48,8 @@ let dying = false
 let lastRun = -1
 let lastPhase = -1
 let move = ''
+/** when it was last seen walking (ms) */
+let walkedAt = 0
 /** the slam wave playing (each starts the clip again) */
 let slamWave = -1
 /** the boss as drawn (glided after the synced pose); snapped there on a new party */
@@ -251,7 +258,8 @@ export function setupBoss() {
       play(p, look.clip)
     } else {
       slamWave = -1
-      play(p, isCombat(ph) && bossPose().walking ? 'Walk' : 'Dance')
+      if (isCombat(ph) && bossPose().walking) walkedAt = Date.now()
+      play(p, isCombat(ph) && Date.now() - walkedAt < WALK_ON_MS ? 'Walk' : 'Jump')
     }
   })
 }

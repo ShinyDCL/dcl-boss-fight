@@ -4,7 +4,7 @@ here and joined into one rigged model, Boss, with its clips in boss_rig.py (src/
 frame: origin at the centre of its hit sphere, FEET below it on the floor.
 
 - Boss_Body: a pear-shaped white torso, the panda's black shoulder band, a pale pink belly, a crop top and shorts of
-  disco-ball mirror tiles, a
+  disco-ball mirror tiles (its skin stepped out at their hems, one surface with the fur), a
   black spiked choker with a heart tag, black legs, platform sneakers on black and white candy soles
 - Boss_Head: a big round white head (origin at its centre, HEAD from the body's): black round ears, slanted black eye
   patches (a scowl) with evil eyes (a glowing pink iris, a slit pupil, a heavy lid slanting down to the nose), a black
@@ -47,7 +47,7 @@ SHOULDER = (2.45, -1.0, 0.0)    # inside the body, under the shoulder band: each
 
 def spike(length, radius):
     """A cone along +y from the origin."""
-    return G.lathe([(radius, 0.0), (radius * 0.55, length * 0.5), (0.0, length)], 12)
+    return G.lathe([(radius, 0.0), (radius * 0.55, length * 0.5), (0.0, length)], 8)
 
 
 TORSO = [(0.0, -5.7), (2.3, -5.6), (3.35, -4.9), (3.75, -3.7), (3.6, -2.4), (3.1, -1.2), (2.3, -0.2), (1.5, 0.45),
@@ -62,60 +62,95 @@ def torso_r(y):
     return 0.0
 
 
-def torso_front(x, y, out=0.0):
-    """A point on the front of the torso at (x, y), out metres proud of it."""
-    r = torso_r(y) + out
-    return (x, y, -math.sqrt(max(0.0, r * r - x * x)) * 0.92)
-
-
-def torso_slice(y0, y1, out, n=40, steps=6):
-    """A sleeve of the torso from y0 to y1, out metres proud of it (clothes on it)."""
-    prof = [(torso_r(y0 + (y1 - y0) * i / steps) + out, y0 + (y1 - y0) * i / steps) for i in range(steps + 1)]
-    bm = G.lathe(prof, n, cap_bottom=False, cap_top=False)
+def torso_band(y0, y1, out=0.0, steps=1):
+    """The torso's skin from y0 to y1 (open at both ends: the bands meet edge to edge), out metres proud of it (its
+    clothes: stepping out of the fur at a hem and back in at the other; `steps` even rows high, for their tiles).
+    The lowest band closes over its bottom (in rings, tiles there too), the highest over its top."""
+    ys = {y0 + (y1 - y0) * i / steps for i in range(steps + 1)}
+    if not out:
+        ys |= {y for _, y in TORSO if y0 < y < y1}      # (clothes keep even rows: no thin row of tiles)
+    prof = [(torso_r(y) + out, y) for y in sorted(ys)]
+    bottom = y0 <= TORSO[1][1]
+    if out:
+        prof = ([] if bottom else [(torso_r(y0), y0)]) + prof + [(torso_r(y1), y1)]
+    if bottom:
+        (r1, y1_), y_pole = prof[0], TORSO[0][1] - out
+        prof = [(0.0, y_pole)] + [(r1 * k, y_pole + (y1_ - y_pole) * k * k) for k in (0.25, 0.5, 0.75)] + prof
+    bm = G.lathe(prof, 40, cap_bottom=False, cap_top=False)
     G.move(bm, (0, 0, 0), scale=(1.0, 1.0, 0.92))
     return bm
 
 
-def torso_patch(rx, ry, cy, out, rings=6, seg=32):
-    """A flat oval patch hugging the front of the torso (rx by ry, centred at height cy), out metres proud of it."""
-    bm = G.new()
-    centre = bm.verts.new(torso_front(0, cy, out))
-    rows = [[bm.verts.new(torso_front(rx * j / rings * math.cos(a), cy + ry * j / rings * math.sin(a), out))
-             for a in (i / seg * math.tau for i in range(seg))] for j in range(1, rings + 1)]
-    for i in range(seg):
-        bm.faces.new((centre, rows[0][i], rows[0][(i + 1) % seg]))
-    for a, b in zip(rows, rows[1:]):
-        for i in range(seg):
-            bm.faces.new((a[i], b[i], b[(i + 1) % seg], a[(i + 1) % seg]))
-    bm.normal_update()
-    if sum(f.normal.z for f in bm.faces) > 0:          # facing the front (-z)
-        bmesh.ops.reverse_faces(bm, faces=bm.faces)
+BELLY = (2.1, 1.9, -3.55)        # the pale pink belly: an oval (half as wide, half as high, its middle's height)
+
+
+def belly_band(y0, y1):
+    """The torso's skin from y0 to y1 with the belly in it: (the fur, the belly), two pieces meeting edge to edge
+    along the belly's oval (each row's points on it), so the belly is the skin itself, not a patch on it."""
+    rx, ry, cy = BELLY
+    ys = sorted({y0, y1} | {y for _, y in TORSO if y0 < y < y1} | {y0 + (y1 - y0) * i / 3 for i in range(4)})
+    fur, belly = G.new(), G.new()
+    rows = ([], [])
+    for y in ys:
+        r = torso_r(y)
+        half = math.asin(min(0.99, rx * math.sqrt(max(0.0, 1 - ((y - cy) / ry) ** 2)) / r))
+        front = -math.pi / 2                         # (the front: -z)
+        pts = lambda bm, a0, a1, n: [bm.verts.new((r * math.cos(a), y, r * math.sin(a) * 0.92))
+                                    for a in (a0 + (a1 - a0) * i / n for i in range(n + 1))]
+        rows[0].append(pts(fur, front + half, front - half + math.tau, 28))
+        rows[1].append(pts(belly, front - half, front + half, 8))
+    for bm, rs in zip((fur, belly), rows):
+        for a, b in zip(rs, rs[1:]):
+            for i in range(len(a) - 1):
+                bm.faces.new((a[i], a[i + 1], b[i + 1], b[i]))
         bm.normal_update()
-    return bm
+        bm.faces.ensure_lookup_table()
+        f = bm.faces[len(bm.faces) // 2]
+        c = f.calc_center_median()
+        if f.normal.dot(Vector((c.x, 0, c.z))) < 0:     # facing out
+            bmesh.ops.reverse_faces(bm, faces=bm.faces)
+            bm.normal_update()
+    return fur, belly
 
 
-def outfit_disco(m):
-    """A crop top over the chest and shorts over the hips and the tops of the legs, of disco-ball mirror tiles (about
-    0.35 m square, like the arena's disco balls')."""
+def disco_cloth(m, bm, rng):
+    """Clothes of disco-ball mirror tiles (about 0.35 m square, like the arena's disco balls'), inked: bm's faces."""
+    m.parts.append((G.outline_shell(bm, 0.06), "Ink"))
+    disco_tiles(m, bm, rng)
+
+
+def torso(m):
+    """The torso, its fur and its clothes one skin: white fur, the shorts over the hips (from under the body up to
+    its hem), white fur again with the pale pink belly in it (the heart core sits on it), the crop top over the chest,
+    the panda's black shoulder band up to the neck. The clothes are the skin stepped out (16 cm) at their hems, of
+    disco-ball mirror tiles."""
     rng = random.Random(11)
+    disco_cloth(m, torso_band(-5.6, -4.25, 0.16, 3), rng)
+    # (its edges tucked a little under the clothes' hems: its rows are not theirs)
+    fur, belly = belly_band(-4.3, -2.9)
+    m.add(fur, "white", INK_W)
+    m.add(belly, "blush", INK_W)
+    disco_cloth(m, torso_band(-2.95, -1.05, 0.16, 4), rng)
+    m.add(torso_band(-1.05, TORSO[-1][1]), BLACK, INK_W)
 
-    def tiled(bm):
-        m.parts.append((G.outline_shell(bm, 0.06), "Ink"))
-        disco_tiles(m, bm, rng)
 
-    tiled(torso_slice(-2.95, -1.05, 0.16, n=64, steps=6))
-    tiled(torso_slice(-5.4, -4.25, 0.16, n=64, steps=4))
-    for sx in (-1, 1):
-        leg = G.lathe([(1.62, -5.75 + 1.3 * i / 4) for i in range(5)], 28, cap_bottom=False, cap_top=False)
-        G.move(leg, (sx * 1.75, 0, 0.1))
-        tiled(leg)
+LEG = [(1.25, FEET + 1.4), (1.18, FEET + 2.6), (1.35, -4.9), (1.5, -4.3)]
+HEM_Y = -5.75         # the shorts' legs end here
+HEM_R = 1.62          # and are this wide
+
+
+def leg_r(y):
+    for (r0, y0), (r1, y1) in zip(LEG, LEG[1:]):
+        if y0 <= y <= y1:
+            return r0 + (r1 - r0) * (y - y0) / (y1 - y0)
+    return LEG[-1][0]
 
 
 def leg_parts(sx):
-    """A black leg with its candy sock (parts: bmesh, material, ink), on side sx."""
-    leg = G.lathe([(1.25, FEET + 1.4), (1.18, FEET + 2.6), (1.35, -4.9), (1.5, -4.3)], 24)
+    """A black leg (up to the shorts' hem) with its candy sock (parts: bmesh, material, ink), on side sx."""
+    leg = G.lathe([p for p in LEG if p[1] < HEM_Y] + [(leg_r(HEM_Y), HEM_Y)], 16, cap_top=False)
     G.move(leg, (sx * 1.75, 0, 0.1))
-    sock = G.torus(1.28, 0.3, 24, 8)
+    sock = G.torus(1.28, 0.3, 16, 5)
     G.move(sock, (sx * 1.75, FEET + 2.2, 0.1))
     G.uv_cyl(sock, 6, 1)
     return [(leg, BLACK, 0.09), (sock, "CandyCyan", 0.05)]
@@ -123,15 +158,15 @@ def leg_parts(sx):
 
 def sneaker_parts(sx):
     """A platform sneaker (parts: bmesh, material, ink), on side sx: the shoe, its sole, laces, a sticker."""
-    shoe = G.superellipsoid(1.55, 0.85, 2.15, 3.2, 24, 8)
+    shoe = G.superellipsoid(1.55, 0.85, 2.15, 3.2, 18, 8)
     G.move(shoe, (sx * 1.85, FEET + 1.45, -0.45))
     G.uv_box(shoe, 1.6)
-    sole = G.superellipsoid(1.7, 0.42, 2.3, 5.0, 24, 6)
+    sole = G.superellipsoid(1.7, 0.42, 2.3, 5.0, 18, 6)
     G.move(sole, (sx * 1.85, FEET + 0.42, -0.45))
     G.uv_cyl(sole, 7, 1.0, center=(sx * 1.85, -0.45))   # candy-cane stripes slanting round its rim
     out = [(shoe, "PolkaPink", 0.1), (sole, "CandyBW", 0.1)]
     for k in range(3):
-        lace = G.tube([(-0.6, 0, 0), (0.6, 0, 0)], 0.09, 6)
+        lace = G.tube([(-0.6, 0, 0), (0.6, 0, 0)], 0.09, 4)
         G.move(lace, (sx * 1.85, FEET + 2.05 - k * 0.12, -1.2 - k * 0.42), rot=(-30, 0, 0))
         out.append((lace, "white", 0.0))
     st = sticker_quad(0 if sx < 0 else 1, 0.9, 0.9)
@@ -140,30 +175,32 @@ def sneaker_parts(sx):
     return out
 
 
+def leg_shorts(m, sx):
+    """The shorts' leg on side sx: the leg's skin stepped out at the hem, going up into the body, of disco-ball
+    mirror tiles."""
+    bm = G.lathe([(leg_r(HEM_Y), HEM_Y)] + [(HEM_R, HEM_Y + (LEG[-1][1] - HEM_Y) * i / 3) for i in range(4)]
+                 + [(0.0, LEG[-1][1])], 16, cap_bottom=False)     # (as many sides as the leg: its hem on it)
+    G.move(bm, (sx * 1.75, 0, 0.1))
+    disco_cloth(m, bm, random.Random(12 + sx))
+
+
 def build_feet(col, sx, what):
-    """One leg (what "Leg") or sneaker ("Sneaker") as a piece of its own (the rig moves them apart)."""
+    """One leg (what "Leg": with the shorts' leg) or sneaker ("Sneaker") as a piece of its own (the rig moves them
+    apart)."""
     m = G.Model("Boss_%s_%s" % (what, "L" if sx > 0 else "R"))
     for bm, mat, ink in (leg_parts if what == "Leg" else sneaker_parts)(sx):
         m.add(bm, mat, ink)
+    if what == "Leg":
+        leg_shorts(m, sx)
     return m.build(col)
 
 
 def build_body(col, feet=True):
     """The body; feet: with its legs and sneakers (without: built apart, build_feet)."""
     m = G.Model("Boss_Body")
-    torso = G.lathe(TORSO, 40)
-    G.move(torso, (0, 0, 0), scale=(1.0, 1.0, 0.92))
-    G.uv_cyl(torso, 4, 2.2)
-    m.add(torso, "white", INK_W)
-    # the panda's black shoulder band (a little proud of the torso)
-    band = G.lathe([(3.38, -1.85), (3.2, -1.2), (2.38, -0.2), (1.56, 0.47), (0.0, 0.66)], 40, cap_bottom=False)
-    G.move(band, (0, 0, 0), scale=(1.0, 1.0, 0.92))
-    m.add(band, BLACK, 0.1)
-    # the belly: a flat pale pink patch on the fur, under the clothes (the heart core sits on it)
-    m.add(torso_patch(2.1, 1.9, -3.55, 0.04), "blush")
-    outfit_disco(m)
+    torso(m)
     # a black spiked choker with a heart tag
-    ch = G.torus(1.75, 0.32, 32, 8)
+    ch = G.torus(1.75, 0.32, 20, 6)
     G.move(ch, (0, 0.1, 0))
     m.add(ch, BLACK, 0.05)
     for k in range(10):
@@ -173,14 +210,15 @@ def build_body(col, feet=True):
         r = math.radians(a)
         G.move(sp, (math.sin(r) * 1.98, 0.1, math.cos(r) * 1.98))
         m.add(sp, "white", 0.04)
-    tag = G.puffy(G.heart_outline(0.8, 0.72), 0.08)
+    tag = G.prism(G.heart_outline(0.8, 0.72, 16), -0.06, 0.06, sharp=40)     # (a crisp slab, no ink: as the nose)
     G.move(tag, (0, 0, 0), rot=(-90, 0, 0))
-    G.move(tag, (0, -0.5, -2.05))
-    m.add(tag, "pink", 0.04)
+    G.move(tag, (0, -0.5, -2.4))        # (on the fur under the choker)
+    m.add(tag, "pink")
     # black legs, candy socks and platform sneakers
     for sx in (-1, 1) if feet else ():
         for bm, mat, ink in leg_parts(sx) + sneaker_parts(sx):
             m.add(bm, mat, ink)
+        leg_shorts(m, sx)
     return m.build(col)
 
 
@@ -188,12 +226,12 @@ def build_head(col):
     m = G.Model("Boss_Head")
     R = (3.75, 3.2, 3.3)
     assert R == HR, "the face decals are laid on the plushies' head: keep the two the same"
-    head = G.superellipsoid(R[0], R[1], R[2], 2.3, 40, 26)
+    head = G.superellipsoid(R[0], R[1], R[2], 2.3, 32, 20)
     m.add(head, "white", INK_W)
     # round black ears with pink insides
     for sx in (-1, 1):
-        ear = G.sphere(1.3, 1.3, 0.75, 24, 14)
-        inner = G.sphere(0.72, 0.72, 0.2, 18, 8)
+        ear = G.sphere(1.3, 1.3, 0.75, 16, 10)
+        inner = G.sphere(0.72, 0.72, 0.2, 12, 6)
         G.move(inner, (0, -0.05, -0.68))
         for bm in (ear, inner):
             G.move(bm, (sx * 2.7, 2.5, -0.35), rot=(0, sx * 12, -sx * 22))
@@ -201,15 +239,15 @@ def build_head(col):
         m.add(inner, "bubble")
     # little devil horns, curling up and out
     for sx in (-1, 1):
-        pts = [(sx * (1.15 + 0.55 * t + 0.25 * t * t), 2.7 + 1.55 * t, -0.9 - 0.25 * t + 0.55 * t * t) for t in (i / 10 for i in range(11))]
-        horn = G.tube(pts, [0.42 * (1 - t / 10) + 0.04 for t in range(11)], 12)
+        pts = [(sx * (1.15 + 0.55 * t + 0.25 * t * t), 2.7 + 1.55 * t, -0.9 - 0.25 * t + 0.55 * t * t) for t in (i / 7 for i in range(8))]
+        horn = G.tube(pts, [0.42 * (1 - t / 7) + 0.04 for t in range(8)], 8)
         m.add(horn, "berry", 0.08)
     # the eye patches: flat black ovals hugging the head (no ink), slanting down towards the nose (a scowl), the eyes
     # on them
     for sx in (-1, 1):
         m.add(decal(sx * 29, 1, 1.55, 1.15, sx * 22, 28, 3), BLACK)
         r = 0.92
-        eye = G.lathe([(r, 0.0), (r * 0.8, 0.1), (r * 0.4, 0.17), (0.0, 0.19)], 40)
+        eye = G.lathe([(r, 0.0), (r * 0.8, 0.1), (r * 0.4, 0.17), (0.0, 0.19)], 24)
         G.move(eye, (0, 0, 0), rot=(-90, 0, 0))
         G.uv_fit(eye, "z", (-r, r, -r, r, -1, 1))
         if sx < 0:
@@ -218,7 +256,7 @@ def build_head(col):
         on_surface(eye, (0, 0, 0), R, sx * 27, 4, 0.2)
         m.add(eye, "EyeEvil", 0.07)
     # the muzzle, a black heart nose (a crisp slab, no ink), a smug ':3' mouth (two flat ink arcs on the muzzle)
-    muz = G.sphere(1.5, 0.95, 0.8, 24, 12)
+    muz = G.sphere(1.5, 0.95, 0.8, 16, 8)
     G.move(muz, (0, -1.35, -2.85))
     m.add(muz, "white", 0.06)
     nose = G.prism(G.heart_outline(0.75, 0.62, 24), -0.1, 0.1, sharp=40)
@@ -233,10 +271,10 @@ def build_head(col):
         m.add(decal(sx * 52, -24, 0.62, 0.32, 0.0, 20, 2), "bubble")
     # headphones: a candy band over the top (behind the ears): a tube, so its stripes follow it round; polka cups on
     # the sides
-    arc = [(math.cos(a) * 3.95, math.sin(a) * 3.95, 0.95) for a in (i / 40 * math.pi for i in range(41))]
-    m.add(G.tube(arc, 0.36, 12, uv=2), "CandyCyan", INK_W)
+    arc = [(math.cos(a) * 3.95, math.sin(a) * 3.95, 0.95) for a in (i / 24 * math.pi for i in range(25))]
+    m.add(G.tube(arc, 0.36, 8, uv=2), "CandyCyan", INK_W)
     for sx in (-1, 1):
-        cup = G.lathe([(1.35, -0.5), (1.5, -0.25), (1.5, 0.3), (1.25, 0.5), (0.0, 0.58)], 32)
+        cup = G.lathe([(1.35, -0.5), (1.5, -0.25), (1.5, 0.3), (1.25, 0.5), (0.0, 0.58)], 20)
         G.move(cup, (0, 0, 0), rot=(0, 0, -sx * 90))
         G.uv_box(cup, 1.6)
         G.move(cup, (sx * 3.85, -0.1, 0.7))
@@ -244,7 +282,7 @@ def build_head(col):
         st = sticker_quad(1 if sx < 0 else 7, 1.4, 1.4)
         G.move(st, (sx * (3.85 + 0.62), -0.1, 0.7), rot=(0, -sx * 90, 0))
         m.add(st, "Stickers")
-        led = G.torus(1.5, 0.08, 32, 6)
+        led = G.torus(1.5, 0.08, 20, 4)
         G.move(led, (0, 0, 0), rot=(0, 0, 90))
         G.move(led, (sx * 4.05, -0.1, 0.7))
         m.add(led, "glow_pink")
@@ -256,7 +294,7 @@ def build_tail(col):
     m = G.Model("Boss_Tail")
     for (x, y, z), (rx, ry, rz) in (((0, 0.05, 0.5), (0.95, 0.85, 0.75)), ((-0.35, 0.35, 0.75), (0.5, 0.45, 0.45)),
                                     ((0.4, -0.25, 0.75), (0.5, 0.45, 0.45))):
-        ball = G.sphere(rx, ry, rz, 20, 12)
+        ball = G.sphere(rx, ry, rz, 14, 8)
         G.move(ball, (x, y, z))
         m.add(ball, "white", 0.08)
     return m.build(col)
@@ -266,7 +304,7 @@ def build_core(col):
     m = G.Model("Boss_Core")
     # a soft tip (a sharp one is too thin for the ink to follow), a little low in the ring: a heart's weight is in
     # its top, so centred by its bounds it looks high
-    heart = G.puffy(G.heart_outline(2.5, 2.25, soft=0.1), 0.28)
+    heart = G.puffy(G.heart_outline(2.5, 2.25, soft=0.1), 0.28, res=0.3)
     G.move(heart, (0, -0.16, 0), rot=(-90, 0, 0))
     G.uv_fit(heart, "z")
     m.add(heart, "Heart", 0.1)
@@ -319,22 +357,22 @@ def paw():
     """A high-five paw (its parts: bmesh, material, ink): palm (with its toe beans) facing -z, toes up, a candy cuff
     below, about its centre."""
     out = []
-    palm = G.sphere(1.45, 1.35, 0.85, 28, 16)
+    palm = G.sphere(1.45, 1.35, 0.85, 18, 10)
     out.append((palm, BLACK, 0.1))
     for a in (-42, -14, 14, 42):
         r = math.radians(a)
         tx, ty = math.sin(r) * 1.25, 0.95 + math.cos(r) * 0.35
-        toe = G.sphere(0.5, 0.52, 0.5, 18, 10)
+        toe = G.sphere(0.5, 0.52, 0.5, 10, 6)
         G.move(toe, (tx, ty, 0.05))
         out.append((toe, BLACK, 0.08))
-        bean = G.sphere(0.27, 0.3, 0.12, 14, 8)
+        bean = G.sphere(0.27, 0.3, 0.12, 8, 5)
         G.move(bean, (tx, ty + 0.02, -0.45))
         out.append((bean, "pink", 0.0))
-    pad = G.puffy(G.heart_outline(1.45, 1.25), 0.1)
+    pad = G.puffy(G.heart_outline(1.45, 1.25, 24), 0.1, res=0.2)
     G.move(pad, (0, 0, 0), rot=(-90, 0, 180))
     G.move(pad, (0, -0.25, -0.8))
     out.append((pad, "pink", 0.0))
-    cuff = G.torus(1.22, 0.2, 28, 8)        # round the wrist (the arm's 1.0 there, at PAW_SCALE)
+    cuff = G.torus(1.22, 0.2, 20, 5)        # round the wrist (the arm's 1.0 there, at PAW_SCALE)
     G.uv_cyl(cuff, 5, 1)
     G.move(cuff, (0, -1.35, 0.1))
     out.append((cuff, "Candy", 0.08))
@@ -345,7 +383,7 @@ def build_arm(col, sx):
     """A chubby arm hanging at the side going into the paw (upside down: toes down, the cuff round the wrist), sx +1
     the right-hand one (+x), -1 the left (the right one mirrored)."""
     m = G.Model("Boss_Arm_" + ("R" if sx > 0 else "L"))
-    arm = G.lathe(densify(ARM), 32)
+    arm = G.lathe(densify(ARM, 0.32), 20)
     for v in arm.verts:
         if v.co.x < 0:
             v.co.x *= ARM_INNER

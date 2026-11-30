@@ -122,7 +122,7 @@ export function faceBoss(face: number) {
 /**
  * The chase's tick: every so often a new player to stomp after, at random (`players`: the party's addresses still
  * in), then turn to them and stomp closer (`positionOf`: where the server sees a player, or null). `still`
- * (attacking), it stands.
+ * (the calm at a new phase's start, and any attack but those it walks through: shared/attacks.ts WALKS), it stands.
  */
 export function tickChase(
   dt: number, now: number, players: string[], positionOf: (a: string) => { x: number; z: number } | null, still: boolean

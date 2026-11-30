@@ -3,7 +3,7 @@ import { syncEntity } from '@dcl/sdk/network'
 
 import {
   ATK, ATTACKS, Atk, Attack, BACKWARDS, FLOOR, attackLength, discoPath, glitchCopies, glitchRounds, glitterStrikes, glitterWarnAt,
-  inBounds, onFloor, pawAngle, pawSpots, patternLength, slamPhase
+  inBounds, onFloor, pawAngle, pawSpots, patternLength, slamPhase, WALKS
 } from '../shared/attacks'
 import { ARENA } from '../shared/layout'
 import { BossAttack, RAIDS, SYNC, Tornadoes, raidSync } from '../shared/schemas'
@@ -145,8 +145,9 @@ export function stopAttack(now: number, after = 0) {
   s.nextAt = Math.max(s.nextAt, now + after)
 }
 
-export function attacking() {
-  return s.cur !== null
+/** Whether the boss walks now: between attacks, and through the attacks it walks through (shared/attacks.ts WALKS). */
+export function walksNow() {
+  return !s.cur || WALKS.includes(s.cur.kind)
 }
 
 /** Whether attack `id` is on now or just ended (a player says it hit them), and its kind. */

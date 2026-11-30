@@ -24,8 +24,8 @@ import { boss, bossPose, ofShownRaid, partyPhase, serverNow } from './state'
  * light (Arena_WallDanger), shown until the hit is over (so standing outside it is safe); every ring an impact
  * throws out over the floor is the same red. The players' own aiming circles are warm white (src/client/skills.ts).
  * The collapse and the floor shaking at every impact are the floor's (src/client/floor.ts: impacts()); the panda's own
- * moves during an attack (its shuffle, its spin, each slam, hiding while it glitches) are given to src/client/boss.ts by
- * attackLook().
+ * moves during an attack (a dance during the collapse, its spin, each slam, standing straight and hiding while it
+ * glitches; walking or dancing in the others, as boss.ts has it) are given to src/client/boss.ts by attackLook().
  * - glitter: at each strike a red circle, then a big glint (a four-point star in a thin ring) bursting there and a
  *   red ring racing out over the floor
  * - disco: the spiral of light (arena:Spiral: a line of light in a ribbon of glitter, rings round its foot) turning
@@ -221,7 +221,7 @@ function setupArenaParts() {
     const model = engine.getEntityOrNullByName('arena:Copy Model ' + i)
     if (!root || !model) continue
     // standing still: no clip playing
-    Animator.createOrReplace(model, { states: [{ clip: 'Dance', playing: false, loop: true, speed: 1, weight: 1 }] })
+    Animator.createOrReplace(model, { states: [{ clip: 'Stand', playing: false, loop: true, speed: 1, weight: 1 }] })
     copies.push({ root, model })
   }
 }
@@ -265,19 +265,16 @@ export function attackLook(): {
   if (!n) return none
   const { attack: a, t } = n
   switch (a.kind) {
-    case Atk.GLITTER:
-    case Atk.BOMB:
-      return { ...none, clip: 'Shuffle' }
-    case Atk.DISCO: {
-      // spinning from a moment before the first ball
-      const from = ATK.disco.first - ATK.disco.spin
-      return t < from ? none : { ...none, clip: 'Spin', spin: (t - from) * 0.54 }
-    }
+    case Atk.COLLAPSE:
+      // a dance on its stage: the robot or the shuffle (each collapse its own)
+      return { ...none, clip: a.seed % 2 ? 'Robot' : 'Shuffle' }
+    case Atk.DISCO:
+      return { ...none, clip: 'Spin', spin: t * 0.54 }
     case Atk.GLITCH: {
       const r = glitchRound(a, t)
       const G = ATK.glitch
       const hidden = r.t < G.flicker ? Math.floor(r.t / 70) % 2 === 0 : r.t < G.burst
-      return { ...none, hidden, at: glitchAt(a, t) }
+      return { ...none, clip: 'Stand', hidden, at: glitchAt(a, t) }
     }
     case Atk.SLAM: {
       const k = Math.floor(t / ATK.slam.wave)
@@ -391,12 +388,11 @@ function glitter(a: Attack, t: number) {
  * away at the end, warm white twinkles running up it. */
 function drawSpiral(t: number, len: number) {
   if (!spiral) return
-  const from = ATK.disco.first - ATK.disco.spin
-  const grow = Math.min(1, Math.max(0, (t - from) / 300), Math.max(0, (len - t) / 300))
+  const grow = Math.min(1, Math.max(0, t / 300), Math.max(0, (len - t) / 300))
   show(spiral, grow > 0)
   if (grow <= 0) return
   const b = bossPose()
-  const turn = (t - from) * SPIRAL.turn
+  const turn = t * SPIRAL.turn
   Transform.createOrReplace(spiral, {
     position: at(b.x, ARENA.y, b.z),
     rotation: Quaternion.fromEulerDegrees(0, turn, 0),
@@ -404,7 +400,7 @@ function drawSpiral(t: number, len: number) {
   })
   const yaw = (turn * Math.PI) / 180
   for (let i = 0; i < SPIRAL.n; i++) {
-    const u = (i / SPIRAL.n + (t - from) / SPIRAL.riseMs) % 1
+    const u = (i / SPIRAL.n + t / SPIRAL.riseMs) % 1
     const ang = u * SPIRAL.turns * Math.PI * 2 + yaw
     const r = (SPIRAL.r0 + (SPIRAL.r1 - SPIRAL.r0) * u) * grow
     const twinkle = 0.4 + 0.6 * Math.abs(Math.sin(t / 95 + i * 1.7))

@@ -7,15 +7,15 @@ import { BOSS, CHASE } from './fight'
  * it began, a seed and its points) and the time since it began, so everyone sees the same thing at the same moment.
  * Red is the danger colour: every warning on the floor is red.
  *
- * - GLITTER: the panda shuffles while glitter stars burst in waves all over the floor (at the players and round it):
- *   each a red circle on the floor first, staying while the star bursts there
+ * - GLITTER: the panda walks after a player while glitter stars burst in waves all over the floor (at the players and
+ *   round it): each a red circle on the floor first, staying while the star bursts there
  * - DISCO: the panda spins on one leg like a chunky ballerina in a warm white spiral of glitter, throwing disco balls
  *   all over the floor that land on red circles and bounce on four times
  * - GLITCH: the panda glitches into three copies round the floor, standing still, each turned its own way and
  *   flickering; they burst, and it is back at one of them; again, four or five times
  * - COLLAPSE: the keyboard falls apart in groups of 3 x 3 keys (red first) in one of seven patterns, and
  *   is put back together, then the same pattern backwards; the panda stands on a little stage
- *   meanwhile. Falling through knocks a player out
+ *   meanwhile, doing its robot dance or its shuffle. Falling through knocks a player out
  * - BARS: walls of red lightning (1.4 m: a running or double jump clears them) sweep straight over the floor from
  *   its sides
  * - BOMB: the panda throws disco balls high over the floor; each blows up the moment it lands on its big red circle,
@@ -37,6 +37,10 @@ export enum Atk {
   SLAM = 6,
   BOMB = 7
 }
+
+/** The attacks the panda walks after a player through (stomping on, the attack going on round it), as it does
+ * between attacks; in the others it stands where it is. */
+export const WALKS = [Atk.GLITTER, Atk.BARS, Atk.BOMB]
 
 /** The players' health: how much, how long a player hit can't be hit again, how long a player knocked out (no health
  * left, or fallen through the floor) sits out, how long one just back in has their shield up (the Shield's bubble:
@@ -80,12 +84,12 @@ export const ATK = {
     first: 1200, gap: 560, warn: 750, hit: 160, radius: 2.2, waves: [15, 18, 21], extra: 10, tail: 500, lead: 1100,
     apart: 1
   },
-  /** the panda starts spinning `spin` before the first ball; balls thrown `gap` apart from `first`, flying `flight`
+  /** the panda spins from the attack's start (its spiral with it), `first` before the first ball; balls thrown `gap` apart from `first`, flying `flight`
    * to their first landing, then hopping on along their way (`hops`: each its time and length); each landing hits
    * round it for `hit` either side; red circles `warn` ahead (no two showing at once overlapping, a ball's own
    * landings included: `apart` between their edges, so each hop is at least 2 * radius + apart long) */
   disco: {
-    spin: 400, first: 700, gap: 280, flight: 1100, hops: [[560, 7], [500, 6.5], [440, 6], [380, 6]], radius: 2.3,
+    first: 700, gap: 280, flight: 1100, hops: [[560, 7], [500, 6.5], [440, 6], [380, 6]], radius: 2.3,
     hit: 120, warn: 800, balls: [22, 28, 34], tail: 600, ballR: 1.1, apart: 1
   },
   /** `rounds` of: the panda flickers `flicker`, then three copies stand till `burst`, when they burst (hitting

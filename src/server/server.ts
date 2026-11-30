@@ -7,7 +7,7 @@ import { ARENA, LAUNCH_PAD } from '../shared/layout'
 import { room } from '../shared/messages'
 import { Heartbeat, Member, Party, Phase, RAIDS, SYNC, TIMING, canJoin, isCombat, raidSync } from '../shared/schemas'
 import {
-  Target, attackFor, attacking, endAllTornadoes, initAttacks, resetAttacks, stopAttack, tickAttacks, useAttacks
+  Target, attackFor, endAllTornadoes, initAttacks, resetAttacks, stopAttack, tickAttacks, useAttacks, walksNow
 } from './attacks'
 import {
   announce, bossDown, bossShare, clearShield, initBoss, pushOn, resetBoss, setImmune,
@@ -328,7 +328,7 @@ function fightTick(t: number, dt: number, ph: Phase, tg: Target[]) {
   const calm = ph !== Phase.P1 && t < calmEnd
   if (calm) stopAttack(t, calmEnd - t)
   else tickAttacks(t, ph - Phase.P1, tg, hordeActive(), shielded())
-  tickChase(dt, t, tg.map((v) => v.address), positionOf, calm || attacking())
+  tickChase(dt, t, tg.map((v) => v.address), positionOf, calm || !walksNow())
   tickSkills(t)
   const out = tickHorde(dt, t, tg)
   if (raid.hordeWasOut && !out) {
