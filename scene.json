@@ -196,5 +196,8 @@
     "fixedTime": 50400
   },
   "landscapeTerrain": false,
-  "authoritativeMultiplayer": true
+  "authoritativeMultiplayer": true,
+  "worldConfiguration": {
+    "name": "megapaw.dcl.eth"
+  }
 }

@@ -1,11 +1,11 @@
 import {
-  AssetLoad, engine, Entity, GltfContainer, Physics, PlayerIdentityData, Transform, VisibilityComponent
+  engine, Entity, GltfContainer, Physics, PlayerIdentityData, Transform, VisibilityComponent
 } from '@dcl/sdk/ecs'
 import { Color3, Vector3 } from '@dcl/sdk/math'
 
 import { arenaLoaded, onArenaLoad, onArenaUnload } from './arena'
 import { keyBusy, keyTile } from './floor'
-import { KEYS_ATLAS, KEYS_GLOW, LIT_GLOW, candyColor, keyLook } from './keyLook'
+import { LIT_GLOW, candyColor, keyLook } from './keyLook'
 import { TILE } from '../shared/attacks'
 import { ARENA, KEYS, PADS, keyCell, keyCentre } from '../shared/layout'
 
@@ -19,7 +19,7 @@ import { ARENA, KEYS, PADS, keyCell, keyCentre } from '../shared/layout'
  * a hair larger all round) laid over it, from a pool made while the arena is loaded, put on the key's tile so it shakes
  * with it when the floor jolts (src/client/floor.ts). Kept cheap:
  * - one look shared by every lit key (src/client/keyLook.ts: two textures, the key's cell picked by their offset /
- *   tiling, preloaded), the key's colour all glow
+ *   tiling, preloaded with the scene: src/index.ts), the key's colour all glow
  * - a copy just painted (GltfNodeModifiers) goes on showing its old look for a few frames, so a copy is always painted
  *   out of sight and shown only READY_MS later: keys a runner comes near are painted ahead, sunk inside the floor key,
  *   and pop up in place when stood on; each step of a fade is painted ahead on a copy tucked inside the shown one,
@@ -96,7 +96,6 @@ let ripple: Ripple | null = null
 let copies: Copy[] = []
 const lit = new Map<string, Lit>()
 const padReadyAt = new Map<number, number>()
-let preload: Entity | null = null
 let acc = 0
 
 const parked = () => Vector3.create(ARENA.x, ARENA.y - 3, ARENA.z)
@@ -402,7 +401,7 @@ function keysSystem(dt: number) {
   }
 }
 
-/** The pool of lit keys and the textures, while the arena is loaded. */
+/** The pool of lit keys, while the arena is loaded. */
 function makePool() {
   for (let i = 0; i < POOL; i++) {
     const e = engine.addEntity()
@@ -411,9 +410,6 @@ function makePool() {
     VisibilityComponent.create(e, { visible: false })
     copies.push({ e, free: true })
   }
-  // the textures, so the first key lit shows at once
-  preload = engine.addEntity()
-  AssetLoad.create(preload, { assets: [KEYS_ATLAS, KEYS_GLOW] })
 }
 
 function dropPool() {
@@ -421,8 +417,6 @@ function dropPool() {
   ripple = null
   for (const cp of copies) engine.removeEntity(cp.e)
   copies = []
-  if (preload !== null) engine.removeEntity(preload)
-  preload = null
 }
 
 export function setupKeys() {

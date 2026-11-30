@@ -2,6 +2,7 @@
 import './shared/messages'
 import './shared/schemas'
 
+import { AssetLoad, engine } from '@dcl/sdk/ecs'
 import { isServer } from '@dcl/sdk/network'
 
 import { setupAttackFx } from './client/attackFx'
@@ -40,6 +41,14 @@ export function main() {
     startServer()
     return
   }
+  // every picture the code puts on screen or on a mesh (not those inside the models), loaded ahead so none pops in the
+  // first time it shows; all small (keep under 40 paths: past that the loading reports stop coming)
+  AssetLoad.create(engine.RootEntity, {
+    assets: [
+      'fx_flash', 'fx_speedlines', 'fx_rings', 'fx_glint', 'fx_bolts', 'fx_burst', 'fx_shield', 'p_smoke_cloud',
+      'p_glitter', 'p_confetti', 'keycaps', 'keys_lit_glow', 'ui_vignette', 'ui_skills'
+    ].map((t) => 'assets/scene/models/textures/' + t + '.png')
+  })
   resolveIdentity()
   startHeartbeatWatch()
   setupSky()
