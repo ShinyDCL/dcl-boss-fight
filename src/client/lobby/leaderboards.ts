@@ -1,4 +1,4 @@
-import { engine, Entity, TextAlignMode, TextShape, Transform } from '@dcl/sdk/ecs'
+import { engine, Entity, Name, TextAlignMode, TextShape, Transform } from '@dcl/sdk/ecs'
 import { Color4, Quaternion, Vector3 } from '@dcl/sdk/math'
 
 import { BOARDS, LOBBY } from '../../shared/layout'
@@ -7,7 +7,8 @@ import { Leaderboards } from '../../shared/schemas'
 /**
  * The lobby's leaderboards (shared/schemas.ts Leaderboards, kept by the server) written on the two boards' screens
  * (asset_pipeline/models/lobby.py BOARD): the west one the fastest kills, the east one the most knockouts. Each a
- * title, then a row per player: their place and name down the left, their time or count down the right.
+ * title, then a row per player: their place and name down the left, their time or count down the right. Named lobby:
+ * like the lobby's models, so it is hidden with them in the arena (src/client/world/places.ts).
  */
 
 /** the text sizes (the title's, the rows'), how far in from the screen's edges the text keeps (m), the gap under the
@@ -37,6 +38,7 @@ const columns: { names: Entity; values: Entity }[] = []
 
 function text(parent: Entity, x: number, y: number, size: number, align: TextAlignMode, color: Color4, value = '') {
   const e = engine.addEntity()
+  Name.create(e, { value: 'lobby:Leaderboard Text ' + e })
   Transform.create(e, { parent, position: Vector3.create(x, y, FACE_Z) })
   TextShape.create(e, {
     text: value, fontSize: size, textAlign: align, textColor: color, textWrapping: false,
