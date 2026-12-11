@@ -11,7 +11,7 @@ Layout (12 x 12 parcels, 192 m; scene.json), nothing on the ground (the places f
   takes them to the arena
 - the arena, a keyboard floor (76.8 x 57.6 m) at ARENA, 16 m right under the lobby (the two are never
   shown together), its respawn cloud off its south rim, up over it (the way back to the lobby is a button: the
-  party panel's LEAVE, src/ui/panels/partyPanel.tsx)
+  party panel's LEAVE, src/ui/panels/PartyPanel.tsx)
 Entity names are prefixed lobby: / arena: so code can find a place's entities by name (src/client/world/places.ts). Keep the
 numbers below in step with models/lobby.py, models/lobby_props.py, models/arena.py and src/client/world/places.ts.
 """
@@ -119,12 +119,11 @@ for kind, x, y, z, _ in LL.piano_keys():
         **scenery("Lobby_Piano" + kind.title()))
 ent("lobby:Light", (hx, hy + 9, hz + 2), **light((1.0, 0.8, 0.95), 26000, 36))
 # the name on the lemon marquee over the launch pad (models/lobby.py: the marquee's front at z LAUNCH_Z + BACK - 0.8,
-# 1.6 m tall from PILLAR_TOP + 0.2, 6.8 m wide, bulbs along its top and bottom edges): pink letters inked navy, small
-# enough to fit between the bulbs
-SIGN = {"z": 20.0 + 2.0 - 0.8, "y": 0.75 + 7.4 + 0.2 + 0.8, "size": 9}
+# 1.6 m tall from PILLAR_TOP + 0.2, 6.8 m wide, bulbs along its top and bottom edges): plain navy letters (lib/tex.py
+# INK2, the lighter ink), small enough to fit between the bulbs
+SIGN = {"z": 20.0 + 2.0 - 0.8, "y": 0.75 + 7.4 + 0.2 + 0.8, "size": 10}
 ent("lobby:Sign", (hx, hy + SIGN["y"], hz + SIGN["z"] - 0.03), **{"core::TextShape": {
-    "text": "ARENA", "fontSize": SIGN["size"], "textWrapping": False, "textAlign": 4, "textColor": {"r": 1.0, "g": 0.3, "b": 0.66, "a": 1.0},
-    "outlineColor": {"r": 0.14, "g": 0.08, "b": 0.32}, "outlineWidth": 0.22}})
+    "text": "ARENA", "fontSize": SIGN["size"], "textWrapping": False, "textAlign": 4, "textColor": {"r": 0.227, "g": 0.122, "b": 0.478, "a": 1.0}}})
 
 
 # --- the arena ---------------------------------------------------------------------------------------------------------

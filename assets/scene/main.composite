@@ -7745,21 +7745,15 @@
     "561": {
      "json": {
       "text": "ARENA",
-      "fontSize": 9,
+      "fontSize": 10,
       "textWrapping": false,
       "textAlign": 4,
       "textColor": {
-       "r": 1.0,
-       "g": 0.3,
-       "b": 0.66,
+       "r": 0.227,
+       "g": 0.122,
+       "b": 0.478,
        "a": 1.0
-      },
-      "outlineColor": {
-       "r": 0.14,
-       "g": 0.08,
-       "b": 0.32
-      },
-      "outlineWidth": 0.22
+      }
      }
     }
    }

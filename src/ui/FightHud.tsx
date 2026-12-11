@@ -1,143 +1,85 @@
 /** @jsx ReactEcs.createElement */
 import ReactEcs, { Label, UiEntity } from '@dcl/sdk/react-ecs'
 
-import { useInteraction } from './interaction'
+import { DEVICE } from './device'
+import { DARK, EDGE, FONT, NOW, OUTLINE, PANEL, PINK, PIP_TODO, ROUND, TEXT, TRACK } from './palette'
 
-// The fight's HUD at the top of the screen, a white sticker in thick navy ink like the skill slots: the boss's name,
-// its three phases as numbered pips (done pink, now lemon, still to come white), and its health bar (pink, lilac while
-// shielded or immune) split into the three phases' sections (it goes into phase 2 at the first line, phase 3 at the
-// second). It slides down into place as the fight starts (with the skill slots coming up: src/ui/SkillBar.tsx) and
-// back up after. Filled in by src/ui/hud/fightHud.ts (the driver: the slide, the fill, the pips).
+// The fight's HUD at the top of the screen: the boss's name, the time the fight has taken (in the middle), its three
+// phases as numbered pips (done pink, now lemon, still to come white), and its health bar (pink, lilac while shielded
+// or immune) split into the three phases' sections (it goes into phase 2 at the first line, phase 3 at the second). It slides down into place as the fight starts (with
+// the skill slots coming up: src/ui/SkillBar.tsx) and back up after. Filled in by src/ui/drivers/fightHud.ts (the slide,
+// the fill, the time, the pips).
 
-export interface State {
-  hidden: boolean
-  top: number
-  fillPx: number
-  fillColor: { r: number; g: number; b: number; a: number }
-  pip1: { r: number; g: number; b: number; a: number }
-  pip2: { r: number; g: number; b: number; a: number }
-  pip3: { r: number; g: number; b: number; a: number }
-}
+/** the health bar's width, its phase lines' (as thick as the outline: UI px), and where they are: at a third and two
+ * thirds of its inside (the boss goes into phase 2 at two thirds of its health, phase 3 at a third) */
+const BAR_W = 510
+const LINE_W = EDGE
+const LINES = [1, 2].map((n) => Math.round(((BAR_W - 2 * EDGE) * n) / 3 - LINE_W / 2))
+/** the time's width (in the middle of the top row, over the name's and the pips' room) */
+const TIME_W = 110
 
-export const state: State = {
+export const state = {
   hidden: true,
   top: 24,
-  fillPx: 504,
-  fillColor: { r: 1, g: 0.42, b: 0.74, a: 1 },
-  pip1: { r: 1, g: 0.88, b: 0.3, a: 1 },
-  pip2: { r: 1, g: 1, b: 1, a: 1 },
-  pip3: { r: 1, g: 1, b: 1, a: 1 }
+  /** the health bar's fill (src/ui/palette.ts fillOf) */
+  fill: '100%' as `${number}%`,
+  fillColor: PINK,
+  /** the time the fight has taken (m:ss) */
+  time: '0:00',
+  pips: [NOW, PIP_TODO, PIP_TODO]
 }
 
 export function FightHud() {
-  const panel = useInteraction(
-    {
-      base: {
-        uiTransform: {
-          width: 544,
-          height: 84,
-          flexDirection: 'column',
-          alignItems: 'center',
-          justifyContent: 'center',
-          borderRadius: 19,
-          borderWidth: 3,
-          borderColor: { r: 0.14, g: 0.08, b: 0.32, a: 1 }
-        },
-        uiBackground: { color: { r: 1, g: 0.94, b: 0.97, a: 1 } }
-      },
-      active: { uiTransform: { display: 'none' } }
-    },
-    state.hidden === true
-  )
+  if (state.hidden) return null
   return (
     <UiEntity
-      uiTransform={{
-        positionType: 'absolute',
-        position: { top: state.top },
-        width: '100%',
-        height: 84,
-        justifyContent: 'center'
-      }}
+      uiTransform={{ positionType: 'absolute', position: { top: state.top }, width: '100%', height: 84, justifyContent: 'center' }}
     >
-      <UiEntity {...panel}>
-        <UiEntity uiTransform={{ width: 510, height: 29, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+      <UiEntity
+        uiTransform={{ width: 544, height: 84, flexDirection: 'column', alignItems: 'center', justifyContent: 'center', borderRadius: ROUND, borderWidth: EDGE, borderColor: OUTLINE }}
+        uiBackground={{ color: PANEL }}
+      >
+        <UiEntity uiTransform={{ width: BAR_W, height: 29, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
           <Label
             uiTransform={{ width: 240, height: 29 }}
             value="<b>MEGAPAW</b>"
-            fontSize={24}
+            fontSize={FONT.title}
             textAlign="middle-left"
             textWrap="nowrap"
-            color={{ r: 0.14, g: 0.08, b: 0.32, a: 1 }}
+            color={TEXT}
+          />
+          <Label
+            uiTransform={{ positionType: 'absolute', position: { left: (BAR_W - TIME_W) / 2, top: 0 }, width: TIME_W, height: 29 }}
+            value={`<b>${state.time}</b>`}
+            fontSize={FONT.title}
+            textAlign="middle-center"
+            textWrap="nowrap"
+            color={TEXT}
           />
           <UiEntity uiTransform={{ width: 128, height: 26, flexDirection: 'row', justifyContent: 'flex-end', alignItems: 'center' }}>
-            <UiEntity
-              uiTransform={{
-                width: 36,
-                height: 24,
-                margin: { left: 5 },
-                borderRadius: 8,
-                borderWidth: 2,
-                borderColor: { r: 0.14, g: 0.08, b: 0.32, a: 1 },
-                justifyContent: 'center',
-                alignItems: 'center'
-              }}
-              uiBackground={{ color: state.pip1 }}
-            >
-              <Label uiTransform={{ width: '100%', height: '100%' }} textAlign="middle-center" value="<b>1</b>" fontSize={15} color={{ r: 0.14, g: 0.08, b: 0.32, a: 1 }} />
-            </UiEntity>
-            <UiEntity
-              uiTransform={{
-                width: 36,
-                height: 24,
-                margin: { left: 5 },
-                borderRadius: 8,
-                borderWidth: 2,
-                borderColor: { r: 0.14, g: 0.08, b: 0.32, a: 1 },
-                justifyContent: 'center',
-                alignItems: 'center'
-              }}
-              uiBackground={{ color: state.pip2 }}
-            >
-              <Label uiTransform={{ width: '100%', height: '100%' }} textAlign="middle-center" value="<b>2</b>" fontSize={15} color={{ r: 0.14, g: 0.08, b: 0.32, a: 1 }} />
-            </UiEntity>
-            <UiEntity
-              uiTransform={{
-                width: 36,
-                height: 24,
-                margin: { left: 5 },
-                borderRadius: 8,
-                borderWidth: 2,
-                borderColor: { r: 0.14, g: 0.08, b: 0.32, a: 1 },
-                justifyContent: 'center',
-                alignItems: 'center'
-              }}
-              uiBackground={{ color: state.pip3 }}
-            >
-              <Label uiTransform={{ width: '100%', height: '100%' }} textAlign="middle-center" value="<b>3</b>" fontSize={15} color={{ r: 0.14, g: 0.08, b: 0.32, a: 1 }} />
-            </UiEntity>
+            {state.pips.map((color, i) => (
+              <UiEntity
+                key={'pip' + i}
+                uiTransform={{ width: 36, height: 24, margin: { left: 5 }, borderRadius: ROUND, borderWidth: EDGE, borderColor: OUTLINE, justifyContent: 'center', alignItems: 'center' }}
+                uiBackground={{ color }}
+              >
+                <Label uiTransform={{ width: '100%', height: DEVICE().fight.pipNumber }} textAlign="middle-center" value={`<b>${i + 1}</b>`} fontSize={FONT.small} color={DARK} />
+              </UiEntity>
+            ))}
           </UiEntity>
         </UiEntity>
         <UiEntity
-          uiTransform={{
-            width: 510,
-            height: 27,
-            margin: { top: 6 },
-            borderRadius: 14,
-            borderWidth: 3,
-            borderColor: { r: 0.14, g: 0.08, b: 0.32, a: 1 },
-            overflow: 'hidden'
-          }}
-          uiBackground={{ color: { r: 1, g: 0.94, b: 0.97, a: 1 } }}
+          uiTransform={{ width: BAR_W, height: 27, margin: { top: 6 }, borderRadius: ROUND, borderWidth: EDGE, borderColor: OUTLINE, overflow: 'hidden' }}
+          uiBackground={{ color: TRACK }}
         >
-          <UiEntity uiTransform={{ width: state.fillPx, height: '100%' }} uiBackground={{ color: state.fillColor }} />
-          <UiEntity
-            uiTransform={{ positionType: 'absolute', position: { left: 166, top: 0 }, width: 4, height: '100%' }}
-            uiBackground={{ color: { r: 0.14, g: 0.08, b: 0.32, a: 1 } }}
-          />
-          <UiEntity
-            uiTransform={{ positionType: 'absolute', position: { left: 334, top: 0 }, width: 4, height: '100%' }}
-            uiBackground={{ color: { r: 0.14, g: 0.08, b: 0.32, a: 1 } }}
-          />
+          <UiEntity uiTransform={{ width: state.fill, height: '100%' }} uiBackground={{ color: state.fillColor }} />
+          {LINES.map((left) => (
+            <UiEntity
+              key={'line' + left}
+              uiTransform={{ positionType: 'absolute', position: { left, top: 0 }, width: LINE_W, height: '100%' }}
+              uiBackground={{ color: DARK }}
+            />
+          ))}
         </UiEntity>
       </UiEntity>
     </UiEntity>

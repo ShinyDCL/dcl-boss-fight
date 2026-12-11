@@ -24,9 +24,9 @@ import { PLACEHOLDER, lookUpName } from './names'
  * The Multiplayer Server: it runs the raids, up to RAIDS at once (shared/schemas.ts), each its own party, boss and
  * fight in the one arena (each player's client shows only their own raid's). Players step onto the lobby's launch pad
  * to join the raid whose countdown runs, or the first one free (its countdown starts); with every raid busy, nobody
- * joins until one ends. When the countdown runs out everyone in that party goes to the arena (whoever steps on later
- * is in the next raid), where Megapaw wakes once everyone's way in has reached its end (or after
- * FIGHT_TIMING.introMaxMs). The fight runs through three phases (shared/fight.ts) to a victory, until everyone has
+ * joins until one ends. The countdown is longer for each player in the lobby not on the launch pad as it starts
+ * (countdownEnd). When it runs out everyone in that party goes to the arena (whoever steps on later is in the next
+ * raid), where Megapaw wakes once everyone's way in has reached its end (or after FIGHT_TIMING.introMaxMs). The fight runs through three phases (shared/fight.ts) to a victory, until everyone has
  * left, or until its time is up (FIGHT_TIMING.maxMs: Phase.TIMEUP); then the party is emptied and everyone returns to
  * the lobby.
  * All the while the boss attacks (attacks.ts), each player has health (shared/attacks.ts HP: knocked out when it runs
@@ -319,6 +319,20 @@ function presence(t: number) {
   }
 }
 
+/** How many players in the scene are in no raid (in the lobby, or on their way back to it). */
+function lobbyCount() {
+  let n = 0
+  for (const [, id] of engine.getEntitiesWith(PlayerIdentityData)) if (!members.has(id.address.toLowerCase())) n++
+  return n
+}
+
+/** When the countdown of the raid being run runs out (set as it starts): longer for each player then in the lobby not
+ * on the launch pad (time to come), up to TIMING.countdownMaxMs. */
+function countdownEnd(lobby: number) {
+  const ms = Math.min(TIMING.countdownMaxMs, TIMING.countdownMs + TIMING.countdownPerLobbyMs * lobby)
+  return Party.get(raid.partyEnt).phaseStartedAt + ms
+}
+
 function startFight(t: number) {
   const party = Party.getMutable(raid.partyEnt)
   party.fightStartedAt = t
@@ -377,11 +391,17 @@ function tick(t: number, dt: number) {
   }
   switch (ph) {
     case Phase.IDLE:
-      if (n) setPhase(Phase.COUNTDOWN)
+      if (n) {
+        setPhase(Phase.COUNTDOWN)
+        // its length set once, as it starts: whoever comes or steps on later does not change it
+        const lobby = lobbyCount()
+        Party.getMutable(raid.partyEnt).endsAt = countdownEnd(lobby)
+        raidLog('countdown', Party.get(raid.partyEnt).endsAt - t, 'ms', 'lobby', lobby)
+      }
       break
     case Phase.COUNTDOWN:
       if (!n) setPhase(Phase.IDLE)
-      else if (elapsed >= TIMING.countdownMs) {
+      else if (t >= party.endsAt) {
         resetBoss(n)
         raid.ready.clear()
         Party.getMutable(raid.partyEnt).goAt = 0
@@ -470,7 +490,7 @@ export function startServer() {
   for (let r = 0; r < RAIDS; r++) {
     const partyEnt = engine.addEntity()
     Party.create(partyEnt, {
-      raid: r, phase: Phase.IDLE, phaseStartedAt: Date.now(), runId: 0, fightStartedAt: 0, goAt: 0
+      raid: r, phase: Phase.IDLE, phaseStartedAt: Date.now(), runId: 0, fightStartedAt: 0, goAt: 0, endsAt: 0
     })
     syncEntity(partyEnt, [Party.componentId], raidSync(SYNC.party, r))
     raids.push({ r, partyEnt, emptySince: 0, nextHordeAt: 0, hordeWasOut: false, ready: new Set() })

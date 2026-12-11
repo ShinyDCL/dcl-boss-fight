@@ -256,10 +256,15 @@ def box(sx, sy, sz, center=(0, 0, 0)):
 # ---------------------------------------------------------------------------------------------------------------------
 # 2D outlines
 # ---------------------------------------------------------------------------------------------------------------------
-def heart_outline(w, h, n=64, soft=0.0, notch=None):
+def heart_outline(w, h, n=64, soft=0.0, notch=None, even=False):
     """A heart (x, z) about the origin, width w, height h, its tip at -z. soft: round the tip over soft * w either
     side, and the notch over notch * w (default: soft). A sharp tip is too thin for the ink outline to follow, and a
-    sharp notch makes a crease the ink outline shows through."""
+    sharp notch makes a crease the ink outline shows through.
+
+    even: n points spread along the outline (more where it bends), not evenly in the formula's own parameter (which
+    at a few points squeezes the tip into a thin spike and the notch into a slit) nor bunched by the rounding."""
+    if even:
+        return spread(heart_outline(w, h, 256, soft, notch), n)
     pts = []
     for i in range(n):
         t = TAU * i / n
@@ -275,6 +280,50 @@ def heart_outline(w, h, n=64, soft=0.0, notch=None):
         out = soften(out, [n // 2], soft * w)
         out = soften(out, [min(range(len(out)), key=lambda i: math.hypot(*out[i]) if out[i][1] > 0 else 1e9)],
                      (soft if notch is None else notch) * w)           # the notch: the top point nearest the centre
+    return ccw(out)
+
+
+def spread(pts, n, bend=0.5):
+    """A closed, mirror-symmetric (about x 0) outline (x, z) redrawn with n points (n even): spaced by length along it
+    and, a `bend` share of them, by how much it turns, so a bend gets more of them and a straight run fewer. It starts
+    where the outline crosses the mirror line highest up (a point there, or one put in between two), so the points
+    mirror each other."""
+    pts = [Vector(p) for p in pts]
+    best = None
+    for i in range(len(pts)):
+        a, b = pts[i], pts[(i + 1) % len(pts)]
+        if (a.x <= 0 <= b.x or b.x <= 0 <= a.x) and a.x != b.x:
+            f = a.x / (a.x - b.x)
+            y = a.y + (b.y - a.y) * f
+            if best is None or y > best[0]:
+                best = (y, i, f)
+    _, i, f = best
+    if f > 1 - 1e-6:
+        s = (i + 1) % len(pts)
+    elif f < 1e-6:
+        s = i
+    else:
+        pts.insert(i + 1, pts[i].lerp(pts[i + 1], f))
+        s = i + 1
+    pts = pts[s:] + pts[:s]
+    m = len(pts)
+    tv = []                                         # how far the outline turns at each point
+    for i in range(m):
+        d1, d2 = (pts[i] - pts[i - 1]).normalized(), (pts[(i + 1) % m] - pts[i]).normalized()
+        tv.append(abs(math.atan2(d1.x * d2.y - d1.y * d2.x, d1.dot(d2))))
+    run, turn = [0.0], [0.0]                        # each stretch: its length, and half the turn at either end
+    for i in range(m):
+        run.append(run[-1] + (pts[(i + 1) % m] - pts[i]).length)
+        turn.append(turn[-1] + (tv[i] + tv[(i + 1) % m]) / 2)
+    meas = [(1 - bend) * run[i] / run[-1] + bend * turn[i] / turn[-1] for i in range(m + 1)]
+    out, j = [], 0
+    for k in range(n):
+        q = k / n
+        while meas[j + 1] < q:
+            j += 1
+        f = (q - meas[j]) / ((meas[j + 1] - meas[j]) or 1)
+        p = pts[j].lerp(pts[(j + 1) % m], f)
+        out.append((p.x, p.y))
     return ccw(out)
 
 
@@ -713,6 +762,48 @@ def to_object(bm, name, materials, collection, smooth=True):
     return obj
 
 
+def glow_strip(pairs, facing):
+    """A see-through strip of light (for the walls-of-light pictures, mats.ATLAS WallDanger / WallAim: strongest at
+    v 0, fading out to v 1) along a closed path: pairs, a (v 0) and b (v 1) at each point of it; u runs 0..1 along a's
+    path. Two layers, the first facing `facing(face centre)`, the second the other way, so it shows from both sides."""
+    run = [0.0]
+    for i in range(1, len(pairs) + 1):
+        run.append(run[-1] + (Vector(pairs[i % len(pairs)][0]) - Vector(pairs[i - 1][0])).length)
+    out = []
+    for way in (1, -1):
+        bm = new()
+        uv = bm.loops.layers.uv.active
+        rows = []
+        for i in range(len(pairs) + 1):         # (the first point again at the end: u runs 0..1 round it)
+            a, b = pairs[i % len(pairs)]
+            u = run[i] / run[-1]
+            rows.append(((bm.verts.new(a), u, 0.03), (bm.verts.new(b), u, 0.97)))
+        for i in range(len(pairs)):
+            quad = (rows[i][0], rows[i + 1][0], rows[i + 1][1], rows[i][1])
+            f = bm.faces.new([q[0] for q in quad])
+            f.normal_update()
+            if f.normal.dot(Vector(facing(f.calc_center_median()))) * way < 0:
+                f.normal_flip()
+            for lp in f.loops:
+                q = next(q for q in quad if q[0] is lp.vert)
+                lp[uv].uv = (q[1], q[2])
+        bm.normal_update()
+        out.append(bm)
+    return out
+
+
+def glow_band(outline, inset, reach):
+    """A flat glow round an outline (x, z) in the xz plane: from `inset` inside its edge out `reach`, pushed straight
+    out from the origin (along the edge's normals it folds over itself in a notch, a heart's)."""
+    pairs = []
+    for x, z in outline:
+        p = Vector((x, z))
+        d = p.normalized()
+        a, b = p - d * inset, p + d * reach
+        pairs.append(((a.x, 0, a.y), (b.x, 0, b.y)))
+    return glow_strip(pairs, lambda c: (0, 1, 0))
+
+
 def soft_all(bm):
     """Mark every edge soft: smooth shading all over, however sharp the angle (a thin wire or string of few sides)."""
     layer = bm.edges.layers.int.get(SOFT) or bm.edges.layers.int.new(SOFT)
@@ -1135,6 +1226,174 @@ def puffy(outline, half, res=None):
             bm.faces.new([bot[i] for i in reversed(f)])
         except ValueError:
             pass
+    bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-6)
+    fix(bm)
+    return bm
+
+
+def smoother(vs, hs, tris, passes=10, gain=1.0):
+    """A triangulation of 2D points vs (each raised hs over its plane) re-paired where the raised surface folds less:
+    each pair of triangles sharing an edge swaps it for the quad's other diagonal when that bends their faces less (by
+    more than `gain` degrees) and both new triangles stay the same way round (the quad convex). The points stay, the
+    edges round the outside too (a single triangle each), and the count of triangles; for puffy shapes, where the
+    flat Delaunay pairing (blind to the heights) leaves a long sliver from the edge up the slope, a sharp crease."""
+    def lift(i):
+        return Vector((vs[i][0], vs[i][1], hs[i]))
+
+    def normal(t):
+        a, b, c = (lift(i) for i in t)
+        return (b - a).cross(c - a).normalized()
+
+    def turn(t):
+        a, b, c = (vs[i] for i in t)
+        return (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])
+
+    for _ in range(passes):
+        by_edge = {}
+        for k, t in enumerate(tris):
+            for j in range(3):
+                by_edge.setdefault(frozenset((t[j], t[j - 1])), []).append(k)
+        swapped = set()
+        for e, (k0, *rest) in by_edge.items():
+            if len(rest) != 1 or k0 in swapped or rest[0] in swapped:
+                continue
+            k1 = rest[0]
+            t, s = tris[k0], tris[k1]
+            c = next(i for i in t if i not in e)
+            d = next(i for i in s if i not in e)
+            j = t.index(c)
+            u, w = t[(j + 1) % 3], t[(j + 2) % 3]               # t is (u, w, c) in its own turn
+            a, b = [u, d, c], [d, w, c]
+            if turn(a) * turn(t) <= 1e-12 or turn(b) * turn(t) <= 1e-12:
+                continue
+            if math.degrees(normal(a).angle(normal(b))) < math.degrees(normal(t).angle(normal(s))) - gain:
+                tris[k0], tris[k1] = a, b
+                swapped.update((k0, k1))
+        if not swapped:
+            break
+    return tris
+
+
+def puffy_mirrored(outline, half, n=58, bend=0.25, rings=(22.5, 45.0, 67.5), fill=1.5):
+    """puffy() for an outline that mirrors about x 0 (a heart, its tip down): built as its right half and mirrored,
+    so the two halves match exactly. n points round the edge (spread(), a `bend` share of them by how it bends: a
+    little more where it bends, without crowding a tight notch); inside, rings that follow the edge across its round
+    rim (at these angles round the rim's quarter circle, so each takes an even share of its bend, spaced along like
+    the edge's points, sparser further in); and the gently domed middle filled `fill` times sparser than the edge,
+    where the fewer points show least. Its triangles paired where the surface folds least (smoother(): no crease
+    under the notch)."""
+    pts = [Vector(p) for p in spread(outline, n, bend)]
+    m = len(pts)
+    tip = min(range(m), key=lambda i: pts[i].y)
+    right = []
+    i = (tip + 1) % m
+    while pts[i].x > 1e-6:
+        right.append(pts[i])
+        i = (i + 1) % m
+    notch = pts[i]
+    R = [Vector((0.0, pts[tip].y))] + right + [Vector((0.0, notch.y))]     # the right edge, tip up to notch
+    bnd = R + [Vector((-p.x, p.y)) for p in reversed(R[1:-1])]             # all round, counter-clockwise
+    nb = len(bnd)
+    per = sum((bnd[i] - bnd[i - 1]).length for i in range(nb))
+    h = per / nb
+
+    def dist(p):
+        d = 1e9
+        for i in range(nb):
+            a, b = bnd[i], bnd[(i + 1) % nb]
+            e = b - a
+            t = max(0.0, min(1.0, (p - a).dot(e) / (e.dot(e) or 1)))
+            d = min(d, (p - (a + e * t)).length)
+        return d
+
+    bev = half * 1.2
+
+    def on_mirror(z0, z1, r):
+        """The point on the mirror line between z0 (on the edge) and z1 (inside) r from the edge."""
+        lo, hi = z0, z1
+        for _ in range(40):
+            mid = (lo + hi) / 2
+            if dist(Vector((0.0, mid))) < r:
+                lo = mid
+            else:
+                hi = mid
+        return Vector((0.0, (lo + hi) / 2))
+
+    zmid = (R[0].y + R[-1].y) / 2
+    inner = []
+    for a in rings:
+        r = bev * (1 - math.cos(math.radians(a)))
+        step = h * (1 + (fill - 1) * r / bev)
+        # the edge pushed in r (each point along its inward normal), the stretches pushed too far (round the tip,
+        # where the pushes cross) left out
+        chain = [on_mirror(R[0].y, zmid, r)]
+        for i in range(1, len(R) - 1):
+            t = R[i + 1] - R[i - 1]
+            c = R[i] + Vector((-t.y, t.x)).normalized() * r
+            if c.x > step * 0.5 and dist(c) > r * 0.9:
+                chain.append(c)
+        chain.append(on_mirror(R[-1].y, zmid, r))
+        run = [0.0]
+        for i in range(1, len(chain)):
+            run.append(run[-1] + (chain[i] - chain[i - 1]).length)
+        k = max(2, round(run[-1] / step))
+        j = 0
+        for q in range(k + 1):
+            s = run[-1] * q / k
+            while j < len(chain) - 2 and run[j + 1] < s:
+                j += 1
+            f = (s - run[j]) / ((run[j + 1] - run[j]) or 1)
+            p = chain[j].lerp(chain[j + 1], f)
+            if q in (0, k):
+                p.x = 0.0
+            inner.append(p)
+    # the middle: a triangle grid, a column of it on the mirror line
+    g = h * fill
+    r_in = bev * (1 - math.cos(math.radians(rings[-1]))) if rings else 0.0
+    zs = [p.y for p in bnd]
+    col = 0
+    while col * g * 0.866 < max(p.x for p in bnd):
+        x = col * g * 0.866
+        z = min(zs) + (g / 2 if col % 2 else 0.0)
+        while z < max(zs):
+            p = Vector((x, z))
+            if inside(bnd, p) and dist(p) > r_in + g * 0.6:
+                inner.append(p)
+            z += g
+        col += 1
+    # the right half: its edge, then down the mirror line
+    mirror = sorted((p for p in inner if p.x == 0.0), key=lambda p: -p.y)
+    verts = R + mirror + [p for p in inner if p.x > 0.0]
+    loop = list(range(len(R) + len(mirror)))
+    edges = [(loop[i], loop[(i + 1) % len(loop)]) for i in range(len(loop))]
+    out_v, _, out_f, _, _, _ = geometry.delaunay_2d_cdt(verts, edges, [], 1, 1e-7)
+    ds = [dist(Vector(v)) for v in out_v]
+    dmax = max(ds) or 1
+    bev = min(bev, dmax)
+
+    def height(d):
+        t = min(d / bev, 1.0)
+        return half * (math.sqrt(max(0.0, 1 - (1 - t) ** 2)) * 0.85 + 0.15 * d / dmax)
+
+    hs = [height(d) if d > 1e-6 else 0.0 for d in ds]
+    out_f = smoother(out_v, hs, [list(f) for f in out_f])
+    bm = new()
+    sides = []
+    for sx in (1, -1):
+        top, bot = [], []
+        for v, hgt in zip(out_v, hs):
+            t = bm.verts.new((v[0] * sx, hgt, v[1]))
+            top.append(t)
+            bot.append(t if hgt == 0.0 else bm.verts.new((v[0] * sx, -hgt, v[1])))
+        sides.append((top, bot, sx))
+    for top, bot, sx in sides:
+        for f in out_f:
+            f = list(f) if sx > 0 else list(reversed(f))
+            for vs in ([top[i] for i in f], [bot[i] for i in reversed(f)]):
+                try:
+                    bm.faces.new(vs)
+                except ValueError:
+                    pass
     bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-6)
     fix(bm)
     return bm

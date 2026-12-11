@@ -27,8 +27,8 @@ function time(ms: number) {
 }
 
 const SHOWN = [
-  { title: 'FASTEST KILL', rows: (b: Board) => b.fastest, value: time },
-  { title: 'MOST KNOCKOUTS', rows: (b: Board) => b.knockouts, value: (n: number) => String(n) }
+  { title: 'FASTEST WIN', rows: (b: Board) => b.fastest, value: time },
+  { title: 'MOST KNOCKED OUT', rows: (b: Board) => b.knockouts, value: (n: number) => String(n) }
 ]
 type Rows = readonly { readonly name: string; readonly value: number }[]
 type Board = { readonly fastest: Rows; readonly knockouts: Rows }

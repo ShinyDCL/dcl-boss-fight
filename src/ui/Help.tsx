@@ -2,157 +2,146 @@
 import ReactEcs, { Label, UiEntity } from '@dcl/sdk/react-ecs'
 
 import { useInteraction } from './interaction'
+import { Keycap } from './parts/Keycap'
+import { ATLAS, EDGE, FONT, HOVER, LINE, OUTLINE, PANEL, PRESS, ROUND, TEXT, iconUvs, skillUvs } from './palette'
+import { DEVICE } from './device'
 
-// A round "?" button in the screen's top right corner, in the lobby and the arena: clicking it opens a small card in the
-// middle of the screen with the skills' controls (drawn keycaps and a mouse, like the game's keyboard) and how to beat
-// the boss; the "?" again or the card's x closes it. Both hidden during the drop's cinematic (src/ui/hud/fightHud.ts).
-// (On a plain full-screen layer: only the button and the card catch the pointer.)
+// A "?" button in the screen's top right corner, in the lobby and the arena: clicking it opens a card in the middle of
+// the screen with the skills' controls (their number keys as keycaps, the aiming circle and a
+// mouse: the HUD's atlas, asset_pipeline/lib/paint.py ui_keycap, ui_marker, ui_mouse) and how to beat the boss; the "?"
+// again or the card's x closes it. The card also opens by itself as the local player joins a party's countdown and
+// closes as they go (src/ui/drivers/partyHud.ts: stepping off the launch pad, or the drop's cinematic starting); both
+// are hidden during the drop (src/ui/drivers/fightHud.ts). It fades in and out (src/ui/drivers/helpHud.ts: cardOpacity, cardShift, cardHidden).
+// On a phone the card says what a phone does instead: the skills' icons, tap one to cast it, and it lands on what needs
+// hitting (src/client/player/quickTarget.ts); no mouse row. Its look on a phone and on the desktop: src/ui/device.ts help.
 
-export interface State {
-  hidden: boolean
-  open: boolean
-}
-
-export const state: State = {
+export const state = {
   hidden: false,
-  open: false
+  open: false,
+  cardHidden: true,
+  cardOpacity: 0,
+  cardShift: -24
 }
 
-type UiAction = { state: State; props: Parameters<typeof Help>[0]; value?: unknown }
+const KEYS = ['1', '2', '3', '4']
+const ROW = { width: '100%' as const, height: 52, flexDirection: 'row' as const, alignItems: 'center' as const }
+const ICON = { width: 204, height: 52, flexDirection: 'row' as const, alignItems: 'center' as const }
 
-/** @ui-action */
-function toggleHelp({ state }: UiAction) {
-  state.open = !state.open
-}
-
-/** @ui-action */
-function closeHelp({ state }: UiAction) {
-  state.open = false
-}
-
-export function Help(props: {}) {
-  const corner = useInteraction(
-    {
-      base: {
-        uiTransform: {
-          positionType: 'absolute',
-          position: { top: 24, right: 24 },
-          width: 48,
-          height: 48
-        }
-      },
-      active: { uiTransform: { display: 'none' } }
-    },
-    state.hidden === true
-  )
+export function Help() {
+  const look = DEVICE().help
   const button = useInteraction({
     base: {
-      uiTransform: {
-        width: 48,
-        height: 48,
-        borderRadius: 24,
-        borderWidth: 3,
-        borderColor: { r: 0.14, g: 0.08, b: 0.32, a: 1 },
-        justifyContent: 'center',
-        alignItems: 'center'
-      },
-      uiBackground: { color: { r: 1, g: 0.94, b: 0.97, a: 1 } }
+      uiTransform: { width: look.button, height: look.button, borderRadius: ROUND, borderWidth: EDGE, borderColor: OUTLINE, justifyContent: 'center', alignItems: 'center' },
+      uiBackground: { color: PANEL }
     },
-    hover: { uiBackground: { color: { r: 1, g: 0.88, b: 0.3, a: 1 } } },
-    press: { uiBackground: { color: { r: 1, g: 0.78, b: 0.2, a: 1 } } }
+    hover: { uiBackground: { color: HOVER } },
+    press: { uiBackground: { color: PRESS } }
   })
-  const card = useInteraction(
-    {
-      base: {
-        uiTransform: {
-          width: 380,
-          height: 290,
-          flexDirection: 'column',
-          padding: { top: 22, left: 34, right: 34, bottom: 22 },
-          borderRadius: 16,
-          borderWidth: 3,
-          borderColor: { r: 0.14, g: 0.08, b: 0.32, a: 1 }
-        },
-        uiBackground: { color: { r: 1, g: 0.94, b: 0.97, a: 1 } }
-      },
-      active: { uiTransform: { display: 'none' } }
-    },
-    state.open !== true || state.hidden === true
-  )
   const close = useInteraction({
     base: {
       uiTransform: {
         positionType: 'absolute',
         position: { top: 8, right: 8 },
-        width: 30,
-        height: 30,
-        borderRadius: 15,
+        width: 36,
+        height: 36,
+        borderRadius: ROUND,
         justifyContent: 'center',
         alignItems: 'center'
       },
-      uiBackground: { color: { r: 1, g: 0.94, b: 0.97, a: 0 } }
+      uiBackground: { color: { ...PANEL, a: 0 } }
     },
-    hover: { uiBackground: { color: { r: 1, g: 0.88, b: 0.3, a: 1 } } }
+    hover: { uiBackground: { color: HOVER } }
   })
+  if (state.hidden) return null
   return (
     <UiEntity uiTransform={{ positionType: 'absolute', width: '100%', height: '100%', justifyContent: 'center', alignItems: 'center' }}>
-      <UiEntity {...corner}>
-        <UiEntity {...button} onMouseDown={() => toggleHelp({ state, props })}>
-          <Label uiTransform={{ width: 42, height: 42 }} value="<b>?</b>" fontSize={28} textAlign="middle-center" color={{ r: 0.14, g: 0.08, b: 0.32, a: 1 }} />
+      <UiEntity uiTransform={{ positionType: 'absolute', position: { top: look.corner, right: look.corner }, width: look.button, height: look.button }}>
+        <UiEntity {...button} onMouseDown={() => (state.open = !state.open)}>
+          <Label uiTransform={{ width: look.button - 6, height: look.button - 6 }} value="<b>?</b>" fontSize={look.mark} textAlign="middle-center" color={TEXT} />
         </UiEntity>
       </UiEntity>
-      <UiEntity {...card}>
-        <UiEntity {...close} onMouseDown={() => closeHelp({ state, props })}>
-          <Label uiTransform={{ width: 30, height: 30 }} value="<b>x</b>" fontSize={20} textAlign="middle-center" color={{ r: 0.14, g: 0.08, b: 0.32, a: 1 }} />
-        </UiEntity>
-        <Label uiTransform={{ width: '100%', height: 30 }} value="<b>HOW TO PLAY</b>" fontSize={20} textAlign="middle-left" color={{ r: 0.14, g: 0.08, b: 0.32, a: 1 }} />
-        <UiEntity uiTransform={{ width: '100%', height: 40, margin: { top: 8 }, flexDirection: 'row', alignItems: 'center' }}>
-          <UiEntity uiTransform={{ width: 146, height: 34, flexDirection: 'row', alignItems: 'center' }}>
-            <UiEntity uiTransform={{ width: 32, height: 32, margin: { right: 4 }, borderRadius: 8, justifyContent: 'center', alignItems: 'center' }} uiBackground={{ color: { r: 0.14, g: 0.08, b: 0.32, a: 1 } }}>
-              <Label uiTransform={{ width: 32, height: 32 }} value="<b>1</b>" fontSize={18} textAlign="middle-center" color={{ r: 1, g: 0.84, b: 0.3, a: 1 }} />
-            </UiEntity>
-            <UiEntity uiTransform={{ width: 32, height: 32, margin: { right: 4 }, borderRadius: 8, justifyContent: 'center', alignItems: 'center' }} uiBackground={{ color: { r: 0.14, g: 0.08, b: 0.32, a: 1 } }}>
-              <Label uiTransform={{ width: 32, height: 32 }} value="<b>2</b>" fontSize={18} textAlign="middle-center" color={{ r: 1, g: 0.84, b: 0.3, a: 1 }} />
-            </UiEntity>
-            <UiEntity uiTransform={{ width: 32, height: 32, margin: { right: 4 }, borderRadius: 8, justifyContent: 'center', alignItems: 'center' }} uiBackground={{ color: { r: 0.14, g: 0.08, b: 0.32, a: 1 } }}>
-              <Label uiTransform={{ width: 32, height: 32 }} value="<b>3</b>" fontSize={18} textAlign="middle-center" color={{ r: 1, g: 0.84, b: 0.3, a: 1 }} />
-            </UiEntity>
-            <UiEntity uiTransform={{ width: 32, height: 32, borderRadius: 8, justifyContent: 'center', alignItems: 'center' }} uiBackground={{ color: { r: 0.14, g: 0.08, b: 0.32, a: 1 } }}>
-              <Label uiTransform={{ width: 32, height: 32 }} value="<b>4</b>" fontSize={18} textAlign="middle-center" color={{ r: 1, g: 0.84, b: 0.3, a: 1 }} />
-            </UiEntity>
+      {state.cardHidden ? null : (
+        <UiEntity
+          uiTransform={{
+            width: 558,
+            height: look.card,
+            flexDirection: 'column',
+            padding: { top: look.pad, left: 57, right: 57, bottom: look.pad },
+            position: { top: state.cardShift },
+            opacity: state.cardOpacity,
+            borderRadius: ROUND,
+            borderWidth: EDGE,
+            borderColor: OUTLINE
+          }}
+          uiBackground={{ color: PANEL }}
+        >
+          <UiEntity {...close} onMouseDown={() => (state.open = false)}>
+            {/* (a lowercase x sits low in its line: raised to the button's middle) */}
+            <Label
+              uiTransform={{ positionType: 'absolute', position: { top: -4, left: 1 }, width: 36, height: 36 }}
+              value="<b>x</b>"
+              fontSize={FONT.title}
+              textAlign="middle-center"
+              color={TEXT}
+            />
           </UiEntity>
-          <Label uiTransform={{ width: 130, height: 34 }} value="Aim a skill" fontSize={18} textAlign="middle-left" color={{ r: 0.14, g: 0.08, b: 0.32, a: 1 }} />
-        </UiEntity>
-        <UiEntity uiTransform={{ width: '100%', height: 40, margin: { top: 6 }, flexDirection: 'row', alignItems: 'center' }}>
-          <UiEntity uiTransform={{ width: 146, height: 38, flexDirection: 'row', alignItems: 'center' }}>
-            <UiEntity uiTransform={{ width: 26, height: 36, borderRadius: 12, borderWidth: 3, borderColor: { r: 0.14, g: 0.08, b: 0.32, a: 1 }, overflow: 'hidden' }} uiBackground={{ color: { r: 1, g: 1, b: 1, a: 1 } }}>
-              <UiEntity uiTransform={{ positionType: 'absolute', position: { top: 0, left: 0 }, width: 10, height: 14 }} uiBackground={{ color: { r: 1, g: 0.84, b: 0.3, a: 1 } }} />
-              <UiEntity uiTransform={{ positionType: 'absolute', position: { top: 0, left: 9 }, width: 2, height: 14 }} uiBackground={{ color: { r: 0.14, g: 0.08, b: 0.32, a: 1 } }} />
-              <UiEntity uiTransform={{ positionType: 'absolute', position: { top: 13, left: 0 }, width: 20, height: 2 }} uiBackground={{ color: { r: 0.14, g: 0.08, b: 0.32, a: 1 } }} />
+          <Label uiTransform={{ width: '100%', height: 30 }} value="<b>HOW TO PLAY</b>" fontSize={FONT.heading} textAlign="middle-left" color={TEXT} />
+          <UiEntity uiTransform={{ ...ROW, margin: { top: 12 } }}>
+            <UiEntity uiTransform={ICON}>
+              {KEYS.map((k, i) => (
+                <UiEntity key={'k' + k} uiTransform={{ width: 40, height: 40, margin: { right: i < KEYS.length - 1 ? 6 : 0 } }}>
+                  {look.keycaps ? (
+                    <Keycap label={k} size={40} />
+                  ) : (
+                    <UiEntity
+                      uiTransform={{ width: 40, height: 40, borderRadius: ROUND }}
+                      uiBackground={{ textureMode: 'stretch', texture: { src: ATLAS }, uvs: skillUvs(i) }}
+                    />
+                  )}
+                </UiEntity>
+              ))}
             </UiEntity>
+            <Label
+              uiTransform={{ width: 240, height: 48 }}
+              value={look.keysLine}
+              fontSize={FONT.body}
+              textAlign="middle-left"
+              textWrap="wrap"
+              color={TEXT}
+            />
           </UiEntity>
-          <Label uiTransform={{ width: 130, height: 34 }} value="Cast" fontSize={18} textAlign="middle-left" color={{ r: 0.14, g: 0.08, b: 0.32, a: 1 }} />
-        </UiEntity>
-        <UiEntity uiTransform={{ width: '100%', height: 40, margin: { top: 6 }, flexDirection: 'row', alignItems: 'center' }}>
-          <UiEntity uiTransform={{ width: 146, height: 34, flexDirection: 'row', alignItems: 'center' }}>
-            <UiEntity uiTransform={{ width: 26, height: 36, borderRadius: 12, borderWidth: 3, borderColor: { r: 0.14, g: 0.08, b: 0.32, a: 1 }, overflow: 'hidden' }} uiBackground={{ color: { r: 1, g: 1, b: 1, a: 1 } }}>
-              <UiEntity uiTransform={{ positionType: 'absolute', position: { top: 0, left: 10 }, width: 10, height: 14 }} uiBackground={{ color: { r: 1, g: 0.84, b: 0.3, a: 1 } }} />
-              <UiEntity uiTransform={{ positionType: 'absolute', position: { top: 0, left: 9 }, width: 2, height: 14 }} uiBackground={{ color: { r: 0.14, g: 0.08, b: 0.32, a: 1 } }} />
-              <UiEntity uiTransform={{ positionType: 'absolute', position: { top: 13, left: 0 }, width: 20, height: 2 }} uiBackground={{ color: { r: 0.14, g: 0.08, b: 0.32, a: 1 } }} />
+          <UiEntity uiTransform={{ ...ROW, margin: { top: 8 } }}>
+            <UiEntity uiTransform={ICON}>
+              <UiEntity uiTransform={{ width: 60, height: 60 }} uiBackground={{ textureMode: 'stretch', texture: { src: ATLAS }, uvs: iconUvs('marker') }} />
             </UiEntity>
+            <Label
+              uiTransform={{ width: 240, height: 48 }}
+              value={look.aimLine}
+              fontSize={FONT.body}
+              textAlign="middle-left"
+              textWrap="wrap"
+              color={TEXT}
+            />
           </UiEntity>
-          <Label uiTransform={{ width: 130, height: 34 }} value="Cancel" fontSize={18} textAlign="middle-left" color={{ r: 0.14, g: 0.08, b: 0.32, a: 1 }} />
+          {look.mouseRow ? (
+            <UiEntity uiTransform={{ ...ROW, margin: { top: 8 } }}>
+              <UiEntity uiTransform={ICON}>
+                <UiEntity uiTransform={{ width: 44, height: 44 }} uiBackground={{ textureMode: 'stretch', texture: { src: ATLAS }, uvs: iconUvs('mouse') }} />
+              </UiEntity>
+              <Label uiTransform={{ width: 240, height: 34 }} value="Click to cast" fontSize={FONT.body} textAlign="middle-left" color={TEXT} />
+            </UiEntity>
+          ) : null}
+          <UiEntity uiTransform={{ width: '100%', height: 3, margin: { top: 12, bottom: 10 } }} uiBackground={{ color: LINE }} />
+          <Label
+            uiTransform={{ width: '100%', height: 50 }}
+            value={'<b>Take down Megapaw!</b>\nHit it with your skills, avoid attacks.'}
+            fontSize={FONT.small}
+            textAlign="top-left"
+            textWrap="wrap"
+            color={TEXT}
+          />
         </UiEntity>
-        <UiEntity uiTransform={{ width: '100%', height: 3, margin: { top: 12, bottom: 10 } }} uiBackground={{ color: { r: 0.14, g: 0.08, b: 0.32, a: 0.25 } }} />
-        <Label
-          uiTransform={{ width: '100%', height: 50 }}
-          value={'<b>Take down Megapaw!</b>\nHit it with your skills, avoid attacks.'}
-          fontSize={16}
-          textAlign="top-left"
-          textWrap="wrap"
-          color={{ r: 0.14, g: 0.08, b: 0.32, a: 1 }}
-        />
-      </UiEntity>
+      )}
     </UiEntity>
   )
 }

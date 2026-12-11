@@ -1,112 +1,107 @@
 /** @jsx ReactEcs.createElement */
 import ReactEcs, { Label, UiEntity } from '@dcl/sdk/react-ecs'
 
-import { useInteraction } from './interaction'
+import { ACCENT, EDGE, FONT, OUTLINE, PANEL, PINK, ROUND, TEXT, WELL, WHITE } from './palette'
+import { DEVICE } from './device'
 
-// The party's countdown, shown at the top of the screen while the local player waits on the launch pad: one white
-// panel in thick navy ink (like the boss's panel in the fight), "GAME STARTS IN" across its top, right under it the
-// seconds big in a pink slot (each new second pops in large and settles), and right under that how many joined. It
-// slides down into place when it opens. With every raid busy (`busy`) the same panel, wider and shorter, says so
-// instead, no slot. Filled in by src/ui/hud/partyHud.ts (the driver: the slide, the pop, the text, the size).
+// The party's countdown, shown at the top of the screen to everyone in the lobby while a party waits on the launch pad:
+// one panel (like the boss's panel in the fight), "GAME STARTS IN" across its top, right under it the seconds big in a
+// slot (each new second pops in large and settles), and right under that who is in (the local player or not). To those
+// not on the launch pad, a sticker under it (like the fight's announcements: src/ui/Announce.tsx) asks them to join. It
+// slides down into place when it opens. With every raid busy (`busy`) the same panel, narrower and shorter, says so
+// instead, no slot. Filled in by src/ui/drivers/partyHud.ts (the slide, the pop, the text, the size, the sticker). Its
+// sizes on a phone and on the desktop: src/ui/device.ts countdown.
 
-export interface State {
-  hidden: boolean
-  top: number
-  seconds: string
-  size: number
-  players: string
-  title: string
-  busy: boolean
-  width: number
-  height: number
-  lineWidth: number
-}
-
-export const state: State = {
+export const state = {
   hidden: true,
   top: 30,
   seconds: '10',
   size: 64,
-  players: '1 player joined',
+  players: '',
   title: 'GAME STARTS IN',
   busy: false,
   width: 480,
   height: 180,
-  lineWidth: 460
+  lineWidth: 460,
+  /** the sticker asking to join hidden */
+  joinHidden: true
 }
 
 export function PartyHud() {
-  const panel = useInteraction(
-    {
-      base: {
-        uiTransform: {
+  if (state.hidden) return null
+  const look = DEVICE().countdown
+  return (
+    <UiEntity
+      uiTransform={{
+        positionType: 'absolute',
+        position: { top: state.top },
+        width: '100%',
+        height: 260,
+        flexDirection: 'column',
+        alignItems: 'center'
+      }}
+    >
+      <UiEntity
+        uiTransform={{
           width: state.width,
           height: state.height,
           flexDirection: 'column',
           alignItems: 'center',
           justifyContent: 'flex-start',
-          padding: { top: 10 },
-          borderRadius: 24,
-          borderWidth: 4,
-          borderColor: { r: 0.14, g: 0.08, b: 0.32, a: 1 }
-        },
-        uiBackground: { color: { r: 1, g: 0.94, b: 0.97, a: 1 } }
-      },
-      active: { uiTransform: { display: 'none' } }
-    },
-    state.hidden === true
-  )
-  const slot = useInteraction(
-    {
-      base: {
-        uiTransform: {
-          width: 84,
-          height: 84,
-          margin: { top: 4 },
-          borderRadius: 16,
-          borderWidth: 3,
-          borderColor: { r: 0.14, g: 0.08, b: 0.32, a: 1 },
-          justifyContent: 'center',
-          alignItems: 'center'
-        },
-        uiBackground: { color: { r: 1, g: 0.9, b: 0.96, a: 1 } }
-      },
-      active: { uiTransform: { display: 'none' } }
-    },
-    state.busy === true
-  )
-  return (
-    <UiEntity
-      uiTransform={{ positionType: 'absolute', position: { top: state.top }, width: '100%', height: 206, justifyContent: 'center' }}
-    >
-      <UiEntity {...panel}>
+          padding: { top: look.pad },
+          borderRadius: ROUND,
+          borderWidth: EDGE,
+          borderColor: OUTLINE
+        }}
+        uiBackground={{ color: PANEL }}
+      >
         <Label
-          uiTransform={{ width: state.lineWidth, height: 32 }}
+          uiTransform={{ width: state.lineWidth, height: look.titleLine }}
           value={`<b>${state.title}</b>`}
-          fontSize={24}
+          fontSize={FONT.title}
           textAlign="middle-center"
           textWrap="nowrap"
-          color={{ r: 0.14, g: 0.08, b: 0.32, a: 1 }}
+          color={TEXT}
         />
-        <UiEntity {...slot}>
-          <Label
-            uiTransform={{ width: 78, height: 78 }}
-            value={`<b>${state.seconds}</b>`}
-            fontSize={state.size}
-            textAlign="middle-center"
-            textWrap="nowrap"
-            color={{ r: 1, g: 0.3, b: 0.66, a: 1 }}
-          />
-        </UiEntity>
+        {state.busy ? null : (
+          <UiEntity
+            uiTransform={{ width: look.slotWidth, height: look.slotHeight, margin: { top: look.gap }, borderRadius: ROUND, borderWidth: EDGE, borderColor: OUTLINE, justifyContent: 'center', alignItems: 'center' }}
+            uiBackground={{ color: WELL }}
+          >
+            <Label
+              uiTransform={{ width: look.slotWidth - 6, height: look.numberBox }}
+              value={`<b>${state.seconds}</b>`}
+              fontSize={state.size}
+              textAlign="middle-center"
+              textWrap="nowrap"
+              color={ACCENT}
+            />
+          </UiEntity>
+        )}
         <Label
-          uiTransform={{ width: state.lineWidth, height: 30, margin: { top: 4 } }}
-          value={`${state.players}`}
-          fontSize={18}
+          uiTransform={{ width: state.lineWidth, height: look.line, margin: { top: look.gap } }}
+          value={state.players}
+          fontSize={FONT.body}
           textAlign="middle-center"
           textWrap="nowrap"
-          color={{ r: 0.14, g: 0.08, b: 0.32, a: 1 }}
+          color={TEXT}
         />
       </UiEntity>
+      {state.joinHidden ? null : (
+        <UiEntity
+          uiTransform={{ width: state.width, height: 56, margin: { top: 10 }, borderRadius: ROUND, borderWidth: EDGE, borderColor: OUTLINE, justifyContent: 'center', alignItems: 'center' }}
+          uiBackground={{ color: PINK }}
+        >
+          <Label
+            uiTransform={{ width: state.lineWidth, height: 40 }}
+            value="<b>Hop on the launch pad to join!</b>"
+            fontSize={FONT.title}
+            textAlign="middle-center"
+            textWrap="nowrap"
+            color={WHITE}
+          />
+        </UiEntity>
+      )}
     </UiEntity>
   )
 }

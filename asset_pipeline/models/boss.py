@@ -15,8 +15,8 @@ frame: origin at the centre of its hit sphere, FEET below it on the floor.
 - Boss_Arm_L, Boss_Arm_R: a chubby black arm hanging at the side (shoulder and arm one seamless mesh; origin at the
   shoulder's pivot, SHOULDER on the body) going into a candy cuff and a round paw: toes down, the palm (a pink heart
   pad, pink toe beans) turned half to the thigh, half forward; the scene swings it about the shoulder
-- Boss_Heart: a big floating glowing red heart (origin at its centre): three of them hold up the panda's headphones-on
-  shield
+- Boss_Heart: a big floating glowing red heart (origin at its centre), ink outlined, in a glow of red light round its
+  edge (the warnings' walls of light, fading out from it): three of them hold up the panda's headphones-on shield
 - Boss_Aura: a glowing wall of light standing round it on the floor (origin at its centre, on the floor), seen
   from inside and out: the scene shows it and turns it on the boss's entrance
 - Boss_Minion: one of the horde the panda calls: three keycaps as big as the floor's huddled together, each with an
@@ -409,16 +409,53 @@ def build_arm(col, sx):
     return m.build(col)
 
 
+# how far the glow round a shield's heart reaches out from its edge (m; src/client/boss/heartLinks.ts BAR.over keeps
+# the heart's health bar clear of it)
+HEART_AURA = 0.75
+
+
+def heart_aura_from_ink(heart, ink, reach, smooth=6):
+    """The glow round a heart with an ink outline (the heart lying in the xz plane, as built): a band from the ink's
+    outer edge (the rim of its outline shell: the very same points, so no gap and no overlap) out `reach`, pushed
+    straight out of the edge (as if extruded from it) where the edge faces out from the heart's middle, turning to
+    straight out from its middle where it doesn't (the notch's sides, whose pushes out of the edge cross), the pushes
+    smoothed round its bends (`smooth` passes)."""
+    shell = G.outline_shell(heart, ink)
+    rim = [Vector((v.co.x, v.co.z)) for v in shell.verts if abs(v.co.y) < 1e-4]
+    shell.free()
+    rim.sort(key=lambda p: math.atan2(p.y, p.x))                        # round it counter-clockwise
+    n = len(rim)
+    dirs = []
+    for i in range(n):
+        e = rim[(i + 1) % n] - rim[i - 1]
+        normal = Vector((e.y, -e.x)).normalized()                       # out of the edge
+        radial = rim[i].normalized()                                     # out from the middle
+        k = max(0.0, normal.dot(radial)) ** 4
+        dirs.append((normal * k + radial * (1 - k)).normalized())
+    for _ in range(smooth):
+        dirs = [(dirs[i - 1] + dirs[i] * 2 + dirs[(i + 1) % n]).normalized() for i in range(n)]
+    pairs = [((p.x, 0, p.y), (p.x + d.x * reach, 0, p.y + d.y * reach)) for p, d in zip(rim, dirs)]
+    return G.glow_strip(pairs, lambda c: (0, 1, 0))
+
+
 def build_boss_heart(col):
-    """A big puffy heart in the boss's danger red (its attacks' marks: paint.DANGER) standing upright (keep
-    its size in step with src/shared/fight.ts SHIELD.heartRadius and heartY: its bottom over the floor)."""
+    """A big puffy heart in the boss's danger red (its attacks' marks: paint.DANGER) standing upright, in a glow of
+    red light round its ink outline (keep its size in step with src/shared/fight.ts SHIELD.heartRadius and heartY: its
+    bottom over the floor)."""
     m = G.Model("Boss_Heart")
-    heart = G.puffy(G.heart_outline(3.48, 3.18, soft=0.16, notch=0.08), 0.7)    # (a rounder tip: the ink wraps it)
+    ink = 0.07
+    heart = G.puffy_mirrored(G.heart_outline(3.48, 3.18, soft=0.16, notch=0.08), 0.7)    # (a rounder tip)
+    # (the glow from its ink's very rim: worked out on the heart as built, lying flat)
+    glows = heart_aura_from_ink(heart, ink, HEART_AURA - ink)
     G.move(heart, (0, 0, 0), rot=(-90, 0, 0))
     G.move(heart, (0, 0.17, 0))
-    m.add(heart, "glow_red", 0.07)
+    m.add(heart, "glow_red", ink)
     # (its own material on the red: Glow's glow and shine washed it out to a pale pink)
     m.parts[0] = (m.parts[0][0], "BossHeartRed")
+    for glow in glows:
+        G.move(glow, (0, 0, 0), rot=(-90, 0, 0))
+        G.move(glow, (0, 0.17, 0))
+        m.add(glow, "WallDanger")
     return m.build(col)
 
 

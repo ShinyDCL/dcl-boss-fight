@@ -5,13 +5,7 @@ import ReactEcs, { UiEntity } from '@dcl/sdk/react-ecs'
 // colour (white-hot, then pink, fading out through lilac). src/client/player/drop.ts drives it: the burst's size and tint,
 // the colour (each change a new colour object: the UI redraws only on a new one). It takes no clicks (no listeners).
 
-export interface State {
-  color: { r: number; g: number; b: number; a: number }
-  burstColor: { r: number; g: number; b: number; a: number }
-  burstSize: number
-}
-
-export const state: State = {
+export const state = {
   color: { r: 1, g: 0.56, b: 0.82, a: 0 },
   burstColor: { r: 1, g: 1, b: 1, a: 0 },
   burstSize: 0

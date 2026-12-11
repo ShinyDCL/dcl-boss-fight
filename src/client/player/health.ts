@@ -8,6 +8,7 @@ import { room } from '../../shared/messages'
 import { Horde, isCombat } from '../../shared/schemas'
 import { state as hud } from '../../ui/Health'
 import { state as screen } from '../../ui/Screen'
+import { fillOf } from '../../ui/palette'
 import { attackNow, pushFx } from '../boss/attackFx'
 import { bossShownAt } from '../boss/boss'
 import { dropping } from './drop'
@@ -40,8 +41,6 @@ const HURT = { a: 0.55, ms: 700 }
 const GREY = { a: 0.38, frame: 0.7, rate: 4 }
 /** what was taken: how long it shows (ms), how far it rises (UI px) from just over the health bar */
 const LOST = { ms: 900, rise: 50, over: 40 }
-/** the health bar's inside, full (UI px: src/ui/Health.tsx) */
-const BAR_PX = 252
 /** after telling the server of a fall they count as out this long, until its answer comes (ms) */
 const FELL_MS = 2000
 
@@ -155,7 +154,7 @@ export function setupHealth() {
       wasOut = false
       return
     }
-    hud.fillPx = Math.round((BAR_PX * Math.max(0, Math.min(HP.max, m.hp))) / HP.max)
+    hud.fill = fillOf(m.hp / HP.max)
     hud.hpText = m.hp + ' / ' + HP.max
     // (just fallen, before the server's answer: the whole time out)
     if (out) hud.outText = 'Back in ' + Math.max(1, Math.ceil((m.outUntil > now ? m.outUntil - now : HP.outMs) / 1000))

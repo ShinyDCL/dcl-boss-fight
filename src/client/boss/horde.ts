@@ -16,7 +16,7 @@ import { AWAY, MODELS } from '../util'
  * are (Boss_Minion: the red in the model itself), hopping after the players, glided
  * between the synced spots, turned the way they go; one taken out is gone. One touching the local player
  * takes some health (src/client/player/health.ts, shared/attacks.ts HP.touch). Their count is on the HUD
- * (src/ui/hud/fightHud.ts).
+ * (src/ui/drivers/fightHud.ts).
  */
 
 const MODEL = MODELS + 'Boss_Minion.glb'

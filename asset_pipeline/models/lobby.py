@@ -10,8 +10,8 @@ launch pad stands north at the end of the piano path).
     with a pink glow) is meant as the place players gather, and at its back two speaker-tower pillars under a candy
     arch, a lemon marquee ringed with bulbs (its name: ../scene.py lobby:Sign), and a big panda plushie in headphones
     on a pedestal between them
-  - lollipops, gumdrops, stars on springs, candy canes and the two leaderboards (blank screens: the scene writes on
-    them, src/client/lobby/leaderboards.ts)
+  - lollipops, gumdrops, stars on springs, candy canes and the two leaderboards: giant trophies, their plaques
+    blank screens (the scene writes on them, src/client/lobby/leaderboards.ts)
   - the black-and-white decorations: plushies, the piano path's plate, speakers, headphones, record cradles, bamboo
     and gifts (lobby_props.py)
 - Lobby_Sky: clouds all round (scenery)
@@ -26,7 +26,7 @@ import math
 import random
 
 import geo as G
-from shapes import balloon_heart, balloon_star, cloud_puff, floaty, speaker_box, sticker_quad
+from shapes import balloon_heart, balloon_star, cloud_puff, floaty, puff_star, speaker_box, sticker_quad
 
 R = 38.0
 # the launch pad (keep in step with ../scene.py): three low steps an avatar walks up
@@ -262,41 +262,106 @@ def heart_balloon(m, x, y, z, c, yaw, roll):
     m.add(G.soft_all(G.tube(string, 0.05, 6)), "white")
 
 
-# the leaderboards (keep in step with src/shared/layout.ts BOARDS: the scene writes on their screens): x either side of
-# the walk to the launch pad (west and east) and z, each turned yaw degrees in towards the walk; the panel's width,
-# height and bottom; the screen's inset from the panel's edges
-BOARD = {"x": 11.0, "z": 5.0, "yaw": 30.0, "w": 4.2, "h": 3.9, "y0": 1.4, "inset": 0.25}
+# the leaderboards: trophies (keep in step with src/shared/layout.ts BOARDS: the scene writes on their screens): x
+# either side of the walk to the launch pad (west and east) and z, each turned yaw degrees in towards the walk; the
+# plaque's width, height and bottom (the screen on it inset this much from its edges)
+BOARD = {"x": 12.0, "z": 5.0, "yaw": 30.0, "w": 4.2, "h": 4.1, "y0": 1.2, "inset": 0.25}
+SCREEN_Z = -0.2         # the screen's back (the pedestal's front), its face 0.12 in front (leaderboards.ts FACE_Z)
+# the pedestal: width, depth, top (its front the screen's back), its middle (z); the plinth under it and the cap over
+# it (each a little bigger)
+PED = {"w": 4.7, "d": 0.7, "top": 5.45}
+PED_Z = SCREEN_Z + PED["d"] / 2
+CAP = {"h": 0.35, "grow": 0.5}
+PLINTH = {"h": 0.45, "grow": 0.6}
+# the cup on the cap (about PED_Z): its outline (radius, height over the cap) from its foot (small enough for the cap)
+# up its outside, over the rim and down inside to its bottom; the knot on its stem, the heart handles
+CUP_Y = PED["top"] + CAP["h"]
+CUP = [(0.0, 0.0), (0.55, 0.0), (0.55, 0.18), (0.3, 0.3), (0.28, 0.9), (0.45, 1.15), (1.0, 1.55), (1.45, 2.2),
+       (1.72, 3.0), (1.85, 3.25), (1.68, 3.25), (1.55, 3.0), (1.3, 2.3), (0.0, 1.95)]
+KNOT = {"y": 0.75, "r": 0.42}
+HANDLE = {"w": 1.2, "h": 1.1, "r": 0.13, "x": 2.0, "y": 2.15, "tilt": 18}
+# the glow round the cup: its middle's height over the cap, how far it reaches (a filled disc: a ring with a hole
+# showed the background through the hole under the bowl, round the stem)
+CUP_GLOW = {"y": 2.2, "reach": 3.2}
+# its colours: the cup (and its handles and knot), the trims (the plinth, the cap, the plaque's frame), the pedestal,
+# the ribbon and the heart on the cup, the star bursting out of it (glowing)
+TROPHY = {"cup": "lemon", "trim": "white", "pedestal": "PolkaBlack", "accent": "pink", "star": "glow_pink"}
 
 
-def info_board(m, x, z, mat, yaw=0.0):
-    """A leaderboard: a polka panel (BOARD's size) with a blank dark screen facing -z, held up between two
-    candy-striped posts topped with gumballs, a puffy heart on top; at (x, z), turned yaw degrees."""
+def stood(bm, at):
+    """A flat piece built lying in the xz plane (its face up, tip at -z), stood up facing -z at `at`."""
+    G.move(bm, (0, 0, 0), rot=(-90, 0, 0))
+    G.move(bm, at)
+    return bm
+
+
+def trophy_board(t, c=TROPHY):
+    """A leaderboard: a giant trophy (its colours c), facing -z: the blank dark screen the scene writes on as the
+    plaque on its slim pedestal, in a frame, on a plinth under a cap; the cup on top, a ribbon round its stem, heart
+    handles, a heart on its front and a glowing star bursting out of it."""
     w, h, y0, k = BOARD["w"], BOARD["h"], BOARD["y0"], BOARD["inset"]
-    top = y0 + h
-    t = G.Model("_board")
-    for sx in (-1, 1):
-        px = sx * (w / 2 + 0.15)
-        post = G.lathe([(0.2, 0.0), (0.2, top + 0.3)], 8, cap_bottom=False)
-        G.uv_cyl(post, 1, 1.26)
-        G.move(post, (px, 0, 0.05))
-        t.add(post, "Candy", 0.05)
-        ball = G.sphere(0.34, 0.34, 0.34, 10, 6)
-        G.move(ball, (px, top + 0.5, 0.05))
-        t.add(ball, "lemon", 0.05)
-    panel = G.rounded_box(w, h, 0.4, 0.3, 2, y0)
-    G.uv_box(panel, 2.0)
-    t.add(panel, mat, 0.12)
-    screen = G.rounded_box(w - 2 * k, 0.12, h - 2 * k, 0.05, 1)
-    G.move(screen, (0, 0, 0), rot=(-90, 0, 0))              # stood up, its face towards -z
-    G.move(screen, (0, y0 + h / 2, -0.2))
+    mid = y0 + h / 2
+    pw, pd, top = PED["w"], PED["d"], PED["top"]
+    pl = G.rounded_box(pw + PLINTH["grow"], PLINTH["h"], pd + PLINTH["grow"], 0.15, 1, 0.0)
+    G.move(pl, (0, 0, PED_Z))
+    t.add(pl, c["trim"], 0.08)
+    body = G.rounded_box(pw, top - PLINTH["h"], pd, 0.2, 1, PLINTH["h"])
+    G.uv_box(body, 2.0)
+    G.move(body, (0, 0, PED_Z))
+    t.add(body, c["pedestal"], 0.12)
+    cap = G.rounded_box(pw + CAP["grow"], CAP["h"], pd + CAP["grow"], 0.12, 1, top)
+    G.move(cap, (0, 0, PED_Z))
+    t.add(cap, c["trim"], 0.08)
+    sw, sh = w - 2 * k, h - 2 * k
+    # the screen: a flat plane, its edges tucked under the frame's rounded inner edges
+    screen = G.new()
+    ew, eh = sw / 2 + 0.05, sh / 2 + 0.05
+    vs = [screen.verts.new((x, mid + y, SCREEN_Z - 0.12)) for x, y in ((-ew, -eh), (-ew, eh), (ew, eh), (ew, -eh))]
+    f = screen.faces.new(vs)
+    f.normal_update()
+    if f.normal.z > 0:
+        f.normal_flip()
     t.add(screen, "ink")
-    heart = balloon_heart(1.1, 1.0, 0.24, 3, 28)
-    G.move(heart, (0, 0, 0), rot=(-90, 0, 0))
-    G.move(heart, (0, top + 0.45, 0))
-    t.add(heart, "pink", 0.06)
-    for bm, mt in t.parts:
-        G.move(bm, (x, 0, z), rot=(0, yaw, 0))
-        m.parts.append((bm, mt))
+    # the plaque's frame round the screen: four rounded bars (no ink line: it would vanish against the dark screen
+    # and pedestal)
+    for bw, bh, x, y in ((sw + 0.36, 0.18, 0, mid + sh / 2 + 0.09), (sw + 0.36, 0.18, 0, mid - sh / 2 - 0.09),
+                         (0.18, sh, -(sw / 2 + 0.09), mid), (0.18, sh, sw / 2 + 0.09, mid)):
+        bar = G.rounded_box(bw, bh, 0.16, 0.05, 1, 0)
+        G.move(bar, (x, y - bh / 2, SCREEN_Z - 0.06))
+        t.add(bar, c["trim"])
+    # the cup: its foot, stem and bowl in one turned piece, a knot on the stem, a ribbon tied under it
+    cup = G.lathe(CUP, 18)
+    G.move(cup, (0, CUP_Y, PED_Z))
+    t.add(cup, c["cup"], 0.08)
+    knot = G.sphere(KNOT["r"], KNOT["r"] * 0.8, KNOT["r"], 12, 6)
+    G.move(knot, (0, CUP_Y + KNOT["y"], PED_Z))
+    t.add(knot, c["cup"], 0.06)
+    ribbon = G.torus(0.36, 0.09, 14, 4)
+    G.move(ribbon, (0, CUP_Y + 0.42, PED_Z))
+    t.add(ribbon, c["accent"], 0.03)
+    # heart handles either side, leaning out
+    loop = [(x, z, 0.0) for x, z in G.heart_outline(HANDLE["w"], HANDLE["h"], 20, soft=0.3, notch=0.26, even=True)]
+    for sx in (-1, 1):
+        hb = G.tube(loop, HANDLE["r"], 6, closed=True)
+        G.move(hb, (sx * HANDLE["x"], CUP_Y + HANDLE["y"], PED_Z), rot=(0, 0, -sx * HANDLE["tilt"]))
+        t.add(hb, c["cup"], 0.04)
+    # a heart on the cup's front, leaning back with the bowl (its top clear of it), a glowing star bursting out of it
+    # (a plain slab, shaded smooth all over, its front and back edges too)
+    badge = G.soft_all(G.prism(G.heart_outline(0.9, 0.8, 16, soft=0.1, notch=0.12, even=True), -0.06, 0.06))
+    G.move(badge, (0, 0, 0), rot=(-90 - 22, 0, 0))
+    t.add(G.move(badge, (0, CUP_Y + 2.25, PED_Z - 1.53)), c["accent"])
+    t.add(stood(puff_star(0.95, 0.45, 0.22), (0, CUP_Y + 3.75, PED_Z)), c["star"], 0.05)
+    # rays of warm light (the walls of light's, WallAim) shining out round the cup: a disc standing behind its bowl
+    # (through its middle), strongest at its middle (hidden by the cup) and fading outwards, its streaks running out
+    for bm in G.glow_band(G.circle_outline(0.05, 20), 0.0, CUP_GLOW["reach"]):
+        t.add(stood(bm, (0, CUP_Y + CUP_GLOW["y"], PED_Z)), "WallAim")
+
+
+def trophy_colliders():
+    """A trophy's collider pieces, about its origin as trophy_board builds it: its pedestal, and a box round its cup."""
+    base = PED["top"] + CAP["h"]
+    return [G.box(PED["w"] + PLINTH["grow"], base, PED["d"] + PLINTH["grow"], (0, base / 2, PED_Z)),
+            G.box(3.7, 3.3, 3.7, (0, base + 1.65, PED_Z))]
 
 
 def polar(deg, r):
@@ -330,12 +395,16 @@ def decor(m, coll):
     canes += [polar(a, 35.5) + (0,) for a in (90, 160, 200, 270)]
     for x, z, yaw in canes:
         candy_cane(m, x, z, yaw)
-    # the leaderboards, turned in towards the walk (the west one lavender, the east one cyan)
+    # the leaderboards: trophies, turned in towards the walk
     for sx in (-1, 1):
         x, z, yaw = sx * BOARD["x"], BOARD["z"], sx * BOARD["yaw"]
-        info_board(m, x, z, "PolkaLav" if sx < 0 else "PolkaCyan", yaw)
-        top = BOARD["y0"] + BOARD["h"]
-        coll.append(G.move(G.box(BOARD["w"] + 0.8, top + 1.2, 0.7, (0, (top + 1.2) / 2, 0)), (x, 0, z), rot=(0, yaw, 0)))
+        t = G.Model("_trophy")
+        trophy_board(t)
+        for bm, mt in t.parts:
+            G.move(bm, (x, 0, z), rot=(0, yaw, 0))
+            m.parts.append((bm, mt))
+        for c in trophy_colliders():
+            coll.append(G.move(c, (x, 0, z), rot=(0, yaw, 0)))
     for x, z, h, r in LOLLIPOPS:
         coll.append(G.cylinder(0.3, 0.0, h, 6))
         G.move(coll[-1], (x, 0, z))

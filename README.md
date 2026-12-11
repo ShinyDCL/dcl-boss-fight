@@ -7,8 +7,9 @@ Published as a World at `megapaw.dcl.eth`.
 
 ## Gameplay
 
-Step onto the **launch pad** to join a party; when its countdown runs out, the party drops into the arena. Up to
-3 parties can fight at once.
+Step onto the **launch pad** to join a party; when its countdown runs out, the party drops into the arena. Everyone in
+the lobby sees the countdown, which is longer the more players are in the lobby when it starts. Up to 9 parties can
+fight at once.
 
 Megapaw chases a random player and attacks all the time. Its health grows with the party's size.
 
@@ -74,7 +75,7 @@ The scene uses Decentraland's **Multiplayer Server** (`@dcl/sdk@auth-server`); t
 | `src/server/` | The server: parties, the fight, the boss's attacks |
 | `src/client/` | What each player sees and does (`world/`, `lobby/`, `floor/`, `boss/`, `player/`) |
 | `src/shared/` | Rules and tuning both sides use (`fight.ts`, `attacks.ts`) |
-| `src/ui/` | Screen UI: the editable panels, `hud/` what fills them in, `panels/` the coded ones |
+| `src/ui/` | Screen UI: its parts, `parts/` the pieces they share, `drivers/` what fills them in, `panels/` the ones with a row per player, `palette.ts` the look |
 | `asset_pipeline/` | Generates the 3D models and textures |
 | `assets/scene/` | The built models, textures, sounds and scene composite |
 

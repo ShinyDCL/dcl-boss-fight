@@ -67,7 +67,7 @@ SECTIONS = [
         ("Spring_Star", lambda m: L.spring_star(m, 0, 0, "lemon", 0, 0), True),
         ("Candy_Cane", lambda m: L.candy_cane(m, 0, 0), True),
         ("Heart_Balloon", lambda m: L.heart_balloon(m, 0, 10, 0, "pink", 0, 0), True),
-        ("Info_Board", lambda m: L.info_board(m, 0, 0, "PolkaLav"), True),
+        ("Trophy_Board", L.trophy_board, True),
     ]),
     ("Pandas", [
         ("Plushie_Lollipop", lambda m: P.plushie(m, 0, 0, 0, "lolli"), True),

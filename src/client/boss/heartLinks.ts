@@ -18,8 +18,9 @@ import { AWAY } from '../util'
 
 /** the beams: how thick, their colour and see-through strength, how high on the panda they start (over the floor) */
 const BEAM = { w: 0.3, color: Color3.create(1, 0.72, 0.9), alpha: 0.35, from: 4.2 }
-/** a heart's health bar: how wide and tall, how far over the heart's middle */
-const BAR = { w: 2.4, h: 0.3, edge: 0.07, over: 2.35 }
+/** a heart's health bar: how wide (about the heart's own width) and tall, its edge, how far over the heart's middle
+ * (clear of the glow round it: asset_pipeline/models/boss.py HEART_AURA) */
+const BAR = { w: 3.0, h: 0.42, edge: 0.06, over: 2.81 }
 const INK = Color4.create(0.14, 0.08, 0.32, 1)
 /** the hearts' health: the boss's danger red, like the hearts (src/client/boss/attackFx.ts DANGER) */
 const RED = Color3.create(1, 0.23, 0.42)

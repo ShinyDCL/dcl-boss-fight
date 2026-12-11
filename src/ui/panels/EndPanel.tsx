@@ -6,18 +6,18 @@ import { FIGHT_TIMING } from '../../shared/fight'
 import { Phase } from '../../shared/schemas'
 import { currentPlace, leaveArena } from '../../client/world/places'
 import { local, party, partyMembers, serverNow } from '../../client/sync'
-import { DIM, INK, LIGHT, LINE, PINK, WHITE } from './palette'
+import { ACCENT, DIM, EDGE, FONT, LINE, OUTLINE, PANEL as BG, PINK, ROUND, TEXT, WHITE } from '../palette'
 
 /**
- * The round's end, a very light pink sticker in navy ink over the middle of the screen. Once the boss is down (the
- * victory: shared/fight.ts FIGHT_TIMING.victoryMs): VICTORY!, how long the fight took, every player's damage (the most
+ * The round's end, a panel in the look of the rest of the HUD (../palette.ts) over the middle of the screen. Once the
+ * boss is down (the victory: shared/fight.ts FIGHT_TIMING.victoryMs): VICTORY!, how long the fight took, every player's damage (the most
  * first; you in pink). Once the fight's time is up (FIGHT_TIMING.timeUpMs): TIME'S UP! alone. Then a BACK TO LOBBY
  * button and a close button, and under them how soon everyone is taken back. Closed, a little pill at the top says it
  * instead (with its own button). Each player is taken back to the lobby a moment before the server ends the round
  * (LEAVE_EARLY_MS), so nobody sees the arena put back together.
  *
- * Coded UI, not the Creator Hub's editable kind (src/ui/): its rows are the players, as many as there are (as
- * src/ui/panels/partyPanel.tsx), mounted on its own (ReactEcsRenderer.addUiRenderer).
+ * Its rows are the players, as many as there are (as src/ui/panels/PartyPanel.tsx): mounted on its own
+ * (ReactEcsRenderer.addUiRenderer), drawing straight from the synced state.
  */
 
 /** the panel: how wide, how far down the screen (UI px), how long after the victory it shows (ms, once the panda has
@@ -40,11 +40,11 @@ const backAt = (ph: number, endAt: number) =>
 function Button(props: { text: string; w: number; onClick: () => void }) {
   return (
     <UiEntity
-      uiTransform={{ width: props.w, height: 44, borderRadius: 22, borderWidth: 3, borderColor: INK, justifyContent: 'center', alignItems: 'center' }}
+      uiTransform={{ width: props.w, height: 44, borderRadius: ROUND, borderWidth: EDGE, borderColor: OUTLINE, justifyContent: 'center', alignItems: 'center' }}
       uiBackground={{ color: PINK }}
       onMouseDown={props.onClick}
     >
-      <Label value={'<b>' + props.text + '</b>'} fontSize={18} color={WHITE} uiTransform={{ width: props.w - 10, height: 40 }} />
+      <Label value={'<b>' + props.text + '</b>'} fontSize={FONT.body} textAlign="middle-center" color={WHITE} uiTransform={{ width: props.w - 10, height: 40 }} />
     </UiEntity>
   )
 }
@@ -62,12 +62,12 @@ function EndPanel() {
       <UiEntity uiTransform={{ positionType: 'absolute', position: { top: PANEL.top }, width: '100%', height: 52, justifyContent: 'center' }}>
         <UiEntity
           uiTransform={{
-            width: 400, height: 52, borderRadius: 26, borderWidth: 3, borderColor: INK, flexDirection: 'row',
+            width: 400, height: 52, borderRadius: ROUND, borderWidth: EDGE, borderColor: OUTLINE, flexDirection: 'row',
             justifyContent: 'space-between', alignItems: 'center', padding: { left: 18, right: 4 }
           }}
-          uiBackground={{ color: LIGHT }}
+          uiBackground={{ color: BG }}
         >
-          <Label value={back} fontSize={17} color={INK} textAlign="middle-left" uiTransform={{ width: 230, height: 40 }} />
+          <Label value={back} fontSize={FONT.body} color={TEXT} textAlign="middle-left" uiTransform={{ width: 230, height: 40 }} />
           <Button text="GO NOW" w={130} onClick={leaveArena} />
         </UiEntity>
       </UiEntity>
@@ -86,31 +86,31 @@ function EndPanel() {
       <UiEntity
         uiTransform={{
           width: PANEL.w, height: (won ? 216 : 166) + rows.length * PANEL.rowH, flexDirection: 'column', alignItems: 'center',
-          padding: { top: 12 }, borderRadius: 22, borderWidth: 3, borderColor: INK
+          padding: { top: 12 }, borderRadius: ROUND, borderWidth: EDGE, borderColor: OUTLINE
         }}
-        uiBackground={{ color: LIGHT }}
+        uiBackground={{ color: BG }}
       >
         <UiEntity uiTransform={{ width: PANEL.w - 36, height: 40, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
           <Label
             value={won ? '<b>VICTORY!</b>' : "<b>TIME'S UP!</b>"}
-            fontSize={30}
-            color={PINK}
+            fontSize={FONT.banner}
+            color={ACCENT}
             textAlign="middle-left"
             uiTransform={{ width: 300, height: 40 }}
           />
           <UiEntity
-            uiTransform={{ width: 36, height: 36, borderRadius: 18, justifyContent: 'center', alignItems: 'center' }}
-            uiBackground={{ color: INK }}
+            uiTransform={{ width: 36, height: 36, borderRadius: ROUND, borderWidth: EDGE, borderColor: OUTLINE, justifyContent: 'center', alignItems: 'center' }}
+            uiBackground={{ color: TEXT }}
             onMouseDown={() => (closedRun = p.runId)}
           >
-            <Label value="<b>X</b>" fontSize={18} color={WHITE} textAlign="middle-center" uiTransform={{ width: '100%', height: '100%' }} />
+            <Label value="<b>X</b>" fontSize={FONT.body} color={{ ...BG, a: 1 }} textAlign="middle-center" uiTransform={{ width: '100%', height: '100%' }} />
           </UiEntity>
         </UiEntity>
         {won && (
           <Label
             value={'Megapaw went down in ' + time}
-            fontSize={17}
-            color={INK}
+            fontSize={FONT.body}
+            color={TEXT}
             textAlign="middle-left"
             uiTransform={{ width: PANEL.w - 36, height: 26 }}
           />
@@ -120,15 +120,15 @@ function EndPanel() {
           <UiEntity key={'o' + i} uiTransform={{ width: PANEL.w - 36, height: PANEL.rowH, flexDirection: 'row', alignItems: 'center' }}>
             <Label
               value={(i + 1) + '. ' + (row.me ? '<b>' + row.name + '</b>' : row.name)}
-              fontSize={17}
-              color={row.me ? PINK : INK}
+              fontSize={FONT.body}
+              color={row.me ? ACCENT : TEXT}
               textAlign="middle-left"
               textWrap="nowrap"
               uiTransform={{ width: 260, height: PANEL.rowH }}
             />
             <Label
               value={String(row.damage)}
-              fontSize={16}
+              fontSize={FONT.small}
               color={DIM}
               textAlign="middle-right"
               uiTransform={{ width: PANEL.w - 36 - 260, height: PANEL.rowH }}
@@ -138,7 +138,7 @@ function EndPanel() {
         <UiEntity uiTransform={{ width: PANEL.w - 36, height: 56, margin: { top: 14 }, justifyContent: 'center', alignItems: 'center' }}>
           <Button text="BACK TO LOBBY" w={220} onClick={leaveArena} />
         </UiEntity>
-        <Label value={back} fontSize={15} color={DIM} textAlign="middle-center" uiTransform={{ width: PANEL.w - 36, height: 26 }} />
+        <Label value={back} fontSize={FONT.small} color={DIM} textAlign="middle-center" uiTransform={{ width: PANEL.w - 36, height: 26 }} />
       </UiEntity>
     </UiEntity>
   )

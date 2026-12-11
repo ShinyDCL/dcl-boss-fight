@@ -8,6 +8,11 @@ import { AWAY } from '../util'
  * away, fading (src/client/player/skills.ts). Pooled: made once, reused.
  */
 
+/** every one's size and dark outline: all alike (the damage, IMMUNE, the keycaps taken out); the outline thick, so
+ * a number shows against the panda's white fur and the pink lightning */
+const SIZE = 12
+const OUTLINE = 0.25
+
 const free: Entity[] = []
 const floating: { e: Entity; born: number; color: Color4 }[] = []
 
@@ -16,7 +21,7 @@ function take() {
   if (e) return e
   const n = engine.addEntity()
   Transform.create(n, { position: AWAY, scale: Vector3.Zero() })
-  TextShape.create(n, { text: '', fontSize: 4, outlineWidth: 0.12, outlineColor: { r: 0.14, g: 0.1, b: 0.21 } })
+  TextShape.create(n, { text: '', fontSize: SIZE, outlineWidth: OUTLINE, outlineColor: { r: 0.14, g: 0.1, b: 0.21 } })
   Billboard.create(n, { billboardMode: BillboardMode.BM_ALL })
   return n
 }
@@ -30,11 +35,10 @@ function put(e: Entity) {
 }
 
 /** A number (or word) that pops up with a little bounce and floats away. */
-export function floatText(p: Vector3, text: string, color: Color4, size = 4) {
+export function floatText(p: Vector3, text: string, color: Color4) {
   const e = take()
   const ts = TextShape.getMutable(e)
   ts.text = text
-  ts.fontSize = size
   ts.textColor = color
   const start = Vector3.add(p, Vector3.create((Math.random() - 0.5) * 1.4, 0, (Math.random() - 0.5) * 1.4))
   Transform.createOrReplace(e, { position: start, scale: Vector3.create(0.4, 0.4, 0.4) })

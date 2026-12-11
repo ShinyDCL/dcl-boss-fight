@@ -12,7 +12,7 @@ import { room } from '../../shared/messages'
 import { Phase } from '../../shared/schemas'
 import { state as flash } from '../../ui/Flash'
 import { state as letterbox } from '../../ui/Letterbox'
-import { showAnnounce } from '../../ui/hud/fightHud'
+import { showAnnounce } from '../../ui/drivers/fightHud'
 import { startFightShow } from '../floor/floor'
 import { landingRipple } from '../floor/keys'
 import { LOBBY_SKY, setSky, settleSky } from '../world/sky'
@@ -36,7 +36,7 @@ import { TEXTURES, setVisible } from '../util'
  *    shared/fight.ts FIGHT_TIMING)
  * 5. the camera behind them shows the boss, and once it has pulled back the fight's light show starts on the keys
  *    (src/client/floor/floor.ts); as the fight starts the player's own camera (turned to look up at the boss) and controls
- *    come back, and the call to fight goes up across the screen, with the fight's HUD (src/ui/hud/fightHud.ts)
+ *    come back, and the call to fight goes up across the screen, with the fight's HUD (src/ui/drivers/fightHud.ts)
  * Black cinema bars slide in at the top and bottom of the screen from the moment they start falling to the end
  * (src/ui/Letterbox.tsx).
  * Everything is released by a deadline too, so nobody is ever left stuck in a cinematic.

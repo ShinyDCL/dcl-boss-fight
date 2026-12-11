@@ -346,13 +346,158 @@ def keys_lit_glow(size=1024):
     return img
 
 
+# The HUD's look (src/ui/palette.ts) as its pictures take it: flat shapes with a thin navy ink outline and a hard
+# soft pink shadow down and to the right, on very light pink tiles with slightly rounded corners (UI_ROUND px of a 96 px
+# slot), no glints. The controls card's icons (src/ui/Help.tsx) are drawn alike, seen from the front and a little above,
+# lit from above, clear round them.
+UI_TILE = hexc("fff0f7")
+UI_SHADOW = hexc("ff6bbd")
+UI_ROUND = 8
+UI_INK = 0.05
+UI_NAVY = hexc("241452")
+# the card's icons' slate (the keycap's sides': the mouse, the aiming circle's disc)
+UI_SLATE_LIT = (0.25, 0.25, 0.26)
+# the icons' greys and blacks turned a little blue (the keycap, the mouse, the aiming circle's disc), towards the navy:
+# scaled, then lifted (so the blacks turn too)
+UI_COOL = np.array([0.9, 0.95, 1.15], np.float32)
+UI_COOL_LIFT = np.array([0.0, 0.01, 0.045], np.float32)
+# a near white: the aiming circle's light, the mouse's button
+UI_LIGHT = (0.95, 0.93, 1.0)
+
+
+def _ui_icon(size):
+    """A clear picture, its coordinates (y down) and one pixel's size in them."""
+    x, y = coords(size, size, -1.1, 1.1, -1.1, 1.1)
+    return canvas(size, size, INK, 0.0), x, y, 2.2 / size
+
+
+def _ui_over(img, mask, col):
+    """Paint col over img where mask (0..1), the see-through parts too (colour and alpha composited)."""
+    m = np.clip(mask, 0, 1)[..., None]
+    a = img[..., 3:4]
+    out = m + a * (1 - m)
+    img[..., :3] = np.where(out > 0, (np.asarray(col, np.float32) * m + img[..., :3] * a * (1 - m)) / np.maximum(out, 1e-6),
+                            img[..., :3])
+    img[..., 3:4] = out
+
+
+def _ui_shadow(img, sdf, px):
+    """A shape's hard shadow, down and to the right, and its ink outline (its own colours painted over after)."""
+    _ui_over(img, cover(sdf(0.1, 0.1) - UI_INK, px), UI_SHADOW)
+    _ui_over(img, cover(sdf(0, 0) - UI_INK, px), UI_NAVY)
+
+
+def _ui_lit(base, x, y, cx, cy, sx, sy, k=0.14):
+    """base lighter towards (cx, cy) (sx by sy across), per pixel."""
+    lit = 0.94 + k * np.clip(1 - np.hypot((x - cx) / sx, (y - cy) / sy) * 0.8, 0, 1)
+    return np.clip(np.asarray(base, np.float32) * lit[..., None], 0, 1)
+
+
+def _ui_cool(col):
+    """A grey (or an image of them) turned a little blue (UI_COOL, UI_COOL_LIFT)."""
+    return np.clip(np.asarray(col, np.float32) * UI_COOL + UI_COOL_LIFT, 0, 1)
+
+
+def _ui_fill(img, mask, col):
+    m = np.clip(mask, 0, 1)[..., None]
+    img[..., :3] = img[..., :3] * (1 - m) + col * m
+
+
+def ui_keycap(size=64):
+    """A keyboard key (src/ui/parts/Keycap.tsx writes its number in the middle of the face), a black
+    key with a blue cast (UI_COOL) seen from straight above, the same on its left and right: a rounded square with a hard shadow, a big dark top
+    face (about 70 % of it across, 80 % down) close to its back edge, on narrow lighter sides and a front lip a little
+    deeper; the back rim lightest, the sides lighter towards their outer edge, the lip darkest just under the face,
+    lighter down to the floor, each meeting the next on a soft crease; a fine dark line round the face and a light one
+    along its back edge. The face spans x -0.66..0.66, y -0.84..0.62 (y down)."""
+    img, x, y, px = _ui_icon(size)
+    outer = lambda dx, dy: sd_box(x - dx, y - dy, 0, 0, 0.97, 0.97, 0.16)    # noqa: E731
+    _ui_shadow(img, outer, px)
+    o = outer(0, 0)
+    # the sides round the face: how far out across each (0 at the face, 1 at the outline)
+    fx, fy0, fy1, e = 0.66, -0.84, 0.62, 0.97
+    ts = np.clip((np.abs(x) - fx) / (e - fx), 0, 1)
+    tb = np.clip((fy0 - y) / (fy0 + e), 0, 1)
+    tf = np.clip((y - fy1) / (e - fy1), 0, 1)
+    w = np.stack([ts, tb, tf]) ** 10 + 1e-9
+    w /= w.sum(0)
+    v = w[0] * (0.25 + 0.08 * ts) + w[1] * (0.36 + 0.03 * tb) + w[2] * (0.1 + 0.14 * tf ** 1.3)
+    _ui_fill(img, cover(o, px), _ui_cool(np.stack([v, v, v], -1)))
+    # the face
+    face = sd_box(x, y, 0, (fy0 + fy1) / 2, fx, (fy1 - fy0) / 2, 0.13)
+    blend(img, cover(face - 0.045, px), _ui_cool(hexc("060607")))
+    fv = 0.12 - 0.03 * np.clip((y - fy0) / (fy1 - fy0), 0, 1)
+    _ui_fill(img, cover(face, px), _ui_cool(np.stack([fv, fv, fv], -1)))
+    blend(img, cover(np.abs(face + 0.03) - 0.018, px) * np.clip((fy0 + 0.22 - y) / 0.12, 0, 1) * 0.8, _ui_cool(hexc("5c5f66")))
+    return img
+
+
+def ui_marker(size=64):
+    """The aiming circle as it looks in the fight (paint.target_ring), seen from the front and above (as the camera
+    sees it, a few metres off), in the mouse's slate: a slate disc lying on the ground with a hard shadow, its bold
+    edge in near white (UI_LIGHT: the fight's warm white circle) and a fainter ring inside it."""
+    img, x, y, px = _ui_icon(size)
+    # (in the middle of the picture, its shadow too)
+    cy, rx, ry = -0.05, 0.9, 0.5
+
+    def ellipse(dx, dy, sx, sy):
+        """Distance (about) to an ellipse round (dx, cy + dy), sx by sy."""
+        u, v = (x - dx) / sx, (y - cy - dy) / sy
+        r = np.hypot(u, v) + 1e-6
+        g = np.hypot(u / sx, v / sy) / r + 1e-6
+        return (r - 1) / g
+
+    _ui_shadow(img, lambda dx, dy: ellipse(dx, dy, rx, ry), px)
+
+    def within(k):
+        """Coverage of the ellipse k times the disc's size (the same shape: a ring of even width on the ground, seen
+        tilted, is a band between two of these)."""
+        return cover(ellipse(0, 0, rx * k, ry * k), px)
+
+    def band(k0, k1):
+        return np.clip(within(k1) - within(k0), 0, 1)
+
+    _ui_fill(img, within(1), _ui_cool(_ui_lit(UI_SLATE_LIT, x, y, 0, cy - 0.1, rx, ry, 0.3)))
+    blend(img, band(0.84, 1), UI_LIGHT)
+    blend(img, band(0.51, 0.59) * 0.7, UI_LIGHT)
+    return img
+
+
+def ui_mouse(size=64):
+    """A mouse, its left button near white (UI_LIGHT: click), in the keycap's slate with a hard shadow: a dark
+    blue-grey body, lighter towards its upper middle, its buttons split by a dark line down from the top and one
+    across, a soft sheen across the light button."""
+    img, x, y, px = _ui_icon(size)
+    body = lambda dx, dy: sd_box(x - dx, y - dy, 0, 0.02, 0.6, 0.92, 0.58)   # noqa: E731
+    _ui_shadow(img, body, px)
+    b = body(0, 0)
+    _ui_fill(img, cover(b, px), _ui_cool(_ui_lit(UI_SLATE_LIT, x, y, 0.1, -0.2, 0.6, 0.9, 0.3)))
+    left = np.maximum(b, np.maximum(x, y + 0.12))
+    _ui_fill(img, cover(left, px), _ui_lit(UI_LIGHT, x, y, -0.3, -0.5, 0.4, 0.4, 0.1))
+    blend(img, cover(np.maximum(b, np.abs(x) - 0.045), px) * (y < -0.12), _ui_cool(hexc("060607")))
+    blend(img, cover(np.maximum(b, np.abs(y + 0.12) - 0.045), px), _ui_cool(hexc("060607")))
+    blend(img, cover(np.maximum(left, np.abs(y + 0.62) - 0.05), px * 3) * 0.35, WHITE)
+    return img
+
+
+def ui_arrow(size=64):
+    """The first attack's guide's arrow (src/ui/Guide.tsx), pointing right at the skill slots: a chunky arrow in white
+    (the UI tints it, pulsing), a short thick shaft into a wide head, its corners a little round; clear round it."""
+    img, x, y, px = _ui_icon(size)
+    shaft = sd_box(x, y, -0.42, 0, 0.42, 0.24, 0.06)
+    head = sd_poly(x, y, [(-0.05, -0.72), (0.9, 0), (-0.05, 0.72)]) - 0.06
+    blend(img, cover(np.minimum(shaft, head), px), WHITE, alpha=1)
+    return img
+
+
 def scene_textures():
     """Textures no model uses, that the scene's code puts on models and particles: {file name: painted image}."""
     return {
         "fx_shield.png": shield(),
         "p_glitter.png": glitter(),
         "fx_speedlines.png": speed_lines(),
-        "ui_skills.png": skill_icons(),
+        # the HUD's pictures: the skills' icons, the controls card's (ui_atlas)
+        "ui_skills.png": ui_atlas(),
         "fx_glint.png": glint(),
         "ui_vignette.png": vignette(),
         # the boss's confetti as it bursts (src/client/boss/confetti.ts)
@@ -814,45 +959,41 @@ def swirl(size=512):
     return img
 
 
-def skill_icons(size=256):
+def skill_icons(size=128):
     """The skills' icons for their slots at the bottom of the screen, side by side in the skills' order (the Shockwave,
-    the Lightning, the Spikes, the Shield; the UI crops each), each filling its square: candy stickers like the rest of
-    the game - flat shapes in thick navy ink with a soft shadow under them and white glints, on a plain very light pink
-    tile (the HUD's panels' pink), its corners rounded as the slots' (src/ui/SkillBar.tsx)
-    - Shockwave: a spiky pink star, lighter at its heart, white in the middle (the burst it makes)
-    - Lightning: a blue bolt striking down into a dark cloud
+    the Lightning, the Spikes, the Shield; the UI crops each), each filling its square, in the HUD's look (UI_TILE:
+    flat shapes outlined in thin navy ink with a hard soft pink shadow on a very light pink tile), its corners rounded as
+    the slots' (src/ui/SkillBar.tsx); each in its skill's effect's colour (src/client/player/skillFx.ts) nudged towards
+    the HUD's (src/ui/palette.ts: pink, cyan, lilac, dark purple)
+    - Shockwave: a spiky pink star (a touch redder than its pink shadow, the ink between them), lighter at its heart, white in the middle (the burst it makes)
+    - Lightning: a blue bolt (a touch cyan) striking down into a dark purple cloud
     - Spikes: a fan of five green spikes shooting up, the middle one tallest, a lighter streak up each
-    - Shield: a knight's shield in blue, its top edge dipping a little, straight sides curving in to a point at the
-      bottom, a light blue rim round it and a light blue star on it, a white glint"""
+    - Shield: a knight's shield in the Lightning's blue, its top edge dipping a little, straight sides curving in to a point at the
+      bottom, a light tint of that blue round it and a star of it on it"""
     out = canvas(size * 4, size, WHITE, 1.0)
     # y runs down; the shapes drawn from -1 to 1, the tile reaching a little past that (room round them)
     x, y = coords(size, size, -1.2, 1.2, -1.2, 1.2)
     px = 3 / size
 
-    def sticker(img, sdf, fill, ink=0.075):
-        """A shape: its shadow down and to the right, the ink round it, its colour."""
-        blend(img, cover(sdf(x - 0.06, y - 0.07) - ink, px * 4) * 0.35, INK)
-        blend(img, cover(sdf(x, y) - ink, px), INK)
+    def sticker(img, sdf, fill):
+        """A shape: its hard shadow down and to the right, its ink, then its colour."""
+        blend(img, cover(sdf(x - 0.09, y - 0.09) - UI_INK, px), UI_SHADOW)
+        blend(img, cover(sdf(x, y) - UI_INK, px), UI_NAVY)
         blend(img, cover(sdf(x, y), px), fill)
 
-    def glints(img, spots):
-        for cx, cy, r in spots:
-            blend(img, cover(sd_sparkle(x, y, cx, cy, r), px), WHITE)
-
     def tile():
-        return canvas(size, size, hexc("fff0f7"))
+        return canvas(size, size, UI_TILE)
 
     # the Shockwave
     img = tile()
     sticker(img, lambda a, b: sd_star(a, b, 0, 0.02, 0.9, 0.42, n=8, rot=0.2), PINK)
     blend(img, cover(sd_star(x, y, 0, 0.02, 0.52, 0.26, n=8, rot=0.2), px), BUBBLE)
     blend(img, cover(sd_circle(x, y, 0, 0.02, 0.15), px), WHITE)
-    glints(img, ((-0.66, -0.68, 0.15), (0.72, 0.66, 0.11)))
     out[:, :size] = img
     # the Lightning
     img = tile()
     bolt = [(-0.1, -0.9), (0.42, -0.9), (0.14, -0.26), (0.44, -0.26), (-0.12, 0.62), (-0.02, 0.0), (-0.36, 0.0)]
-    sticker(img, lambda a, b: sd_poly(a, b, bolt), hexc("4aa8ff"))
+    sticker(img, lambda a, b: sd_poly(a, b, bolt), hexc("4cc2ff"))
     # a white streak down its upper part (light catching it)
     blend(img, cover(sd_poly(x, y, [(0.0, -0.8), (0.12, -0.8), (-0.08, -0.36), (-0.16, -0.36)]), px), WHITE)
 
@@ -861,10 +1002,9 @@ def skill_icons(size=256):
         for cx, cy, r in ((-0.52, 0.74, 0.22), (-0.18, 0.64, 0.3), (0.22, 0.66, 0.27), (0.56, 0.76, 0.2)):
             d = np.minimum(d, sd_circle(a, b, cx, cy, r))
         return d
-    sticker(img, cloud, hexc("4b4466"))
+    sticker(img, cloud, hexc("44306a"))
     for cx, cy, r in ((-0.24, 0.56, 0.1), (0.16, 0.6, 0.08)):                 # lighter lumps on its top
-        blend(img, cover(sd_circle(x, y, cx, cy, r), px) * 0.8, hexc("6e6690"))
-    glints(img, ((-0.66, -0.6, 0.15), (0.64, -0.2, 0.11)))
+        blend(img, cover(sd_circle(x, y, cx, cy, r), px) * 0.8, hexc("654a94"))
     out[:, size:2 * size] = img
     # the Spikes
     img = tile()
@@ -881,7 +1021,6 @@ def skill_icons(size=256):
         bx = tx * 0.55
         blend(img, cover(sd_poly(x, y, [(tx, ty + 0.12), (bx + w * 0.3, 0.7), (bx - w * 0.15, 0.7)]), px) * 0.8,
               hexc("c8ffc8"))
-    glints(img, ((-0.7, -0.78, 0.13),))
     out[:, 2 * size:3 * size] = img
     # the Shield
     img = tile()
@@ -894,14 +1033,31 @@ def skill_icons(size=256):
         side = [(0.76, -0.84)] + side
         pts = top + side[1:] + [(-px_, py_) for px_, py_ in reversed(side[:-1])]
         return [(px_ * s, py_ * s + 0.04 * (1 - s)) for px_, py_ in pts]
-    sticker(img, lambda a, b: sd_poly(a, b, crest(1.0)) - 0.03, hexc("9fd2ff"))
-    blend(img, cover(sd_poly(x, y, crest(0.8)), px), hexc("2f6fff"))
-    blend(img, cover(sd_star(x, y, 0, -0.1, 0.34, 0.15, n=5) - 0.02, px), hexc("9fd2ff"))
-    glints(img, ((-0.42, -0.46, 0.14), (0.72, 0.66, 0.11)))
+    sticker(img, lambda a, b: sd_poly(a, b, crest(1.0)) - 0.03, hexc("bfeaff"))
+    blend(img, cover(sd_poly(x, y, crest(0.8)), px), hexc("4cc2ff"))
+    blend(img, cover(sd_star(x, y, 0, -0.1, 0.34, 0.15, n=5) - 0.02, px), hexc("bfeaff"))
     out[:, 3 * size:] = img
-    # rounded corners, as the slot's frame (16 of 96 px round): the UI does not round a picture with its frame
-    round_corners = cover(sd_box(x, y, 0, 0, 1.2, 1.2, 2.4 * 16 / 96), px)
+    # rounded corners, as the slot's frame (UI_ROUND of 96 px round): the UI does not round a picture with its frame
+    round_corners = cover(sd_box(x, y, 0, 0, 1.2, 1.2, 2.4 * UI_ROUND / 96), px)
     for k in range(4):
         out[:, k * size:(k + 1) * size, 3] *= round_corners
+    return out
+
+
+# the small icons' cells in ui_skills.png (UI_CELL px each, UI_GAP px apart and below the skills' row, so none bleeds
+# into another): the controls card's keycap, aiming circle and mouse, the first attack's guide's arrow
+UI_CELL, UI_GAP = 64, 8
+
+
+def ui_atlas():
+    """The HUD's pictures in one atlas, 512 x 256, painted near the size the HUD shows them (a picture shrunk much
+    further shows its thin lines ragged): the skills' icons along its top (skill_icons: 128 px tiles, the slots 96 px);
+    under them, UI_GAP px down, the small icons in a row (src/ui/parts/Keycap.tsx, src/ui/Help.tsx: ui_keycap, ui_marker,
+    ui_mouse; src/ui/Guide.tsx: ui_arrow); clear elsewhere. The UI crops each with its uvs."""
+    out = canvas(512, 256, WHITE, 0.0)
+    out[:128] = skill_icons(128)
+    for k, img in enumerate((ui_keycap(UI_CELL), ui_marker(UI_CELL), ui_mouse(UI_CELL), ui_arrow(UI_CELL))):
+        x0, y0 = k * (UI_CELL + UI_GAP), 128 + UI_GAP
+        out[y0:y0 + UI_CELL, x0:x0 + UI_CELL] = img
     return out
 

@@ -22,7 +22,7 @@ import { hash } from '../util'
  *   the launch pad (stepping off it for a moment leaves the queue) while the arena loads (arenaLoader.ts)
  * - when the countdown runs out, everyone in the party drops into the arena: a flash, then a fall through the sky
  *   onto the floor (drop.ts); players joining during the fight drop straight in
- * - the LEAVE button on the party panel (src/ui/panels/partyPanel.tsx: leaveArena) leaves the party and returns to the
+ * - the LEAVE button on the party panel (src/ui/panels/PartyPanel.tsx: leaveArena) leaves the party and returns to the
  *   lobby's spawn; when the fight ends the party is emptied, and everyone still in the arena returns too. Back in the
  *   lobby, the arena is unloaded again
  * - falling off a place (4 m below the lobby's floor, 7 m below the arena's): back onto the arena (in the party; in the

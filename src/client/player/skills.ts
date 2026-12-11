@@ -1,40 +1,49 @@
 import {
-  engine, Entity, GltfContainer, InputAction, inputSystem, MeshRenderer, PointerEventType, PointerLock,
-  PrimaryPointerInfo, Transform, VisibilityComponent
+  engine, Entity, GltfContainer, InputAction, inputSystem, MeshRenderer, PointerEventType, PointerLock, PrimaryPointerInfo,
+  Transform, VisibilityComponent
 } from '@dcl/sdk/ecs'
 import { Color4, Quaternion, Vector3 } from '@dcl/sdk/math'
 
 import { SKILLS } from '../../shared/fight'
 import { ARENA } from '../../shared/layout'
 import { room } from '../../shared/messages'
-import { state as bar } from '../../ui/SkillBar'
+import { SLOT, state as bar } from '../../ui/SkillBar'
+import { SLOT_AIM, SLOT_FRAME, SLOT_IDLE } from '../../ui/palette'
 import { amOut, inFight } from './health'
 import { floatText } from './floatText'
+import { quickTarget } from './quickTarget'
 import { currentPlace } from '../world/places'
 import { AIM, FX, UV, popIn, skillFx } from './skillFx'
-import { boss, bossPose, local } from '../sync'
+import { bossPose, local } from '../sync'
 import { MODELS, glowMaterial } from '../util'
+import { onPhone } from '../device'
 
 /**
  * The players' skills (shared/fight.ts SKILLS), each on its number key: press it and a warm white circle lies on
  * the floor where you look (up to its range from you), in a see-through warm white wall of light (Arena_WallAim);
- * click to cast it there (the circle and its wall stay there till it lands). Its key again, F or a right-click (which
- * frees the cursor) put it away; another skill's key aims that one instead. It lands with its effects (src/client/player/skillFx.ts) - the server decides what it hit, shown to whoever cast it; other
- * players' skills show the same way. The Shield is not aimed: its key puts it up at once (src/client/player/shields.ts).
- * Their slots at the bottom of the screen (src/ui/SkillBar.tsx: their icons) show them cooling down.
+ * click to cast it there (the circle and its wall stay there till it lands). Its key again or a right-click put it
+ * away (scenes get no right-click: it frees a locked cursor, as Esc does, and that is what puts it away; with the
+ * cursor already free a right-click does nothing, the aim following the cursor); another skill's key aims that one
+ * instead. It lands with its effects (src/client/player/skillFx.ts) - the server decides what it hit, shown to
+ * whoever cast it; other players' skills show the same way. The Shield is not aimed: its key puts it up at once (src/client/player/shields.ts).
+ * Their slots at the bottom of the screen (src/ui/SkillBar.tsx: their icons) show them cooling down; clicking one does
+ * what its key does (that click casts nothing).
+ * On a phone (no keys, no cursor to aim with) a tap on a slot casts it at once, on what needs hitting now
+ * (src/client/player/quickTarget.ts: on the screen and near), its circle showing there till it lands; with nothing to
+ * hit it is not cast, and why floats up over the player (TOO FAR, or NOT IN VIEW when what is near is off the screen).
  */
 
 const WALL = MODELS + 'Arena_WallAim.glb'
 /** the wall of light's height round the aiming circle */
 const WALL_H = 0.9
 const FLOOR = ARENA.y + 0.07
-/** the slots' outline when not aimed: the navy ink of the game's stickers */
-const INK = { r: 0.14, g: 0.08, b: 0.32, a: 1 }
 const KEYS = [InputAction.IA_ACTION_3, InputAction.IA_ACTION_4, InputAction.IA_ACTION_5, InputAction.IA_ACTION_6]
-/** the icon's height inside its slot's frame (the cooldown mask covers this much at most) */
-const SLOT_PX = 90
-/** the damage a skill did, floating up, in its colour (by kind: pink, blue, green) */
+/** what a skill did, floating up: the damage in its skill's colour (by kind: pink, blue, green) and IMMUNE when the
+ * boss took none (shielded, or its horde out: bright cyan, apart from the arena's pinks) */
 const DAMAGE_COLORS = [Color4.create(1, 0.15, 0.45, 1), Color4.create(0.15, 0.65, 1, 1), Color4.create(0.2, 1, 0.3, 1)]
+const IMMUNE = Color4.create(0.3, 0.9, 1, 1)
+/** why a tap on a phone cast nothing (white) */
+const WHY = Color4.create(1, 1, 1, 1)
 /** a hit on the panda shows this far out in front of it (m, on the side the player looks from) and this high over the
  * keys: at its chest, in view, not hidden behind it */
 const ON_BOSS = { out: 4, y: 6 }
@@ -53,6 +62,8 @@ function onBoss() {
 
 /** the skill being aimed (SKILLS index), -1 none, and since when (its circle pops up) */
 let aiming = -1
+/** whether the cursor was locked last frame (freed while aiming, by a right-click or Esc: the aim put away) */
+let wasLocked = false
 let aimedAt = 0
 const cooldown = SKILLS.map(() => 0)
 let aimCircle: Entity | null = null
@@ -61,6 +72,10 @@ let aimWall: Entity | null = null
  * then) */
 let markerShown = false
 let castUntil = 0
+/** when a slot was last clicked: the same click, maybe also seen as a click on the world, must not cast what it
+ * aimed */
+let slotAt = 0
+const SLOT_CLICK_MS = 250
 const target = Vector3.create(ARENA.x, FLOOR, ARENA.z)
 
 /** The aiming circle: made up front, hidden, so its picture has loaded by the time it shows (a fresh one would show as
@@ -104,7 +119,8 @@ function showCircle(kind: number, x: number, z: number) {
   showMarker(true)
 }
 
-/** Where the circle goes: where the view's middle meets the floor, no further from the player than the range. */
+/** Where the circle goes: where the pointer's ray meets the floor (the view's middle while the cursor is locked, else
+ * where the cursor points), no further from the player than the range. */
 function aimPoint(range: number) {
   const cam = Transform.getOrNull(engine.CameraEntity)
   const me = Transform.getOrNull(engine.PlayerEntity)
@@ -134,10 +150,9 @@ function aimPoint(range: number) {
   return { x, z }
 }
 
+/** (the cursor need not be locked: a free cursor aims where it points) */
 function canCast() {
-  if (!inFight() || amOut()) return false
-  const pl = PointerLock.getOrNull(engine.CameraEntity)
-  return !pl || pl.isPointerLocked
+  return inFight() && !amOut()
 }
 
 function stopAiming() {
@@ -145,12 +160,35 @@ function stopAiming() {
   if (Date.now() >= castUntil) showMarker(false)
 }
 
+/** how many aimed skills the local player has cast (the Shield, not aimed, aside): src/ui/drivers/guideHud.ts */
+let casts = 0
+export const castCount = () => casts
+/** the skill being aimed (SKILLS index; -1 none): src/ui/drivers/guideHud.ts */
+export const aimingSkill = () => aiming
+
 function cast(kind: number) {
+  casts++
   castUntil = Date.now() + SKILLS[kind].delayMs
   stopAiming()
   cooldown[kind] = SKILLS[kind].cooldownMs / 1000
   skillFx(kind, target.x, target.z)
   void room.send('skill', { kind, x: target.x, z: target.z })
+}
+
+/** On a phone: cast at once on what needs hitting now, or not at all with nothing to hit (and why). */
+function quickCast(kind: number) {
+  const me = Transform.getOrNull(engine.PlayerEntity)?.position
+  if (!me) return
+  const t = quickTarget(SKILLS[kind], me)
+  if (typeof t === 'string') {
+    floatText(Vector3.create(me.x, me.y + 1.6, me.z), t === 'unseen' ? 'NOT IN VIEW' : 'TOO FAR', WHY)
+    return
+  }
+  target.x = t.x
+  target.z = t.z
+  aimedAt = Date.now()
+  showCircle(kind, t.x, t.z)
+  cast(kind)
 }
 
 /** The Shield: up at once round the player (the server puts it up; every client draws it: src/client/player/shields.ts). */
@@ -171,36 +209,22 @@ function listen() {
     if (currentPlace() !== 'arena') return
     // (in front of the panda when it was hit: not hidden behind it)
     const up = d.hit ? onBoss() : Vector3.create(d.x, ARENA.y + 4, d.z)
-    if (d.kills > 0) floatText(Vector3.create(d.x, ARENA.y + 2.5, d.z), d.kills + ' DOWN', Color4.create(1, 0.88, 0.3, 1), 5)
-    if (d.hit === 2) floatText(up, boss()?.immune ? 'IMMUNE' : 'SHIELDED', Color4.create(0.75, 0.6, 1, 1), 4)
-    else if (d.dmg > 0) floatText(up, String(d.dmg), DAMAGE_COLORS[d.kind] ?? DAMAGE_COLORS[0], 12)
+    if (d.kills > 0) floatText(Vector3.create(d.x, ARENA.y + 2.5, d.z), d.kills + ' DOWN', Color4.create(1, 0.88, 0.3, 1))
+    if (d.hit === 2) floatText(up, 'IMMUNE', IMMUNE)
+    else if (d.dmg > 0) floatText(up, String(d.dmg), DAMAGE_COLORS[d.kind] ?? DAMAGE_COLORS[0])
   })
 }
 
-/** The slots: a mask over the icon sliding down while it cools (the seconds left on it), the frame warm white while
- * aimed. */
+/** The slots: a mask over the icon sliding down while it cools (the seconds left on it), the frame deep pink while
+ * aimed (src/ui/palette.ts SLOT_AIM). */
 function drawBar() {
   bar.hidden = !inFight() || amOut()
-  const frame = (k: number) => {
-    if (aiming !== k) return INK
-    return { r: AIM.r, g: AIM.g, b: AIM.b, a: 1 }
-  }
-  const shade = (k: number) => Math.round(SLOT_PX * cooldown[k] / (SKILLS[k].cooldownMs / 1000))
-  const secs = (k: number) => (cooldown[k] > 0 ? String(Math.ceil(cooldown[k])) : '')
-  bar.shade1 = shade(0)
-  bar.cooldown1 = secs(0)
-  bar.shade2 = shade(1)
-  bar.cooldown2 = secs(1)
-  bar.shade3 = shade(2)
-  bar.cooldown3 = secs(2)
-  bar.shade4 = shade(3)
-  bar.cooldown4 = secs(3)
-  const f1 = frame(0)
-  const f2 = frame(1)
-  const f3 = frame(2)
-  if (bar.frame1.r !== f1.r || bar.frame1.b !== f1.b) bar.frame1 = f1
-  if (bar.frame2.r !== f2.r || bar.frame2.b !== f2.b) bar.frame2 = f2
-  if (bar.frame3.r !== f3.r || bar.frame3.b !== f3.b) bar.frame3 = f3
+  bar.slots.forEach((s, k) => {
+    // (the cooldown mask covers what is inside the slot's frame at most)
+    s.shade = Math.round(((SLOT - 2 * SLOT_FRAME) * cooldown[k]) / (SKILLS[k].cooldownMs / 1000))
+    s.cooldown = cooldown[k] > 0 ? String(Math.ceil(cooldown[k])) : ''
+    s.frame = aiming === k ? SLOT_AIM : SLOT_IDLE
+  })
 }
 
 export function setupSkills() {
@@ -212,12 +236,25 @@ export function setupSkills() {
     drawBar()
     // the marker of a cast skill goes as it lands
     if (aiming < 0 && markerShown && Date.now() >= castUntil) showMarker(false)
+    // (a slot clicked: taken even when it can do nothing now, so it is not done later)
+    const slot = bar.pressed
+    bar.pressed = -1
+    if (slot >= 0) slotAt = Date.now()
+    const locked = PointerLock.getOrNull(engine.CameraEntity)?.isPointerLocked ?? false
+    const freed = wasLocked && !locked
+    wasLocked = locked
     if (!canCast()) {
       if (aiming >= 0) stopAiming()
       return
     }
     for (let k = 0; k < SKILLS.length; k++) {
-      if (!inputSystem.isTriggered(KEYS[k], PointerEventType.PET_DOWN)) continue
+      if (k !== slot && !inputSystem.isTriggered(KEYS[k], PointerEventType.PET_DOWN)) continue
+      if (onPhone()) {
+        if (cooldown[k] > 0) continue
+        if (SKILLS[k].shieldMs) raiseShield(k)
+        else quickCast(k)
+        continue
+      }
       if (aiming === k) stopAiming()
       else if (cooldown[k] > 0) continue
       else if (SKILLS[k].shieldMs) raiseShield(k)
@@ -226,13 +263,15 @@ export function setupSkills() {
         aimedAt = Date.now()
       }
     }
-    if (aiming >= 0 && inputSystem.isTriggered(InputAction.IA_SECONDARY, PointerEventType.PET_DOWN)) stopAiming()
+    if (aiming >= 0 && freed) stopAiming()
     if (aiming < 0) return
     const p = aimPoint(SKILLS[aiming].range)
     if (!p) return
     target.x = p.x
     target.z = p.z
     showCircle(aiming, p.x, p.z)
-    if (inputSystem.isTriggered(InputAction.IA_POINTER, PointerEventType.PET_DOWN)) cast(aiming)
+    if (inputSystem.isTriggered(InputAction.IA_POINTER, PointerEventType.PET_DOWN) && Date.now() - slotAt > SLOT_CLICK_MS) {
+      cast(aiming)
+    }
   })
 }

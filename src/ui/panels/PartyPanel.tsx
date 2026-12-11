@@ -3,30 +3,27 @@ import { engine } from '@dcl/sdk/ecs'
 import ReactEcs, { Label, ReactEcsRenderer, UiEntity } from '@dcl/sdk/react-ecs'
 
 import { HP } from '../../shared/attacks'
-import { hudSlide } from '../hud/fightHud'
+import { hudSlide } from '../drivers/fightHud'
 import { leaveArena } from '../../client/world/places'
 import { local, partyMembers, serverNow } from '../../client/sync'
-import { DIM, INK, LIGHT, LINE, PINK, WHITE } from './palette'
+import { ACCENT, DIM, EDGE, FONT, LINE, OUTLINE, PANEL, PINK, ROUND, TEXT, TRACK, WHITE, fillOf } from '../palette'
+import { DEVICE } from '../device'
 
 /**
- * The party panel on the right of the screen during the fight, a very light pink sticker in navy ink like the rest of the
- * HUD: "PARTY" and how many, a line under it, then a row per player (the most damage first; you in pink): their name, their health (a
- * little bar; OUT while they sit one out) and the damage they have done; above it, in the top right corner left of the
+ * The party panel on the right of the screen during the fight, in the look of the rest of the HUD (../palette.ts):
+ * "PARTY" and how many, a line under it, then a row per player (the most damage first; you in pink): their name, their
+ * health (a little bar; OUT while they sit one out) and the damage they have done; above it, in the top right corner left of the
  * help button (src/ui/Help.tsx), a LEAVE button (click it, then again to be sure) that takes you out of the party and
- * back to the lobby. Both slide in from the right with the boss's panel (src/ui/hud/fightHud.ts hudSlide).
+ * back to the lobby. Both slide in from the right with the boss's panel (src/ui/drivers/fightHud.ts hudSlide).
  *
- * Coded UI, not the Creator Hub's editable kind (src/ui/): its rows are the players, as many as there are, so it is
- * mounted on its own (ReactEcsRenderer.addUiRenderer) rather than through src/ui/index.tsx.
+ * Its rows are the players, as many as there are: it is mounted on its own (ReactEcsRenderer.addUiRenderer), drawing
+ * straight from the synced state, rather than through src/ui/index.tsx.
  */
 
-/** a row's health bar: its size, and its inside full (UI px) */
-const BAR = { w: 64, h: 14, inside: 60 }
-/** the panel's width, where it sits (UI px from the right, from the top), the most rows */
+/** a row's health bar's size (UI px) */
+const BAR = { w: 64, h: 14 }
+/** the panel's width, the most rows (where it and the LEAVE button sit, and LEAVE's height: src/ui/device.ts party) */
 const W = 330
-const RIGHT = 24
-const TOP = 88
-/** the LEAVE button: where it sits (UI px from the right and the top: left of the help button), its height */
-const LEAVE = { right: 88, top: 24, h: 48 }
 const ROWS = 8
 /** each player's row's height */
 const ROW_H = 34
@@ -43,15 +40,15 @@ function onLeave() {
   } else sureUntil = now + SURE_MS
 }
 
-/** A player's health, a little bar in navy ink, its pink emptying to the left. */
+/** A player's health, a little bar, its fill emptying to the left. */
 function HpBar(props: { hp: number }) {
   return (
     <UiEntity
-      uiTransform={{ width: BAR.w, height: BAR.h, borderRadius: BAR.h / 2, borderWidth: 2, borderColor: INK, overflow: 'hidden' }}
-      uiBackground={{ color: LIGHT }}
+      uiTransform={{ width: BAR.w, height: BAR.h, borderRadius: ROUND, borderWidth: EDGE, borderColor: OUTLINE, overflow: 'hidden' }}
+      uiBackground={{ color: TRACK }}
     >
       <UiEntity
-        uiTransform={{ width: Math.round((BAR.inside * props.hp) / HP.max), height: '100%' }}
+        uiTransform={{ width: fillOf(props.hp / HP.max), height: '100%' }}
         uiBackground={{ color: PINK }}
       />
     </UiEntity>
@@ -64,16 +61,16 @@ function Row(props: { name: string; me: boolean; hp: number; out: boolean; damag
     <UiEntity uiTransform={{ width: W - 32, height: ROW_H, flexDirection: 'row', alignItems: 'center' }}>
       <Label
         value={props.me ? '<b>' + name + '</b>' : name}
-        fontSize={17}
-        color={props.me ? PINK : INK}
+        fontSize={FONT.body}
+        color={props.me ? ACCENT : TEXT}
         textAlign="middle-left"
         textWrap="nowrap"
         uiTransform={{ width: 150, height: 30 }}
       />
       <UiEntity uiTransform={{ width: 74, height: 26, flexDirection: 'row', alignItems: 'center' }}>
         {props.out ? (
-          <UiEntity uiTransform={{ width: 52, height: 22, borderRadius: 11, justifyContent: 'center' }} uiBackground={{ color: DIM }}>
-            <Label value="<b>OUT</b>" fontSize={13} color={WHITE} uiTransform={{ width: 52, height: 22 }} />
+          <UiEntity uiTransform={{ width: 52, height: 22, borderRadius: ROUND, borderWidth: EDGE, borderColor: OUTLINE }} uiBackground={{ color: DIM }}>
+            <Label value="<b>OUT</b>" fontSize={FONT.tag} textAlign="middle-center" color={{ ...PANEL, a: 1 }} uiTransform={{ width: '100%', height: '100%' }} />
           </UiEntity>
         ) : (
           <HpBar hp={props.hp} />
@@ -81,7 +78,7 @@ function Row(props: { name: string; me: boolean; hp: number; out: boolean; damag
       </UiEntity>
       <Label
         value={String(props.damage)}
-        fontSize={15}
+        fontSize={FONT.small}
         color={DIM}
         textAlign="middle-right"
         textWrap="nowrap"
@@ -106,50 +103,52 @@ function PartyPanel() {
     .sort((a, b) => b.damage - a.damage)
   const rows = list.slice(0, ROWS)
   const sure = Date.now() < sureUntil
+  const at = DEVICE().party
   // (off the screen to the right when put away)
-  const away = (1 - k) * (W + LEAVE.right + 20)
+  const away = (1 - k) * (W + at.leaveRight + 20)
   return (
     <UiEntity uiTransform={{ positionType: 'absolute', width: '100%', height: '100%' }}>
       <UiEntity
         uiTransform={{
           positionType: 'absolute',
-          position: { right: Math.round(LEAVE.right - away), top: LEAVE.top },
+          position: { right: Math.round(at.leaveRight - away), top: at.leaveTop },
           width: sure ? 220 : 150,
-          height: LEAVE.h,
-          borderRadius: LEAVE.h / 2,
-          borderWidth: 3,
-          borderColor: INK,
+          height: at.leaveHeight,
+          borderRadius: ROUND,
+          borderWidth: EDGE,
+          borderColor: OUTLINE,
           justifyContent: 'center',
           alignItems: 'center'
         }}
-        uiBackground={{ color: sure ? PINK : LIGHT }}
+        uiBackground={{ color: sure ? PINK : PANEL }}
         onMouseDown={onLeave}
       >
         <Label
           value={sure ? '<b>SURE? CLICK AGAIN</b>' : '<b>LEAVE</b>'}
-          fontSize={sure ? 17 : 20}
-          color={sure ? WHITE : INK}
-          uiTransform={{ width: 210, height: 40 }}
+          fontSize={sure ? FONT.body : FONT.heading}
+          textAlign="middle-center"
+          color={sure ? WHITE : TEXT}
+          uiTransform={{ width: '100%', height: 40 }}
         />
       </UiEntity>
       <UiEntity
         uiTransform={{
           positionType: 'absolute',
-          position: { right: Math.round(RIGHT - away), top: TOP },
+          position: { right: Math.round(at.right - away), top: at.top },
           width: W,
           height: 60 + rows.length * ROW_H,
           flexDirection: 'column',
           alignItems: 'center',
           padding: { top: 8 },
-          borderRadius: 20,
-          borderWidth: 3,
-          borderColor: INK
+          borderRadius: ROUND,
+          borderWidth: EDGE,
+          borderColor: OUTLINE
         }}
-        uiBackground={{ color: LIGHT }}
+        uiBackground={{ color: PANEL }}
       >
         <UiEntity uiTransform={{ width: W - 32, height: 32, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-          <Label value="<b>PARTY</b>" fontSize={20} color={PINK} textAlign="middle-left" uiTransform={{ width: 150, height: 30 }} />
-          <Label value={'<b>' + list.length + '</b>'} fontSize={18} color={INK} textAlign="middle-right" uiTransform={{ width: 60, height: 30 }} />
+          <Label value="<b>PARTY</b>" fontSize={FONT.heading} color={ACCENT} textAlign="middle-left" uiTransform={{ width: 150, height: 30 }} />
+          <Label value={'<b>' + list.length + '</b>'} fontSize={FONT.body} color={TEXT} textAlign="middle-right" uiTransform={{ width: 60, height: 30 }} />
         </UiEntity>
         <UiEntity uiTransform={{ width: W - 32, height: 2, margin: { top: 4, bottom: 2 } }} uiBackground={{ color: LINE }} />
         {rows.map((r, i) => (

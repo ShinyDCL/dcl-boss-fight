@@ -35,12 +35,17 @@ export const isCombat = (p: number) => p === Phase.P1 || p === Phase.P2 || p ===
 export const canJoin = (p: number) => p === Phase.IDLE || p === Phase.COUNTDOWN
 
 /** how many raids (each its own party, boss and fight, in the one arena) can run at once; each player's client
- * shows only their own raid's (and hides the other raids' players in the arena) */
-export const RAIDS = 3
+ * shows only their own raid's (and hides the other raids' players in the arena). (raidSync gives each raid its own ten
+ * ids: the ninth's are 83 to 89, clear of the heartbeat's 2 and the leaderboards' 90.) */
+export const RAIDS = 9
 
 export const TIMING = {
-  /** from the first player stepping onto the launch pad to the party going to the arena */
+  /** from the first player stepping onto the launch pad to the party going to the arena: countdownMs, and
+   * countdownPerLobbyMs more for each player in the lobby not on the launch pad as it starts (time to come), up to countdownMaxMs
+   * in all (src/server/server.ts countdownEnd) */
   countdownMs: 9000,
+  countdownPerLobbyMs: 5000,
+  countdownMaxMs: 20000,
   /** a fight with nobody left in it ends after this long */
   emptyEndMs: 6000,
   /** a member the server no longer sees in the scene is dropped after this long */
@@ -58,7 +63,9 @@ export const Party = engine.defineComponent('boss::Party', {
   /** the first strike (server time) */
   fightStartedAt: Schemas.Int64,
   /** when the fight starts (server time), set once every player's way in has reached its end (0 until then) */
-  goAt: Schemas.Int64
+  goAt: Schemas.Int64,
+  /** when its countdown runs out (server time; set as it starts) */
+  endsAt: Schemas.Int64
 })
 
 /** A raid's boss (sync id raidSync(SYNC.boss, raid)): its health, its shield, immune (while its horde is out), its
@@ -157,7 +164,8 @@ export const Leaderboards = engine.defineComponent('boss::Leaderboards', {
   knockouts: Schemas.Array(BoardRow)
 })
 
-/** Explicit sync ids of the singletons (each raid's: raidSync; the leaderboards' past every raid's). */
+/** Explicit sync ids of the singletons (each raid's: raidSync, 3 to 89; the heartbeat's and the leaderboards' on ids
+ * no raid's takes). The players' Members are synced with ids of their own (the server's network id, not these). */
 export const SYNC = {
   heartbeat: 2, party: 3, boss: 4, bossHearts: 5, bossPose: 6, attack: 7, horde: 8, tornado: 9, leaderboards: 90
 }

@@ -19,6 +19,30 @@ def balloon_star(r_out, r_in, half, rings=3, detail=36):
     return G.balloon(G.star_outline(r_out, r_in, round_k=0.1, round_seg=3, round_in=0.18, round_in_seg=3), half, (0.0, 0.0), rings, detail)
 
 
+def puff_star(r_out, r_in, half, n=40):
+    """A low-poly puffy five-pointed star (6 n triangles), lying in the xz plane, a tip at +z, half thick each side:
+    its rim n points spread round the outline (more at the tips and inner corners, so each tip stays round), a
+    ring raised either side (half way between a smaller star and a circle: a star-shaped one creases the face where
+    it fans in) and a point in the middle of each face."""
+    rim = G.spread(G.star_outline(r_out, r_in, round_k=0.1, round_seg=8, round_in=0.18, round_in_seg=6), n)
+    bm = G.new()
+    edge = [bm.verts.new((x, 0, z)) for x, z in rim]
+    ring = 0.7 * r_in                                   # the circle
+    for side in (1, -1):
+        mid = []
+        for x, z in rim:
+            r = math.hypot(x, z)
+            k = (0.5 * 0.7 * r + 0.5 * ring) / r
+            mid.append(bm.verts.new((x * k, side * half * 0.8, z * k)))
+        top = bm.verts.new((0, side * half, 0))
+        for i in range(n):
+            j = (i + 1) % n
+            bm.faces.new((edge[i], edge[j], mid[j], mid[i]))
+            bm.faces.new((mid[i], mid[j], top))
+    G.fix(bm)
+    return bm
+
+
 def heart_badge(w, h, thick):
     """A small flat heart (a slab thick deep, lying in the xz plane, tip at -z): low-poly (60 triangles), crisp
     edges, for paw pads, noses, buttons and badges, too small to need an ink outline."""
