@@ -294,7 +294,12 @@ export function safeSpotAway(x: number, z: number, avoid: { x: number; z: number
 export function setupFloor() {
   onArenaLoad(() => {
     find()
-    for (const t of tiles) t.look = '?'
+    // (each back in its place: one left dropped or shaken when the player last left mid-collapse stays so, its
+    // Transform being the composite's)
+    for (const t of tiles) {
+      t.look = '?'
+      place(t, 0, 0)
+    }
   })
   engine.addSystem(function floorSystem(dt: number) {
     if (!arenaLoaded() || currentPlace() !== 'arena' || !tiles.length) return

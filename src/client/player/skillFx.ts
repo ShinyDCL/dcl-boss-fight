@@ -79,8 +79,6 @@ type Pose = { position: Vector3; rotation: Quaternion; scale: Vector3; alpha: nu
 type Piece = { e: Entity; look: Look; t0: number; dur: number; alpha: number; step: (k: number) => Partial<Pose> }
 
 const live: Piece[] = []
-/** the smoke's emitters: the Lightning's blue, the Spikes' green */
-const smokes: Record<'blue' | 'green', Entity | null> = { blue: null, green: null }
 let light: Entity | null = null
 let lightUntil = 0
 let lightFrom = 0
@@ -207,7 +205,8 @@ function spikes(x: number, z: number, r: number, land: number) {
   })
 }
 
-// --- smoke settling over the floor (one emitter each look, the latest strike's) ---------------------------------
+// --- smoke settling over the floor (a new emitter each strike, gone once it has faded: one set again with the same
+// settings did not fire again; at most SMOKE_MAX at once, the oldest going first) ---------------------------------
 // A few big clouds (an AI-generated picture of real smoke) over a flat patch of floor round the strike, barely
 // drifting (no gravity: they neither rise nor sink), half sunk into the floor so they lie on it, swelling a little as
 // they thin away, shaded in their skill's colour: the Lightning's blue; the Spikes' fewer, smaller and green. Both
@@ -219,15 +218,21 @@ const SMOKE = {
     to: Color4.create(0.4, 0.7, 0.45, 0.8) }
 }
 
+/** how long a strike's smoke emitter is kept (ms: its clouds' lifetime and more), and how many at most at once, every
+ * player's strikes together (one player has at most 2 going: a Lightning's and a Spikes'; a big party's would pile up,
+ * so past this the oldest goes, its clouds with it) */
+const SMOKE_MS = 2500
+const SMOKE_MAX = 6
+/** the strikes' emitters, oldest first, and when each goes */
+const smokes: { e: Entity; until: number }[] = []
+
 function smokeOut(look: 'blue' | 'green', x: number, z: number, r: number) {
   const s = SMOKE[look]
-  let e = smokes[look]
-  if (!e) {
-    e = smokes[look] = engine.addEntity()
-    Transform.create(e)
-  }
-  Transform.getMutable(e).position = Vector3.create(x, FLOOR + 1, z)
-  ParticleSystem.createOrReplace(e, {
+  if (smokes.length >= SMOKE_MAX) engine.removeEntity(smokes.shift()!.e)
+  const e = engine.addEntity()
+  Transform.create(e, { position: Vector3.create(x, FLOOR + 1, z) })
+  smokes.push({ e, until: Date.now() + SMOKE_MS })
+  ParticleSystem.create(e, {
     active: true, rate: 0, lifetime: 1, maxParticles: s.count, gravity: 0, loop: false,
     initialSize: { start: s.size[0], end: s.size[1] }, sizeOverTime: { start: 0.85, end: 1.3 },
     initialVelocitySpeed: { start: 0.2, end: 0.6 },
@@ -307,6 +312,8 @@ export function setupSkillFx() {
         sprouts.splice(i, 1)
       }
     }
+    // the smoke's emitters gone once their clouds have faded (all kept as long: the oldest first)
+    while (smokes.length && now >= smokes[0].until) engine.removeEntity(smokes.shift()!.e)
     if (light && lightUntil) {
       const k = Math.min(1, (now - lightFrom) / LIGHT_MS)
       const ls = LightSource.getMutable(light)

@@ -17,7 +17,7 @@ import { startFightShow } from '../floor/floor'
 import { landingRipple } from '../floor/keys'
 import { LOBBY_SKY, setSky, settleSky } from '../world/sky'
 import { party, serverNow } from '../sync'
-import { TEXTURES, setVisible } from '../util'
+import { TEXTURES, after, setVisible } from '../util'
 
 /**
  * The way into the arena, a little cinematic. When the party goes (the countdown ran out):
@@ -129,9 +129,10 @@ let entrance = false
 let skyAt = 0
 let aura: Entity | null = null
 const lines: Entity[] = []
-/** the glitter left behind the falling player; the pink puff of dust where they land */
+/** the glitter left behind the falling player */
 let dust: Entity | null = null
-let puff: Entity | null = null
+/** how long a landing's puff emitter is kept (ms: its clouds' lifetime and more) */
+const PUFF_MS = 3000
 const cams = {
   orbit: null as Entity | null, top: null as Entity | null, cut: null as Entity | null, reveal: null as Entity | null
 }
@@ -275,11 +276,13 @@ function makeLines() {
 }
 
 /** The landing: a pink puff of dust billowing out round their feet, a few big clouds (the Lightning's smoke cloud,
- * tinted pink). */
+ * tinted pink). A new emitter each landing, gone once it has faded (one set again with the same settings did not fire
+ * again). */
 function landingPuff(p: Vector3) {
-  if (!puff) puff = engine.addEntity()
-  Transform.createOrReplace(puff, { position: Vector3.create(p.x, ARENA.y + 0.3, p.z) })
-  ParticleSystem.createOrReplace(puff, {
+  const puff = engine.addEntity()
+  Transform.create(puff, { position: Vector3.create(p.x, ARENA.y + 0.3, p.z) })
+  after(PUFF_MS, () => engine.removeEntity(puff))
+  ParticleSystem.create(puff, {
     loop: false, lifetime: 1.8, maxParticles: 12, gravity: -0.15, rate: 0,
     initialSize: { start: 2, end: 3 }, sizeOverTime: { start: 1, end: 2.2 },
     initialVelocitySpeed: { start: 1.5, end: 4 },

@@ -299,8 +299,8 @@ function onHurt(address: string, d: { src: number; id: number }) {
   }
 }
 
-/** A skill cast at (x, z): a known one, in the fight, off cooldown, on the floor and within reach of where the server
- * sees them (the Shield: not aimed, up round them at once, not while they sit out). */
+/** A skill cast at (x, z): a known one, in the fight, not while they sit out (knocked out), off cooldown, on the floor
+ * and within reach of where the server sees them (the Shield: not aimed, up round them at once). */
 function onSkill(address: string, from: string, d: { kind: number; x: number; z: number }) {
   const m = members.get(address)
   const skill = SKILLS[d.kind]
@@ -308,11 +308,11 @@ function onSkill(address: string, from: string, d: { kind: number; x: number; z:
   const now = Date.now()
   // (a little slack: the client's cooldown started when it sent the last one)
   if (now - m.lastSkillAt[d.kind] < skill.cooldownMs - 400) return
+  const mm = Member.getOrNull(m.entity)
+  if (!mm || mm.outUntil > now) return
   if (skill.shieldMs) {
-    const mm = Member.getMutableOrNull(m.entity)
-    if (!mm || mm.outUntil > now) return
     m.lastSkillAt[d.kind] = now
-    mm.shieldUntil = now + skill.shieldMs
+    Member.getMutable(m.entity).shieldUntil = now + skill.shieldMs
     return
   }
   // (on the floor, give or take)

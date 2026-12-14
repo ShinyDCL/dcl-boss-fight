@@ -30,8 +30,9 @@ import { onPhone } from '../device'
  * Their slots at the bottom of the screen (src/ui/SkillBar.tsx: their icons) show them cooling down; clicking one does
  * what its key does (that click casts nothing).
  * On a phone (no keys, no cursor to aim with) a tap on a slot casts it at once, on what needs hitting now
- * (src/client/player/quickTarget.ts: on the screen and near), its circle showing there till it lands; with nothing to
- * hit it is not cast, and why floats up over the player (TOO FAR, or NOT IN VIEW when what is near is off the screen).
+ * (src/client/player/quickTarget.ts: on the screen and near), with no circle (it would show only a moment before it
+ * lands); with nothing to hit it is not cast, and why floats up over the player (TOO FAR, or NOT IN VIEW when what is
+ * near is off the screen).
  */
 
 const WALL = MODELS + 'Arena_WallAim.glb'
@@ -72,6 +73,8 @@ let aimMark: Entity | null = null
  * then) */
 let markerShown = false
 let castUntil = 0
+/** the skill cast last and where (its circle there till it lands) */
+const landing = { kind: 0, x: 0, z: 0 }
 /** when a slot was last clicked: the same click, maybe also seen as a click on the world, must not cast what it
  * aimed */
 let slotAt = 0
@@ -95,9 +98,10 @@ function showMarker(on: boolean) {
   VisibilityComponent.createOrReplace(aimMark, { visible: on })
 }
 
-function showCircle(kind: number, x: number, z: number) {
+/** The marker for skill `kind` at (x, z), popping up from `from` (ms; 0: at its full size). */
+function showCircle(kind: number, x: number, z: number, from = aimedAt) {
   if (!aimMark) return
-  const r = SKILLS[kind].radius * popIn(Date.now() - aimedAt)
+  const r = SKILLS[kind].radius * popIn(Date.now() - from)
   const w = Transform.getMutable(aimMark)
   w.position = Vector3.create(x, ARENA.y + 0.02, z)
   w.scale = Vector3.create(r, WALL_H, r)
@@ -143,6 +147,9 @@ function canCast() {
 function stopAiming() {
   aiming = -1
   if (Date.now() >= castUntil) showMarker(false)
+  // (still landing: its circle where it was cast, at its full size; also when another skill was aimed meanwhile and
+  // put away)
+  else showCircle(landing.kind, landing.x, landing.z, 0)
 }
 
 /** how many aimed skills the local player has cast (the Shield, not aimed, aside): src/ui/drivers/guideHud.ts */
@@ -151,9 +158,13 @@ export const castCount = () => casts
 /** the skill being aimed (SKILLS index; -1 none): src/ui/drivers/guideHud.ts */
 export const aimingSkill = () => aiming
 
-function cast(kind: number) {
+/** Cast skill `kind` at the target (`circle`: its circle stays there till it lands; a phone's quick cast shows none). */
+function cast(kind: number, circle = true) {
   casts++
-  castUntil = Date.now() + SKILLS[kind].delayMs
+  if (circle) {
+    castUntil = Date.now() + SKILLS[kind].delayMs
+    Object.assign(landing, { kind, x: target.x, z: target.z })
+  }
   stopAiming()
   cooldown[kind] = SKILLS[kind].cooldownMs / 1000
   skillFx(kind, target.x, target.z)
@@ -171,9 +182,7 @@ function quickCast(kind: number) {
   }
   target.x = t.x
   target.z = t.z
-  aimedAt = Date.now()
-  showCircle(kind, t.x, t.z)
-  cast(kind)
+  cast(kind, false)
 }
 
 /** The Shield: up at once round the player (the server puts it up; every client draws it: src/client/player/shields.ts). */
@@ -196,7 +205,9 @@ function listen() {
     const up = d.hit ? onBoss() : Vector3.create(d.x, ARENA.y + 4, d.z)
     if (d.kills > 0) floatText(Vector3.create(d.x, ARENA.y + 2.5, d.z), d.kills + ' DOWN', Color4.create(1, 0.88, 0.3, 1))
     if (d.hit === 2) floatText(up, 'IMMUNE', IMMUNE)
-    else if (d.dmg > 0) floatText(up, String(d.dmg), DAMAGE_COLORS[d.kind] ?? DAMAGE_COLORS[0])
+    // (a heart caught with the shielded panda: its damage where the skill landed, IMMUNE on the panda)
+    const at = d.hit === 1 ? up : Vector3.create(d.x, ARENA.y + 4, d.z)
+    if (d.dmg > 0) floatText(at, String(d.dmg), DAMAGE_COLORS[d.kind] ?? DAMAGE_COLORS[0])
   })
 }
 

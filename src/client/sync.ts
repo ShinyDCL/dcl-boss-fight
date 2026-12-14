@@ -13,13 +13,15 @@ import { BossHearts, Boss, BossPose, Heartbeat, Member, Party, Phase, canJoin } 
  */
 export const local = { address: '' }
 
-/** Find out who the local player is (their wallet address, lower case) once it is known. */
+/** Find out who the local player is (their wallet address, lower case) once it is known. (One system for good, idle
+ * once it is known: a system added or removed while the others run shifts the engine's list of them, and one of them
+ * misses that frame.) */
 export function resolveIdentity() {
   engine.addSystem(function identitySystem() {
+    if (local.address) return
     const p = getPlayer()
     if (!p || !p.userId) return
     local.address = p.userId.toLowerCase()
-    engine.removeSystem(identitySystem)
   })
 }
 
