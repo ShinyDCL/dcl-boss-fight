@@ -22,6 +22,7 @@ import { setupShields } from './client/player/shields'
 import { setupSkillFx } from './client/player/skillFx'
 import { setupSkills } from './client/player/skills'
 import { setupPhoneControls } from './client/device'
+import { setupReports } from './client/report'
 import { resolveIdentity, startHeartbeatWatch, startPositionReports } from './client/sync'
 import { setupAfter } from './client/util'
 import { setupMotion } from './client/world/motion'
@@ -47,6 +48,7 @@ export function main() {
     return
   }
   resolveIdentity()
+  setupReports()
   setupPhoneControls()
   startHeartbeatWatch()
   startPositionReports()

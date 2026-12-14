@@ -29,7 +29,12 @@ SECTIONS = [
         ("Arena_Key_Lit", lambda m: A.key_lit(m, A.legend_uv("A")), True),
         ("Arena_Stage", A.stage, True),
         ("Arena_Spiral", A.spiral, True),
-        ("Arena_Wall_Danger", lambda m: A.mark_wall(m, "WallDanger"), True),
+        ("Arena_Wall_Danger", lambda m: A.mark_wall(m, *A.MARKS["Arena_WallDanger"]), True),
+        ("Arena_Wall_Aim", lambda m: A.mark_wall(m, *A.MARKS["Arena_WallAim"]), True),
+        ("Arena_Spikes_Ring", A.spike_ring, True),
+        # (the long ones: the short ones are the same, shorter)
+        ("Arena_Roller", lambda m: A.roller(m, A.ROLLERS["Long"]), True),
+        ("Arena_Roller_Walls", lambda m: A.roller_walls(m, A.ROLLERS["Long"]), True),
         # (its sheet of wind and its strokes, as the one model: Arena_Tornado)
         ("Arena_Tornado", lambda m: (A.tornado_core(m), A.tornado(m)), True),
     ]),

@@ -4,7 +4,7 @@ import { syncEntity } from '@dcl/sdk/network'
 import { FLOOR, HP, damageOf } from '../shared/attacks'
 import { FIGHT_TIMING, SKILLS, TEXT } from '../shared/fight'
 import { ARENA, LAUNCH_PAD } from '../shared/layout'
-import { room } from '../shared/messages'
+import { REPORTS, room } from '../shared/messages'
 import { Heartbeat, Member, Party, Phase, RAIDS, SYNC, TIMING, canJoin, isCombat, raidSync } from '../shared/schemas'
 import {
   Target, attackFor, endAllTornadoes, initAttacks, resetAttacks, stopAttack, tickAttacks, useAttacks, walksNow
@@ -35,7 +35,8 @@ import { PLACEHOLDER, lookUpName } from './names'
  * no attacks, the boss dancing on the spot. Clients only send intent (join, leave, a skill cast here, that hit me, my
  * way in is done) and where they are; the server decides what it did. Names come from players' profiles (names.ts),
  * not from them. Its leaderboards (leaderboards.ts) are kept in Storage. Its log (log.ts) says which raid each line is
- * about, and every minute how each busy raid is doing.
+ * about, and every minute how each busy raid is doing; clients' own reports of something gone wrong on their side go
+ * into it too (onReport).
  */
 
 type Mem = {
@@ -138,6 +139,23 @@ function positionOf(address: string) {
   if (!own && r) logOnce(address, 'unseen', 'no position of its own for', address, '- using their reports')
   if (r && Date.now() - r.at < REPORT_MS) return r
   return own
+}
+
+/** how many lines each player's client has put in the log (no more than REPORTS.max a player while the server runs) */
+const reportCounts = new Map<string, number>()
+
+/** A client's report of something gone wrong on its side (src/client/report.ts): into the log, with who sent it and
+ * their raid; one line, cut to REPORTS.len, and no more than REPORTS.max from a player (a broken or modified client
+ * can't flood it). */
+function onReport(address: string, text: string) {
+  const n = reportCounts.get(address) ?? 0
+  if (n >= REPORTS.max) return
+  reportCounts.set(address, n + 1)
+  const line = String(text).replace(/\s+/g, ' ').slice(0, REPORTS.len)
+  const m = members.get(address)
+  if (m) raidLogOf(m.raid, 'client report from', m.name, address + ':', line)
+  else log('client report from', address + ':', line)
+  if (n + 1 === REPORTS.max) log('client reports from', address, 'reached', REPORTS.max, '- no more taken from them')
 }
 
 function onHere(address: string, d: { x: number; y: number; z: number }) {
@@ -385,7 +403,7 @@ function tick(t: number, dt: number) {
   raid.emptySince = n ? 0 : raid.emptySince || t
   const ph = phase()
   // a fight everyone has left ends
-  if ((ph === Phase.INTRO || isCombat(ph)) && raid.emptySince && t - raid.emptySince > TIMING.emptyEndMs) {
+  if (isCombat(ph) && raid.emptySince && t - raid.emptySince > TIMING.emptyEndMs) {
     endParty('everyone left')
     return
   }
@@ -409,6 +427,11 @@ function tick(t: number, dt: number) {
       }
       break
     case Phase.INTRO: {
+      // everyone gone before the fight (the last one stepped off the launch pad as it launched): no fight at all
+      if (!n) {
+        endParty('everyone left')
+        break
+      }
       // everyone's way in at its end (or waited for long enough): the last shot, then the fight
       const all = crew().every(([a]) => raid.ready.has(a))
       if (!party.goAt && (all || elapsed >= FIGHT_TIMING.introMaxMs)) {
@@ -509,6 +532,7 @@ export function startServer() {
     if (ctx) inRaidOf(ctx.from.toLowerCase(), () => onHurt(ctx.from.toLowerCase(), d))
   }))
   room.onMessage('here', guard('here', (d, ctx) => ctx && onHere(ctx.from.toLowerCase(), d)))
+  room.onMessage('report', guard('report', (d, ctx) => ctx && onReport(ctx.from.toLowerCase(), d.text)))
   room.onMessage('ready', guard('ready', (_d, ctx) => {
     const address = ctx?.from.toLowerCase()
     if (!address) return

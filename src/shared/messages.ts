@@ -24,6 +24,9 @@ export const Messages = {
   /** where I am (a few times a second while in the party): the server's own view of players' positions may not
    * arrive (deployed, the boss never attacked: likely it had none) */
   here: Schemas.Map({ x: Schemas.Number, y: Schemas.Number, z: Schemas.Number }),
+  /** a line for the server's log: something gone wrong on this client (src/client/report.ts; at most REPORTS.max a
+   * player, each cut to REPORTS.len) */
+  report: Schemas.Map({ text: Schemas.String }),
 
   // server -> client
   /** to everyone else in the party: someone cast a skill here (draw it) */
@@ -36,5 +39,9 @@ export const Messages = {
   /** a line for the middle of every screen in the party. tone: 0 info, 1 phase, 2 shield, 3 good */
   announce: Schemas.Map({ text: Schemas.String, sub: Schemas.String, tone: Schemas.Int })
 }
+
+/** the most lines a player's client sends for the server's log (the server takes no more from them), and how long
+ * each may be */
+export const REPORTS = { max: 20, len: 300 }
 
 export const room = registerMessages(Messages)

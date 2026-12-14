@@ -269,10 +269,10 @@ function begin(kind: Atk, phase: number, now: number, targets: Target[]) {
   if (TORNADO.with.includes(kind)) rollTornadoes(a.id, phase, now, now + attackLength(a))
 }
 
-/** The glitter's next wave: a strike at (round) every player, and a few more all over the floor; no circle overlapping
- * another showing at the same time, the last wave's included (a player standing close to another is in the one
- * strike; one still in the last wave's circle is not struck again till it is over; a strike with no clear spot is
- * left out). */
+/** The glitter's next wave: ATK.glitter.strikes strikes, the first at (round) the players, the rest all over the floor;
+ * no circle overlapping another showing at the same time, the last wave's included (a player standing close to another
+ * is in the one strike; one still in the last wave's circle is not struck again till it is over; either way that
+ * strike goes elsewhere on the floor; a strike with no clear spot is left out). */
 function glitterWave(a: Attack, targets: Target[]) {
   const G = ATK.glitter
   const showing = Math.ceil((G.warn + G.hit + 120) / G.gap)
@@ -284,11 +284,12 @@ function glitterWave(a: Attack, targets: Target[]) {
     mine.push(p)
     a.pts.push(p.x, p.z, s.waves)
   }
-  for (const t of targets) {
+  for (const t of targets.slice(0, G.strikes)) {
     const p = { x: t.x + jitter(1), z: t.z + jitter(1) }
     if (clear(p, mine) && clear(p, old)) add(p)
   }
-  for (let i = 0; i < G.extra; i++) {
+  const more = G.strikes - mine.length
+  for (let i = 0; i < more; i++) {
     for (let tries = 0; tries < 20; tries++) {
       const p = anywhere(2)
       if (clear(p, mine) && clear(p, old)) {

@@ -16,8 +16,8 @@ import { BOSS, CHASE } from './fight'
  * - COLLAPSE: the keyboard falls apart in groups of 3 x 3 keys (red first) in one of six patterns, and
  *   is put back together, then the same pattern backwards; the panda stands on a little stage
  *   meanwhile, doing its robot dance or its shuffle. Falling through knocks a player out
- * - BARS: walls of red lightning (1.4 m: a running or double jump clears them) sweep straight over the floor from
- *   its sides
+ * - BARS: red and white candy rollers between red walls of light (1.4 m: a running or double jump clears them) roll
+ *   straight over the floor from its sides
  * - BOMB: the panda throws disco balls high over the floor; each blows up the moment it lands on its big red circle,
  *   in a cloud of red smoke, throwing whoever is in the circle
  * - SLAM: the panda raises its paws and slams them down, its arms stretching far out in front of it or out to its
@@ -80,11 +80,11 @@ export const ATTACKS = {
 type Pattern = 'diagonal' | 'checker' | 'spiral' | 'lines' | 'holes' | 'cross'
 
 export const ATK = {
-  /** waves of strikes `gap` apart from `first`: each a red circle for `warn`, then the star (hits for `hit`); one at
-   * every player and `extra` round the floor (no two circles showing at once overlapping: `apart` between their
-   * edges); the server sends each wave `lead` before its circles show (so they show from their start everywhere) */
+  /** waves of `strikes` strikes `gap` apart from `first`: each a red circle for `warn`, then the star (hits for `hit`);
+   * the first at the players, the rest round the floor (no two circles showing at once overlapping: `apart` between
+   * their edges); the server sends each wave `lead` before its circles show (so they show from their start everywhere) */
   glitter: {
-    first: 1200, gap: 560, warn: 750, hit: 160, radius: 2.2, waves: [15, 18, 21], extra: 10, tail: 500, lead: 1100,
+    first: 1200, gap: 560, warn: 750, hit: 160, radius: 2.2, waves: [15, 18, 21], strikes: 11, tail: 500, lead: 1100,
     apart: 1
   },
   /** the panda spins from the attack's start (its spiral with it), `first` before the first ball; balls thrown `gap` apart from `first`, flying `flight`
@@ -113,10 +113,11 @@ export const ATK = {
     ] as { name: Pattern; sweep: number }[],
     lead: 500, warn: 900, fall: 750, stay: 1000, rise: 600, tail: 400
   },
-  /** walls `gap` apart, each sweeping at `speed` from `past` beyond the floor's edge where it comes in (just clear of
-   * it) to as far beyond the other, `h` tall and `thick` deep (as
-   * drawn: src/client/boss/attackFx.ts; a player touching it is hit: `body`, an avatar's half width, past its faces) */
-  bars: { gap: 1100, speed: 8, past: 1, thick: 0.2, h: 1.4, body: 0.3, count: [7, 9, 11] },
+  /** rollers `gap` apart, each sweeping at `speed` from `past` beyond the floor's edge where it comes in (just clear
+   * of it) to as far beyond the other, `h` tall and `thick` deep: between its red walls of light (as drawn:
+   * src/client/boss/attackFx.ts, asset_pipeline/models/arena.py ROLLER: keep in step; a player touching a wall is hit:
+   * `body`, an avatar's half width, past its faces) */
+  bars: { gap: 1100, speed: 7.2, past: 1, thick: 1.02, h: 1.4, body: 0.3, count: [6, 7, 9] },
   /** waves `wave` apart: the paws rise `rise`, slam down in `down`, hit for `hit`, stay, and come back up
    * (asset_pipeline/models/boss_rig.py SLAM_MS); the server sends each wave's paws `lead` before it starts (so their
    * circles show from its start everywhere) */
@@ -411,7 +412,8 @@ function barsLength(a: Attack) {
     const b = bar(a, k)
     end = Math.max(end, b.moveAt + (2 * (barEdge(b.angle) + ATK.bars.past) * 1000) / ATK.bars.speed)
   }
-  return end + 300
+  // (whole ms: the server keeps when it ends, and when the tornadoes with it end, as whole numbers, Schemas.Int64)
+  return Math.ceil(end) + 300
 }
 
 /** How far along wall k's sweep a point is (from the floor's middle). */

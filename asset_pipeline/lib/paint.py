@@ -225,6 +225,8 @@ def model_textures():
         "tornado_core": tornado_column(),
         # the players' Spikes skill's crystal spike
         "spike": spike_crystal(),
+        # the boss's rollers: a red and a white candy stripe
+        "stripes_red": stripes(256, [DANGER, WHITE], 2, 45),
     }
 
 
@@ -508,13 +510,15 @@ def scene_textures():
 
 
 def spiral_band(w=512, h=128, seed=11):
-    """The disco spin's spiral of glitter, along its ribbon (u along it, repeating; v across): a bright warm white line
-    down its middle in a soft glow, glitter twinkles and specks scattered round it, thickest near the line; whiter
-    where brightest. Alpha carries it (blended)."""
+    """The disco spin's spiral of glitter, along its ribbon (u along it, repeating; v across): a solid warm white line
+    down its middle (across a tenth of it: about 0.1 m on the ribbon half way up, and on the bands round its foot; as
+    wide and as warm as the glowing tube it replaced) in a soft glow, glitter twinkles and specks scattered round it,
+    thickest near the line, whiter where brightest. Alpha carries it (blended)."""
     rng = np.random.default_rng(seed)
     img = canvas(w, h, WARM, 1.0)
     x, y = coords(w, h, 0, 1, -1, 1)
-    a = np.exp(-(y / 0.06) ** 2) + np.exp(-(y / 0.3) ** 2) * 0.28
+    line = np.clip((0.14 - np.abs(y)) / 0.04, 0, 1)
+    a = np.exp(-(y / 0.3) ** 2) * 0.28
     for n, r0, r1 in ((70, 2.5, 7.0), (320, 0.6, 1.6)):
         for _ in range(n):
             cx, cy, r = rng.uniform(0, 1), float(np.clip(rng.normal(0, 0.36), -0.85, 0.85)), rng.uniform(r0, r1)
@@ -523,9 +527,11 @@ def spiral_band(w=512, h=128, seed=11):
             tw = np.exp(-(dx ** 2 + dy ** 2) * 1.5) + np.exp(-dx * 1.2 - dy * 9) + np.exp(-dy * 1.2 - dx * 9)
             a = np.maximum(a, np.clip(tw, 0, 1) * rng.uniform(0.6, 1.0))
     a *= np.clip((1 - np.abs(y)) / 0.12, 0, 1)
-    img[..., 3] = np.clip(a, 0, 1)
     k = np.clip(a - 0.6, 0, 0.4)[..., None] / 0.4
     img[..., :3] = img[..., :3] * (1 - k) + WHITE * k
+    # the line over the glitter, warm white
+    img[..., :3] = img[..., :3] * (1 - line[..., None]) + WARM * line[..., None]
+    img[..., 3] = np.clip(np.maximum(a, line), 0, 1)
     return img
 
 
@@ -698,12 +704,18 @@ def shock_ring(size=256):
     return img
 
 
-def target_ring(size=256):
-    """A skill's aiming circle, seen from above (fitted to it): a bold ring right at its edge (meeting the wall of light
-    round it: Arena_WallAim, Arena_WallDanger), a fainter one inside, a soft wash between. White (the scene tints it
-    red)."""
-    img = canvas(size, size, WHITE, 0.0)
-    x, y = coords(size, size, -1, 1, -1, 1)
+# how far the circle pictures reach across their cell, of the mark's radius: a clear margin round the bold ring (its
+# soft edge cut off by the cell's edge, and bleeding into the cell next to it, when it went right to it); the circle in
+# the model is as much bigger (arena.py mark_wall), so the ring still meets the wall at radius 1
+TARGET_PAD = 1.1
+
+
+def target_ring(color, size=256):
+    """A mark on the floor, seen from above: a bold ring right at its edge (meeting the wall of light round it:
+    Arena_WallAim, Arena_WallDanger), a fainter one inside, a soft wash between; `color`; the mark's radius TARGET_PAD
+    in from the picture's edges."""
+    img = canvas(size, size, color, 0.0)
+    x, y = coords(size, size, -TARGET_PAD, TARGET_PAD, -TARGET_PAD, TARGET_PAD)
     r = np.hypot(x, y)
     a = cover(np.abs(r - 0.95) - 0.05, 0.02) * 0.95                   # the edge
     a = np.maximum(a, cover(np.abs(r - 0.55) - 0.018, 0.02) * 0.6)    # the inner ring
@@ -742,7 +754,8 @@ FX_GUTTER = 16
 FX_CELLS = {
     "flash": (0, 0, 512, 512),            # the way in's flash (src/ui/Flash.tsx)
     "burst": (512, 0, 512, 512),          # the Shockwave's burst (lib/fx_burst.png: made outside, see README)
-    "target": (0, 512, 256, 256),         # the aiming circle (and the boss's red warnings)
+    "target_danger": (0, 512, 256, 256),  # the circle on the floor of the boss's warnings (red)
+    "target_aim": (0, 768, 256, 256),     # and of the players' aiming circles (warm white)
     "shock": (256, 512, 256, 256),        # the shockwave ring (also over the launch pad)
     "wall_danger": (528, 528, 128, 128),  # the walls of light round the warnings (red)
     "wall_aim": (688, 528, 128, 128),     # and round the players' aiming circles (warm white)
@@ -769,7 +782,8 @@ def read_picture(name):
 def fx_atlas():
     """The effects' pictures on one sheet (FX_CELLS), clear between them."""
     img = np.zeros((FX_SIZE, FX_SIZE, 4), np.float32)
-    pics = {"flash": flash_burst(), "burst": read_picture("fx_burst.png"), "target": target_ring(),
+    pics = {"flash": flash_burst(), "burst": read_picture("fx_burst.png"), "target_danger": target_ring(DANGER),
+            "target_aim": target_ring(WARM),
             "shock": shock_ring(), "wall_danger": wall_glow(DANGER), "wall_aim": wall_glow(WARM)}
     for name, pic in pics.items():
         x, y, w, h = FX_CELLS[name]

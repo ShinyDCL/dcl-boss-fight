@@ -6,7 +6,7 @@ import { Color3, Color4, Quaternion, Vector3 } from '@dcl/sdk/math'
 
 import {
   ATK, Atk, Attack, FLOOR, SLAM_CLIPS, attackLength, bar, barCount, barOn, barPos, bomb, bombCount, discoBalls,
-  discoLandings,
+  discoLandings, discoPath,
   glitchCopies, glitchRound, glitchRounds, glitterStrikes, glitterWarnAt, PUSH, slamPaws
 } from '../../shared/attacks'
 import { BOSS } from '../../shared/fight'
@@ -15,6 +15,7 @@ import { BossAttack, isCombat } from '../../shared/schemas'
 import { arenaLoaded, onArenaLoad, onArenaUnload } from '../world/arenaLoader'
 import { currentPlace } from '../world/places'
 import { FX, UV, popIn } from '../player/skillFx'
+import { report } from '../report'
 import { boss, bossPose, ofShownRaid, partyPhase, serverNow } from '../sync'
 import { AWAY, MODELS, TEXTURES, glowMaterial, setVisible } from '../util'
 
@@ -22,21 +23,21 @@ import { AWAY, MODELS, TEXTURES, glowMaterial, setVisible } from '../util'
  * How the boss's attacks look (shared/attacks.ts), drawn by every client from the synced attack (BossAttack) and the
  * time since it began, frame by frame: nothing is spawned or sent, so a player arriving mid-attack sees it as it is.
  * Every warning is the same red circle on the floor (the danger red, a pinkish red) inside a see-through red wall of
- * light (Arena_WallDanger), shown until the hit is over (so standing outside it is safe); every ring an impact
- * throws out over the floor is the same red. The players' own aiming circles are warm white (src/client/player/skills.ts).
+ * light (both one model: Arena_WallDanger), shown until the hit is over (so standing outside it is safe); every ring an
+ * impact throws out over the floor is the same red. The players' own aiming circles are warm white (src/client/player/skills.ts).
  * The collapse and the floor shaking at every impact are the floor's (src/client/floor/floor.ts: impacts()); the panda's own
  * moves during an attack (a dance during the collapse, its spin, each slam, standing straight and hiding while it
  * glitches; walking or dancing in the others, as boss.ts has it) are given to src/client/boss/boss.ts by attackLook().
  * - glitter: at each strike a red circle, then a big glint (a four-point star in a thin ring) bursting there and a
  *   red ring racing out over the floor
  * - disco: the spiral of light (arena:Spiral: a line of light in a ribbon of glitter, rings round its foot) turning
- *   round the panda, warm white twinkles running up it; disco balls flying out over the floor and hopping, a red
- *   circle where each will land, a red ring when it does
+ *   round the panda; disco balls flying out over the floor and hopping, a red circle where each will land, a red ring
+ *   when it does
  * - glitch: the panda flickering out, three copies (arena:Copy 0..2) standing still, flickering out of step, then a
  *   glint and a red ring at each; round after round
- * - bars: walls of red lightning sweeping straight over the floor: the skills' bolt picture (src/client/player/skillFx.ts:
- *   the Shockwave's pink one, tinted red) laid on its side, bolt after bolt along the wall, overlapping so their thin ends meet,
- *   every other one flipped; as tall as where they hurt (shared/attacks.ts ATK.bars)
+ * - bars: red and white candy rollers rolling straight over the floor (Arena_RollerLong across its width,
+ *   Arena_RollerShort across its depth), turning as fast as they go, each between the warnings' red walls of light
+ *   (Arena_RollerWalls*), as tall as where they hurt (shared/attacks.ts ATK.bars)
  * - slam: red circles where the paws will land, then red rings bursting out from each
  * - bomb: disco balls lobbed high from the panda onto big red circles, bursting the moment they land: a big glint, red
  *   rings and a cloud of red smoke settling over the circle (like the Lightning skill's blue smoke)
@@ -47,31 +48,20 @@ import { AWAY, MODELS, TEXTURES, glowMaterial, setVisible } from '../util'
 export const DANGER = Color3.create(1, 0.23, 0.42)
 const DANGER_GLOW = 0.6
 const WHITE = Color3.create(1, 0.96, 1)
-const WARM = Color3.create(1, 0.94, 0.82)
 const FLAT = Quaternion.fromEulerDegrees(90, 0, 0)
 const FLOOR_Y = ARENA.y + 0.06
 /** the red walls' height round a warning */
 const WALL_H = 1.1
-/** the spiral of light (asset_pipeline/models/arena.py SPIRAL): its radius at the foot and at the top, its height,
- * turns and foot; how fast it turns (degrees a ms); the twinkles running up it: how many, how long one takes */
-const SPIRAL = { r0: 4.4, r1: 2.2, h: 9, turns: 3, y0: 0.25, turn: 0.12, n: 30, riseMs: 1800 }
-/** the walls of lightning: each bolt as long as three times the wall's height (the picture is half as wide as long:
- * stretched 1.5x along the wall), laid `step` of its length after the one before (overlapping: a bolt thins out to
- * its ends, which left gaps end to end), the red tint (the pink bolt times it: its glow turns red, its white core a
- * red-white) */
-const BOLT = { len: 3 * ATK.bars.h, step: 0.65, tint: Color3.create(1, 0.2, 0.3) }
-/** how far a wall reaches past the floor's sides, each end; the longest wall (one sweeping north or south,
- * across the floor's width) */
-const WALL_OVER = 0.5
-const WALL_LEN = 2 * (FLOOR.hx + WALL_OVER)
+/** how fast the spiral of light turns (degrees a ms) */
+const SPIRAL_TURN = 0.12
 
 // --- pools of pictures on planes -----------------------------------------------------------------------------------
 
 type Slot = { e: Entity; alpha: number; color: Color3; shown: boolean }
-type Pool = { tex: string; slots: Slot[]; used: number; face: boolean }
+type Pool = { name: string; tex: string; slots: Slot[]; used: number; face: boolean }
 
-function makePool(n: number, tex: string, uvs: number[] | undefined, face: boolean): Pool {
-  const p: Pool = { tex, slots: [], used: 0, face }
+function makePool(name: string, n: number, tex: string, uvs: number[] | undefined, face: boolean): Pool {
+  const p: Pool = { name, tex, slots: [], used: 0, face }
   for (let i = 0; i < n; i++) {
     const e = engine.addEntity()
     Transform.create(e, { position: AWAY, scale: Vector3.Zero() })
@@ -91,10 +81,13 @@ function paint(p: Pool, s: Slot, color: Color3, alpha: number, glow: number) {
 }
 
 /** Show the next picture of pool p this frame: at `at`, `size` across, lying on the floor unless the pool faces the
- * camera, in `color`, `alpha` see-through. (A twinkle is a size change: no new material.) */
+ * camera, in `color`, `alpha` see-through. (A change of size alone takes no new material.) */
 function put(p: Pool, at: Vector3, size: number, color: Color3, alpha: number, glow = 1.1) {
   const s = p.slots[p.used]
-  if (!s) return
+  if (!s) {
+    ranOut(p.name)
+    return
+  }
   p.used++
   const a = Math.round(Math.max(0, Math.min(1, alpha)) * 12) / 12
   if (Math.abs(a - s.alpha) > 0.01 || s.color !== color) paint(p, s, color, a, glow)
@@ -118,18 +111,22 @@ function settle(p: Pool) {
 }
 
 let pools: Pool[] = []
-let rings: Pool
 let shocks: Pool
 let glints: Pool
-let sparkles: Pool
 
-/** models (or planes) moved about each frame, hidden when not used: the red walls round the warnings, the disco
- * balls, the bolts of the walls of lightning */
+/** models moved about each frame, hidden when not used: the red walls round the warnings, the disco balls, the rollers
+ * and their walls of light (the long ones, the short ones) */
 type Model = { e: Entity; shown: boolean }
-type Models = { list: Model[]; used: number }
-const marks: Models = { list: [], used: 0 }
-const balls: Models = { list: [], used: 0 }
-const bolts: Models = { list: [], used: 0 }
+type Models = { name: string; list: Model[]; used: number }
+const marks: Models = { name: 'warnings', list: [], used: 0 }
+const balls: Models = { name: 'disco balls', list: [], used: 0 }
+const rollersLong: Models = { name: 'long rollers', list: [], used: 0 }
+const rollersShort: Models = { name: 'short rollers', list: [], used: 0 }
+const rollerWallsLong: Models = { name: 'long rollers\' walls', list: [], used: 0 }
+const rollerWallsShort: Models = { name: 'short rollers\' walls', list: [], used: 0 }
+const rollerParts = [rollersLong, rollersShort, rollerWallsLong, rollerWallsShort]
+/** the rollers' radius (asset_pipeline/models/arena.py ROLLER: keep in step) */
+const ROLLER_R = 0.5
 const copies: { root: Entity; model: Entity }[] = []
 /** the bombs' clouds of smoke, each its own emitter, gone once it has faded (an emitter used again with the same
  * settings did not fire again: some bombs blew with no smoke), and the bombs that have blown (attack id and ball) */
@@ -137,6 +134,12 @@ const smokes: { e: Entity; until: number }[] = []
 const SMOKE_MS = 2500
 const blown = new Set<number>()
 let spiral: Entity | null = null
+
+/** A set asked this frame for more than it has (sized too small for what an attack draws): told the server's log
+ * (once a session), so it shows up there, not as something quietly missing in a fight. */
+function ranOut(name: string) {
+  report('attackFx: not enough ' + name + ' made for what an attack draws (src/client/boss/attackFx.ts)')
+}
 
 function makeModels(m: Models, n: number, file: string) {
   m.list = []
@@ -149,31 +152,113 @@ function makeModels(m: Models, n: number, file: string) {
   }
 }
 
-/** As many walls of lightning as can be on their way at once: the longest sweep, one every ATK.bars.gap. */
-function wallsAtOnce() {
-  const B = ATK.bars
-  return Math.min(Math.max(...B.count), Math.ceil((2 * (FLOOR.hx + B.past) * 1000) / B.speed / B.gap))
+/** how long (ms) a disco ball takes to shrink away after its last hop */
+const BALL_GONE = 300
+
+/** As many balls as can be in the air at once, in the attack that needs the most: one thrown every `gap`, each shown
+ * from its throw till it is gone (the disco's after its flight, its hops and BALL_GONE; a bomb's as it lands). */
+function ballsAtOnce() {
+  const D = ATK.disco
+  const B = ATK.bomb
+  const disco = D.flight + D.hops.reduce((s, h) => s + h[0], 0) + BALL_GONE
+  return Math.max(Math.min(Math.max(...D.balls), Math.ceil(disco / D.gap)),
+    Math.min(Math.max(...B.balls), Math.ceil(B.flight / B.gap)))
 }
 
-/** How many bolts make a wall `len` long (overlapping, BOLT.step apart; its ends reaching its ends). */
-const boltsAlong = (len: number) => Math.ceil((len - BOLT.len) / (BOLT.len * BOLT.step)) + 1
+/** When each warning shows (ms into its attack: `from`, till before `till`), as drawn and as counted for the set of
+ * them: a glitter wave's circles, a disco ball's landing at `t`, a bomb, a slam wave's paws. */
+type Span = { from: number; till: number }
+const glitterWarn = (wave: number): Span =>
+  ({ from: glitterWarnAt(wave), till: glitterWarnAt(wave) + ATK.glitter.warn + ATK.glitter.hit + 120 })
+const discoWarn = (t: number): Span => ({ from: t - ATK.disco.warn, till: t + ATK.disco.hit + 80 })
+const bombWarn = (b: { thrown: number; blows: number }): Span => ({ from: b.thrown, till: b.blows + ATK.bomb.hit + 80 })
+const slamWarn = (wave: number): Span => {
+  const S = ATK.slam
+  return { from: wave * S.wave - S.lead, till: wave * S.wave + S.rise + S.down + S.hit }
+}
+const shows = (s: Span, t: number) => t >= s.from && t < s.till
+/** how far (0..1) t is through span s */
+const along = (s: Span, t: number) => (t - s.from) / (s.till - s.from)
+/** 0 .. n - 1 */
+const upTo = (n: number) => [...Array(n).keys()]
 
-/** The walls of lightning's bolts: planes showing the skill's pink bolt, tinted red. */
-function makeBolts(m: Models, n: number) {
-  m.list = []
-  for (let i = 0; i < n; i++) {
-    const e = engine.addEntity()
-    Transform.create(e, { position: AWAY })
-    MeshRenderer.setPlane(e, UV.boltPink)
-    glowMaterial(e, 'fx_bolts.png', BOLT.tint, 1.1)
-    VisibilityComponent.create(e, { visible: false })
-    m.list.push({ e, shown: false })
-  }
+/** When each burst shows (ms into its attack), as drawn: its red rings racing out over the floor, and its star: a
+ * glitter wave's, a disco ball's landing at `t`, a bomb's, a glitch round's copies', a slam wave's paws'. */
+const glitterBurst = (wave: number): Span => {
+  const from = glitterWarnAt(wave) + ATK.glitter.warn
+  return { from, till: from + 320 }
+}
+const discoBurst = (t: number): Span => ({ from: t, till: t + 380 })
+const bombBurst = (b: { blows: number }): Span => ({ from: b.blows, till: b.blows + 450 })
+const glitchBurst = (round: number): Span => {
+  const from = round * ATK.glitch.total + ATK.glitch.burst
+  return { from, till: from + 350 }
+}
+const slamBurst = (wave: number): Span => {
+  const from = wave * ATK.slam.wave + ATK.slam.rise + ATK.slam.down
+  return { from, till: from + 450 }
+}
+
+/** Every bomb of the most thrown (when each is thrown and blows: where does not matter here). */
+function mostBombs() {
+  const most = Math.max(...ATK.bomb.balls)
+  const a: Attack = { id: 0, kind: Atk.BOMB, at: 0, seed: 0, n: 0, pts: Array(most * 2).fill(0) }
+  return upTo(most).map((k) => bomb(a, k))
+}
+
+/** Each attack's bursts at its most (balls, waves, rounds), each with how many rings and stars it shows as drawn
+ * below: a glitter strike a ring and a star, a disco landing a ring, a bomb two rings and a star, each glitch copy a
+ * ring and a star, each slam paw two rings. */
+function bursts() {
+  const G = ATK.glitter
+  return [
+    upTo(Math.max(...G.waves)).map((w) => ({ ...glitterBurst(w), rings: G.strikes, stars: G.strikes })),
+    upTo(Math.max(...ATK.disco.balls))
+      .flatMap((k) => discoPath(k, ARENA.x, ARENA.z, 0).map((l) => ({ ...discoBurst(l.t), rings: 1, stars: 0 }))),
+    mostBombs().map((b) => ({ ...bombBurst(b), rings: 2, stars: 1 })),
+    upTo(Math.max(...ATK.glitch.rounds)).map((k) => ({ ...glitchBurst(k), rings: 3, stars: 3 })),
+    upTo(Math.max(...ATK.slam.waves)).map((w) => ({ ...slamBurst(w), rings: 4, stars: 0 }))
+  ]
+}
+
+/** As many rings as can show at once: the attack that shows the most, and the boss's push (one, with any attack). */
+const ringsAtOnce = () => Math.max(...bursts().map((b) => mostAtOnce(b.map((s) => ({ ...s, n: s.rings }))))) + 1
+/** As many stars as can show at once, in the attack that shows the most. */
+const starsAtOnce = () => Math.max(...bursts().map((b) => mostAtOnce(b.map((s) => ({ ...s, n: s.stars })))))
+
+/** The most warnings showing at one moment, of these (each `n` circles). */
+function mostAtOnce(spans: (Span & { n: number })[]) {
+  let most = 0
+  for (const s of spans) most = Math.max(most, spans.reduce((c, o) => c + (shows(o, s.from) ? o.n : 0), 0))
+  return most
+}
+
+/** As many warnings as can show at once, in the attack that shows the most (at its most balls, waves). */
+function marksAtOnce() {
+  const G = ATK.glitter
+  const S = ATK.slam
+  const glitter = mostAtOnce(upTo(Math.max(...G.waves)).map((w) => ({ ...glitterWarn(w), n: G.strikes })))
+  const disco = mostAtOnce(upTo(Math.max(...ATK.disco.balls))
+    .flatMap((k) => discoPath(k, ARENA.x, ARENA.z, 0).map((l) => ({ ...discoWarn(l.t), n: 1 }))))
+  const bombs = mostAtOnce(mostBombs().map((b) => ({ ...bombWarn(b), n: 1 })))
+  const slams = mostAtOnce(upTo(Math.max(...S.waves)).map((w) => ({ ...slamWarn(w), n: 2 })))
+  return Math.max(glitter, disco, bombs, slams)
+}
+
+/** As many rollers of a kind as can be on their way at once (all of the attack's that kind, one every ATK.bars.gap):
+ * each from `edge` + `past` off the floor's middle to as far the other side (its last moment included), the long
+ * ones across the floor's depth (FLOOR.hz), the short ones across its width (FLOOR.hx). */
+function rollersAtOnce(edge: number) {
+  const B = ATK.bars
+  return Math.min(Math.max(...B.count), Math.floor((2 * (edge + B.past) * 1000) / B.speed / B.gap) + 1)
 }
 
 function model(m: Models, at: Vector3, rot: Quaternion, scale: Vector3) {
   const o = m.list[m.used++]
-  if (!o) return
+  if (!o) {
+    ranOut(m.name)
+    return
+  }
   if (!o.shown) VisibilityComponent.createOrReplace(o.e, { visible: true })
   o.shown = true
   Transform.createOrReplace(o.e, { position: at, rotation: rot, scale })
@@ -190,20 +275,21 @@ function settleModels(m: Models) {
 }
 
 function setup() {
-  // (the glitter's warnings: up to two waves at once, each every player and ATK.glitter.extra more)
-  rings = makePool(64, FX.file, UV.target, false)
-  shocks = makePool(40, FX.file, UV.shock, false)
-  glints = makePool(30, 'fx_glint.png', undefined, true)
-  sparkles = makePool(SPIRAL.n, 'fx_glint.png', undefined, true)
-  pools = [rings, shocks, glints, sparkles]
-  makeBolts(bolts, wallsAtOnce() * boltsAlong(WALL_LEN))
+  shocks = makePool('red rings', ringsAtOnce(), FX.file, UV.shock, false)
+  glints = makePool('stars', starsAtOnce(), 'fx_glint.png', undefined, true)
+  pools = [shocks, glints]
 }
 
-/** The disco balls and the red walls, made with the arena (their models load on the way there, not in the lobby);
- * the copies and the spiral are the composite's. */
+/** The disco balls, the walls and the rollers, made with the arena (their models load on the way there, not in the
+ * lobby); the copies and the spiral are the composite's. */
 function setupArenaParts() {
-  makeModels(balls, Math.max(...ATK.disco.balls, ...ATK.bomb.balls), 'Arena_DiscoBall.glb')
-  makeModels(marks, rings.slots.length, 'Arena_WallDanger.glb')
+  makeModels(balls, ballsAtOnce(), 'Arena_DiscoBall.glb')
+  makeModels(marks, marksAtOnce(), 'Arena_WallDanger.glb')
+  for (const size of ['Long', 'Short']) {
+    const n = rollersAtOnce(size === 'Long' ? FLOOR.hz : FLOOR.hx)
+    makeModels(size === 'Long' ? rollersLong : rollersShort, n, 'Arena_Roller' + size + '.glb')
+    makeModels(size === 'Long' ? rollerWallsLong : rollerWallsShort, n, 'Arena_RollerWalls' + size + '.glb')
+  }
   spiral = engine.getEntityOrNullByName('arena:Spiral')
   copies.length = 0
   for (let i = 0; i < 3; i++) {
@@ -217,7 +303,7 @@ function setupArenaParts() {
 }
 
 function dropArenaParts() {
-  for (const m of [balls, marks]) {
+  for (const m of [balls, marks, ...rollerParts]) {
     for (const o of m.list) engine.removeEntity(o.e)
     m.list = []
     m.used = 0
@@ -357,11 +443,10 @@ function push() {
 const at = (x: number, y: number, z: number) => Vector3.create(x, y, z)
 const pop = (k: number) => Math.sin(Math.PI * Math.max(0, Math.min(1, k)))
 
-/** A warning at (x, z), `r` round: the red circle on the floor in its see-through red wall, popping up as it shows
- * (`ms`: how long it has shown). */
+/** A warning at (x, z), `r` round: the red circle on the floor in its see-through red wall (one model), popping up as
+ * it shows (`ms`: how long it has shown). */
 function warn(x: number, z: number, r0: number, ms: number) {
   const r = r0 * popIn(ms)
-  put(rings, at(x, FLOOR_Y, z), r * 2, DANGER, 1, DANGER_GLOW)
   model(marks, at(x, ARENA.y + 0.02, z), Quaternion.Identity(), Vector3.create(r, WALL_H, r))
 }
 
@@ -373,11 +458,12 @@ function shock(x: number, z: number, r: number, k: number) {
 function glitter(a: Attack, t: number) {
   const G = ATK.glitter
   for (const s of glitterStrikes(a)) {
-    const burst = glitterWarnAt(s.wave) + G.warn
     // the circle until the strike is over; the star and the ring as it bursts
-    if (t >= burst - G.warn && t < burst + G.hit + 120) warn(s.x, s.z, G.radius, t - (burst - G.warn))
-    if (t >= burst && t < burst + 320) {
-      const k = (t - burst) / 320
+    const w = glitterWarn(s.wave)
+    if (shows(w, t)) warn(s.x, s.z, G.radius, t - w.from)
+    const sb = glitterBurst(s.wave)
+    if (shows(sb, t)) {
+      const k = along(sb, t)
       put(glints, at(s.x, ARENA.y + 1.6, s.z), 7 * pop(k * 1.3), WHITE, 1, 1.4)
       shock(s.x, s.z, G.radius, k)
     }
@@ -385,28 +471,19 @@ function glitter(a: Attack, t: number) {
 }
 
 /** The spiral of light round the panda during the disco spin, turning, growing in as the spin starts and shrinking
- * away at the end, warm white twinkles running up it. */
+ * away at the end. */
 function drawSpiral(t: number, len: number) {
   if (!spiral) return
   const grow = Math.min(1, Math.max(0, t / 300), Math.max(0, (len - t) / 300))
   setVisible(spiral, grow > 0)
   if (grow <= 0) return
   const b = bossPose()
-  const turn = t * SPIRAL.turn
+  const turn = t * SPIRAL_TURN
   Transform.createOrReplace(spiral, {
     position: at(b.x, ARENA.y, b.z),
     rotation: Quaternion.fromEulerDegrees(0, turn, 0),
     scale: Vector3.create(grow, grow, grow)
   })
-  const yaw = (turn * Math.PI) / 180
-  for (let i = 0; i < SPIRAL.n; i++) {
-    const u = (i / SPIRAL.n + t / SPIRAL.riseMs) % 1
-    const ang = u * SPIRAL.turns * Math.PI * 2 + yaw
-    const r = (SPIRAL.r0 + (SPIRAL.r1 - SPIRAL.r0) * u) * grow
-    const twinkle = 0.4 + 0.6 * Math.abs(Math.sin(t / 95 + i * 1.7))
-    put(sparkles, at(b.x + Math.sin(ang) * r, ARENA.y + (SPIRAL.y0 + u * SPIRAL.h) * grow, b.z + Math.cos(ang) * r),
-      1.3 * twinkle * pop(u * 1.1) * grow, WARM, 1, 1.4)
-  }
 }
 
 function disco(a: Attack, t: number, len: number) {
@@ -417,7 +494,7 @@ function disco(a: Attack, t: number, len: number) {
     const L = discoLandings(a, k)
     const thrown = D.first + k * D.gap
     // where the ball is
-    if (t >= thrown && t < L[L.length - 1].t + 300) {
+    if (t >= thrown && t < L[L.length - 1].t + BALL_GONE) {
       let p: Vector3
       if (t < L[0].t) {
         const u = (t - thrown) / D.flight
@@ -431,13 +508,15 @@ function disco(a: Attack, t: number, len: number) {
             L[i].z + (L[i + 1].z - L[i].z) * u)
         } else p = at(L[i].x, ARENA.y + D.ballR, L[i].z)
       }
-      const gone = Math.max(0, t - L[L.length - 1].t) / 300
+      const gone = Math.max(0, t - L[L.length - 1].t) / BALL_GONE
       const s = D.ballR * (1 - gone)
       model(balls, p, Quaternion.fromEulerDegrees(0, t * 0.4 + k * 40, 0), Vector3.create(s, s, s))
     }
     for (const l of L) {
-      if (t >= l.t - D.warn && t < l.t + D.hit + 80) warn(l.x, l.z, D.radius, t - (l.t - D.warn))
-      if (t >= l.t && t < l.t + 380) shock(l.x, l.z, D.radius, (t - l.t) / 380)
+      const w = discoWarn(l.t)
+      if (shows(w, t)) warn(l.x, l.z, D.radius, t - w.from)
+      const sb = discoBurst(l.t)
+      if (shows(sb, t)) shock(l.x, l.z, D.radius, along(sb, t))
     }
   }
 }
@@ -474,10 +553,12 @@ function bombs(a: Attack, t: number) {
       const s = ATK.disco.ballR
       model(balls, p, Quaternion.fromEulerDegrees(0, t * 0.4 + k * 40, 0), Vector3.create(s, s, s))
     }
-    if (t >= b.thrown && t < b.blows + B.hit + 80) warn(b.x, b.z, B.radius, t - b.thrown)
+    const w = bombWarn(b)
+    if (shows(w, t)) warn(b.x, b.z, B.radius, t - w.from)
     // the burst
-    if (t >= b.blows && t < b.blows + 450) {
-      const u = (t - b.blows) / 450
+    const sb = bombBurst(b)
+    if (shows(sb, t)) {
+      const u = along(sb, t)
       put(glints, at(b.x, ARENA.y + 2, b.z), 12 * pop(u * 1.2), WHITE, 1, 1.4)
       shock(b.x, b.z, B.radius, u)
       put(shocks, at(b.x, FLOOR_Y + 0.02, b.z), B.radius * 2 * (0.3 + 0.8 * u), DANGER, (1 - u) * 0.8, DANGER_GLOW * 2)
@@ -506,8 +587,8 @@ function glitch(a: Attack, t: number) {
         rotation: Quaternion.fromEulerDegrees(0, c.face + 180, 0),
         scale: Vector3.create(BOSS.scale, BOSS.scale, BOSS.scale)
       })
-    } else if (r.t >= G.burst && r.t < G.burst + 350) {
-      const k = (r.t - G.burst) / 350
+    } else if (shows(glitchBurst(r.k), t)) {
+      const k = along(glitchBurst(r.k), t)
       put(glints, at(c.x, ARENA.y + 3, c.z), 11 * pop(k * 1.2), WHITE, 1, 1.4)
       shock(c.x, c.z, G.radius, k)
     }
@@ -520,20 +601,15 @@ function bars(a: Attack, t: number) {
     if (t < b.moveAt || !barOn(a, k, t)) continue
     const r = (b.angle * Math.PI) / 180
     const pos = barPos(a, k, t)
-    // bolts along the wall (across the way it sweeps), overlapping, each turned on its side (its plane rolled a
-    // quarter turn: the bolt's length along the wall, its width the wall's height), every other one flipped
-    const len = b.angle % 180 === 0 ? WALL_LEN : 2 * (FLOOR.hz + WALL_OVER)
-    const n = boltsAlong(len)
-    const step = BOLT.len * BOLT.step
-    const h = ATK.bars.h
-    const rot = Quaternion.multiply(Quaternion.fromEulerDegrees(0, b.angle, 0), Quaternion.fromEulerDegrees(0, 0, 90))
-    const cx = ARENA.x + Math.sin(r) * pos
-    const cz = ARENA.z + Math.cos(r) * pos
-    for (let i = 0; i < n; i++) {
-      const u = (i - (n - 1) / 2) * step
-      model(bolts, at(cx + Math.cos(r) * u, ARENA.y + h / 2, cz - Math.sin(r) * u), rot,
-        Vector3.create(i % 2 ? -h : h, BOLT.len, 1))
-    }
+    const x = ARENA.x + Math.sin(r) * pos
+    const z = ARENA.z + Math.cos(r) * pos
+    const yaw = Quaternion.fromEulerDegrees(0, b.angle, 0)
+    // (across the way it sweeps: the floor's width sweeping north or south, its depth east or west), rolling: turned
+    // as far as it has gone over its radius (its top forwards)
+    const long = b.angle % 180 === 0
+    const roll = Quaternion.fromEulerDegrees(((pos / ROLLER_R) * (180 / Math.PI)) % 360, 0, 0)
+    model(long ? rollersLong : rollersShort, at(x, ARENA.y + ROLLER_R, z), Quaternion.multiply(yaw, roll), Vector3.One())
+    model(long ? rollerWallsLong : rollerWallsShort, at(x, ARENA.y, z), yaw, Vector3.One())
   }
 }
 
@@ -545,12 +621,12 @@ function slam(a: Attack, t: number) {
   for (let k = now; k <= now + 1; k++) {
     const s = slamPaws(a, k)
     if (!s) continue
-    const w = t - k * S.wave
-    const land = S.rise + S.down
+    const sw = slamWarn(k)
+    const sb = slamBurst(k)
     for (const p of s.paws) {
-      if (w >= -S.lead && w < land + S.hit) warn(p.x, p.z, S.radius, w + S.lead)
-      if (w >= land && w < land + 450) {
-        const u = (w - land) / 450
+      if (shows(sw, t)) warn(p.x, p.z, S.radius, t - sw.from)
+      if (shows(sb, t)) {
+        const u = along(sb, t)
         shock(p.x, p.z, S.radius * 1.3, u)
         put(shocks, at(p.x, FLOOR_Y + 0.02, p.z), S.radius * 2 * (0.4 + 0.7 * u), DANGER, (1 - u) * 0.8, DANGER_GLOW * 2)
       }
@@ -590,6 +666,6 @@ export function setupAttackFx() {
     for (const p of pools) settle(p)
     settleModels(balls)
     settleModels(marks)
-    settleModels(bolts)
+    for (const m of rollerParts) settleModels(m)
   })
 }

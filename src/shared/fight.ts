@@ -2,8 +2,8 @@ import { ARENA } from './layout'
 
 /**
  * Every number the boss fight is tuned by, shared by the server (the rules) and the clients (visuals). The fight:
- * MEGAPAW, a giant rave panda, stands in the middle of the arena's floor; the party takes it down (no time limit),
- * while it stomps after one of them (a new one every so often, at random), in three phases:
+ * MEGAPAW, a giant rave panda, stands in the middle of the arena's floor; the party takes it down (within a time limit,
+ * FIGHT_TIMING.maxMs), while it stomps after one of them (a new one every so often, at random), in three phases:
  * - phase 1: cast skills at it, each aimed with a circle on the floor (SKILLS: the Shockwave, the Lightning, the
  *   Spikes), or put up a shield round yourself (the Shield)
  * - phase 2 (at 2/3 of its health): headphones on - a bubble shield (no damage gets through), held up by three hearts

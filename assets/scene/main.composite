@@ -38,6 +38,7 @@
        "assets/scene/models/textures/stripes_bw.png",
        "assets/scene/models/textures/stripes_candy.png",
        "assets/scene/models/textures/stripes_cyan.png",
+       "assets/scene/models/textures/stripes_red.png",
        "assets/scene/models/textures/swatch.png",
        "assets/scene/models/textures/swirl.png",
        "assets/scene/models/textures/tornado.png",
@@ -45,14 +46,14 @@
        "assets/scene/models/textures/ui_skills.png",
        "assets/scene/models/textures/ui_vignette.png",
        "assets/scene/models/textures/vinyl.jpg",
-       "assets/scene/sounds/lobby_loop.ogg",
-       "assets/scene/sounds/arena_intro.ogg"
+       "assets/scene/sounds/lobby_loop.ogg"
       ]
      }
     },
     "793": {
      "json": {
       "assets": [
+       "assets/scene/sounds/arena_intro.ogg",
        "assets/scene/sounds/arena_loop.ogg"
       ]
      }

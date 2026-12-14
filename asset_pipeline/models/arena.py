@@ -23,14 +23,20 @@ static set for now: what stands in the arena all the time.
 - Arena_Stage: the key the panda stands on while the keyboard collapses: one wide blank dark keycap, like a space
   bar (src/client/floor/floor.ts raises it under it, turned the way it faces; no collider), its top at its origin
 - Arena_Spiral: the disco spin's spiral of light round the panda (src/client/boss/attackFx.ts shows it and turns it): a
-  thin warm white line of light winding up round it in a ribbon of glitter, narrowing as it rises, two rings of light
-  round its foot; origin on the floor at its axis
-- Arena_WallDanger, Arena_WallAim: a see-through wall of light standing round a mark on the floor, red round the
-  boss's warnings (src/client/boss/attackFx.ts), warm white round the players' aiming circles (src/client/player/skills.ts):
-  radius 1 and 1 m tall (the code scales it to the mark), on the origin
-- Arena_Spike: one crystal spike of the players' Spikes skill (src/client/player/skillFx.ts sprouts rings of them, scaled):
-  six flat glowing facets in electric greens (lighter and darker, cloudy: the Spike texture), rising from a short
-  collar to a point; 1 m tall, its foot on the origin
+  ribbon of glitter winding up round it, a warm white line of light down its middle (painted in it), narrowing as it
+  rises, two bands of glitter on the floor round its foot, each its line of light; origin on the floor at its axis
+- Arena_WallDanger, Arena_WallAim: a mark on the floor, a circle in a see-through wall of light standing round it: red,
+  the boss's warnings (src/client/boss/attackFx.ts), warm white, the players' aiming circles (src/client/player/skills.ts):
+  radius 1 and 1 m tall (the code scales it to the mark), on the origin, the circle just over it (MARKS)
+- Arena_SpikesRing: a ring of the players' Spikes skill's crystal spikes (src/client/player/skillFx.ts stretches it to
+  each of the skill's rings and pushes it up out of the floor): 11 spikes round a circle 1 m round, each six flat
+  glowing facets in electric greens (lighter and darker, cloudy: the Spike texture) rising from a short collar to a
+  point, about 1 m tall, leaning outwards from its foot; the circle's middle on the origin
+- Arena_RollerLong, Arena_RollerShort: the boss's candy roller (src/client/boss/attackFx.ts rolls them over the floor),
+  across the floor's width and across its depth: lying along x, a red and a white stripe spiralling round it, its rims
+  rounded; origin on its axis at its middle
+- Arena_RollerWallsLong, Arena_RollerWallsShort: the warnings' red walls of light along both sides of a roller (not
+  rolling with it), as tall as where it hurts, seen from both sides; along x, their foot on the origin at their middle
 - Arena_Tornado: the boss's tornado (src/client/boss/tornado.ts moves them over the floor and turns them): two
   see-through sheets of wind along one smooth surface, splashing out over the floor at its foot, a column, flaring out
   into a crown at its top: the inner one painted with white and cyan brush strokes in a scatter of glitter winding up
@@ -338,8 +344,10 @@ def key_lit(m, uv_cell=(0.0, 0.0, 1.0)):
     m.add(keycap(KEY_HALF, KEY_HALF, 0, 0, "", levels=lv, uv_cell=uv_cell), "Keycaps")
 
 
-# seen from inside: the build's hidden-face cleanup (which looks from outside) would strip their inner faces
-SEEN_FROM_INSIDE = ("Arena_Spiral", "Arena_WallDanger", "Arena_WallAim", "Arena_Tornado")
+# seen from inside: the build's hidden-face cleanup (which looks from outside) would strip their inner faces (and the
+# rollers' walls of light: two layers back to back)
+SEEN_FROM_INSIDE = ("Arena_Spiral", "Arena_WallDanger", "Arena_WallAim", "Arena_Tornado", "Arena_RollerWallsLong",
+                    "Arena_RollerWallsShort")
 
 
 def build_key_lit(col):
@@ -420,10 +428,10 @@ def _ribbon(pts, widths, tile, u0=0.0):
 
 
 def spiral(m):
-    """The disco spin's spiral: a thin warm white line of light winding up round the panda, in a ribbon of glitter
-    glowing round it, narrowing as it rises; two rings of light round its foot, flat on the floor."""
+    """The disco spin's spiral: a ribbon of glitter winding up round the panda, a warm white line of light down its
+    middle (the Spiral texture's), narrowing as it rises; two bands of it lying round its foot, flat on the floor."""
     S = SPIRAL
-    n = 220
+    n = 132                          # steps up the ribbon (44 a turn)
     pts, widths = [], []
     for i in range(n + 1):
         t = i / n
@@ -433,13 +441,12 @@ def spiral(m):
         widths.append(S["w"] * (1 - 0.45 * t))
     for bm in _ribbon(pts, widths, S["tile"]):
         m.add(bm, "Spiral")
-    m.add(G.round_tube(pts, 0.05, 6), "glow_warm")
     for r in S["rings"]:
-        # a band of glitter lying on the floor round it (u round it, a whole number of tiles), a line of light in it
+        # a band of glitter lying on the floor round it (u round it, a whole number of tiles), its line of light in it
         tiles = max(1, round(math.tau * r / S["tile"]))
         band = G.new()
         uv = band.loops.layers.uv.active
-        seg = 64
+        seg = 38
         vs = [(band.verts.new((math.sin(a) * (r - 0.45), 0.04, math.cos(a) * (r - 0.45))),
                band.verts.new((math.sin(a) * (r + 0.45), 0.04, math.cos(a) * (r + 0.45))))
               for a in (math.tau * k / seg for k in range(seg))]
@@ -454,9 +461,6 @@ def spiral(m):
                 l[uv].uv = (u, 0.0 if l.vert in (a0, a1) else 1.0)
         band.normal_update()
         m.add(band, "Spiral")
-        ring = G.torus(r, 0.05, 64, 6)
-        G.move(ring, (0, 0.06, 0))
-        m.add(ring, "glow_warm")
 
 
 def build_spiral(col):
@@ -536,11 +540,31 @@ def build_tornado(col):
     return [m.build(col)]
 
 
-def mark_wall(m, mat):
-    """A see-through wall of light round a mark on the floor: an open cylinder (radius 1, 1 m tall) standing on the
-    origin, brightest at the floor, fading out upwards, seen from inside and out."""
-    for bm in beam_cone(1.0, 1.0, 0.0, 1.0, 0.0, 1.0, seg=40):
-        m.add(bm, mat)
+# the marks on the floor: each its circle's picture and its wall's (mats.ATLAS), and how high its circle lies over the
+# wall's foot, of the wall's height (the code stands the wall a little into the floor and scales it up: the boss's
+# warnings 1.1 m tall, the aiming circles 0.9 m, src/client/boss/attackFx.ts WALL_H, src/client/player/skills.ts WALL_H;
+# the circle 4 cm, 5 cm over it, as when it was drawn on its own)
+MARKS = {"Arena_WallDanger": ("TargetDanger", "MarkWallDanger", 0.04 / 1.1),
+         "Arena_WallAim": ("TargetAim", "MarkWallAim", 0.05 / 0.9)}
+
+
+def mark_wall(m, circle, wall, y):
+    """A mark on the floor: a circle (radius 1, `y` up, facing up; its square paint.TARGET_PAD across each way, the
+    picture's margin) in a see-through wall of light round it, an open cylinder (radius 1, 1 m tall) standing on the
+    origin, brightest at the floor, fading out upwards, seen from inside and out. The circle first (so the wall blends
+    over it: one material, drawn in order)."""
+    bm = G.new()
+    uv = bm.loops.layers.uv.active
+    s = paint.TARGET_PAD
+    f = bm.faces.new([bm.verts.new((x * s, y, z * s)) for x, z in ((-1, -1), (-1, 1), (1, 1), (1, -1))])
+    f.normal_update()
+    if f.normal.y < 0:
+        f.normal_flip()
+    for lp in f.loops:
+        lp[uv].uv = ((lp.vert.co.x / s + 1) / 2, (lp.vert.co.z / s + 1) / 2)
+    m.add(bm, circle)
+    for bm in beam_cone(1.0, 1.0, 0.0, 1.0, 0.0, 1.0, seg=28):
+        m.add(bm, wall)
 
 
 def spike(m):
@@ -564,21 +588,96 @@ def spike(m):
                 t = ((math.atan2(z, x) % G.TAU) - i * step) / step
                 t = t + 6 if t < -0.01 else t
             lp[uv].uv = ((i + min(1.0, max(0.0, t))) / 6, y)
-    m.add(b, "Spike")
+    return m.add(b, "Spike")
 
 
-def build_spike(col):
-    m = G.Model("Arena_Spike")
-    spike(m)
+# the players' Spikes skill's ring (src/client/player/skillFx.ts SPIKES): `n` spikes round a circle 1 m round, 1 m tall
+# (each a little different: `seed`), the code stretching it across to each ring's radius and up to its spikes' height:
+# each spike `wide` across (of the model's own shape) and its tip `out` further out than its foot (stretched: on the
+# middle ring about 0.67 m thick, thinner going in and thicker going out; on the outer ring leaning about 23 degrees)
+SPIKE_RING = {"n": 11, "wide": 0.59, "out": 0.48, "seed": 11}
+
+
+def spike_ring(m):
+    S = SPIKE_RING
+    rng = random.Random(S["seed"])
+    for j in range(S["n"]):
+        a = j / S["n"] * G.TAU
+        h = 0.8 + rng.random() * 0.4
+        b = G.move(spike(m), scale=(S["wide"], h, S["wide"]))
+        # leaning out (its tip further out, its foot flat on the floor), then round to its place on the ring
+        for v in b.verts:
+            x, y, z = v.co
+            x = x + S["out"] * y + 1.0
+            v.co = (x * math.cos(a) - z * math.sin(a), y, x * math.sin(a) + z * math.cos(a))
+        b.normal_update()
+
+
+def build_spike_ring(col):
+    m = G.Model("Arena_SpikesRing")
+    spike_ring(m)
     return m.build(col)
 
 
 def build_mark_walls(col):
     out = []
-    for name, mat in (("Arena_WallDanger", "WallDanger"), ("Arena_WallAim", "WallAim")):
+    for name, (circle, wall, y) in MARKS.items():
         m = G.Model(name)
-        mark_wall(m, mat)
+        mark_wall(m, circle, wall, y)
         out.append(m.build(col))
+    return out
+
+
+# the boss's rollers (src/client/boss/attackFx.ts sweeps them over the floor, rolling): `r` round, as long as the floor
+# is across their way and `over` past its sides at each end, between the warnings' red walls of light `gap` clear of
+# them either side, as tall as where they hurt (`h`). Keep in step with src/shared/attacks.ts ATK.bars (h; thick: the
+# walls' distance apart, 2 (r + gap)). Arena_Roller*Long sweeps north or south (across the floor's width), *Short east
+# or west; the walls' panels about `panel` m wide (as wide as a warning's wall is round: the picture once a panel)
+ROLLER = {"r": 0.5, "gap": 0.01, "h": 1.4, "over": 0.5, "rim": 0.12, "panel": 6.5}
+ROLLERS = {"Long": 2 * (HX + ROLLER["over"]), "Short": 2 * (HZ + ROLLER["over"])}
+
+
+def roller(m, length):
+    """A candy roller lying along x, `length` long, its origin on its axis: a red and a white stripe spiralling round it
+    (the stripes' tile once round it, square: at 45 degrees), 20 sides round, its rims bevelled in one step (smooth
+    shaded: under SHARP_ANGLE either side, it reads rounded)."""
+    half, R, rim = length / 2, ROLLER["r"], ROLLER["rim"]
+    b = G.lathe([(0.0, -half), (R - rim, -half), (R, -half + rim), (R, half - rim), (R - rim, half), (0.0, half)], seg=20)
+    G.uv_cyl(b, 1, math.tau * R)
+    G.move(b, rot=(0, 0, 90))
+    m.add(b, "CandyRed")
+
+
+def roller_walls(m, length):
+    """The warnings' red walls of light along both sides of a roller `length` long, `gap` clear of it, `h` tall, their
+    foot on the origin; each side in panels (the picture once a panel), seen from both sides."""
+    half, h, z = length / 2, ROLLER["h"], ROLLER["r"] + ROLLER["gap"]
+    n = round(length / ROLLER["panel"])
+    for side in (1, -1):
+        for facing in (1, -1):
+            bm = G.new()
+            uv = bm.loops.layers.uv.active
+            for i in range(n):
+                x0, x1 = -half + length * i / n, -half + length * (i + 1) / n
+                f = bm.faces.new([bm.verts.new(p) for p in ((x0, 0, side * z), (x1, 0, side * z), (x1, h, side * z),
+                                                            (x0, h, side * z))])
+                f.normal_update()
+                if f.normal.z * facing < 0:
+                    f.normal_flip()
+                for lp in f.loops:
+                    x, y, _ = lp.vert.co
+                    lp[uv].uv = ((x - x0) / (x1 - x0), 0.03 + 0.94 * y / h)
+            bm.normal_update()
+            m.add(bm, "MarkWallDanger")
+
+
+def build_rollers(col):
+    out = []
+    for size, length in ROLLERS.items():
+        for name, fn in (("Arena_Roller" + size, roller), ("Arena_RollerWalls" + size, roller_walls)):
+            m = G.Model(name)
+            fn(m, length)
+            out.append(m.build(col))
     return out
 
 
@@ -653,6 +752,7 @@ def build_clouds(col):
 def build_all(col):
     return (build_tiles(col) + [build_pad(col), build_key_lit(col), build_respawn(col),
                                 build_decor(col), build_disco(col), build_clouds(col),
-                                build_stage(col), build_spiral(col), build_spike(col)] + build_mark_walls(col)
+                                build_stage(col), build_spiral(col), build_spike_ring(col)] + build_mark_walls(col)
+            + build_rollers(col)
             + build_tornado(col)
             + build_floaties(col))

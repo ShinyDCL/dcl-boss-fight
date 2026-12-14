@@ -15,15 +15,15 @@ import { AWAY, MODELS, TEXTURES, after, glowMaterial } from '../util'
  * so most of it rises or spreads out past it). Each piece is a glowing picture on a plane, moved, turned, grown and
  * faded frame by frame, then gone (but the Spikes' spikes, which are models): the bolts and the burst in their own
  * colours (AI-generated pictures),
- * the rings and the aiming circle white, tinted here (asset_pipeline/lib/paint.py).
+ * the rings white, tinted here (asset_pipeline/lib/paint.py).
  * - the Shockwave (pink): a big pink burst at the panda's waist and another lying on the floor, pink lightning close
  *   round the circle's middle, two shockwaves racing out just past its edge, a pink light flashing over the floor
  * - the Lightning (blue): a big blue bolt striking down from high above, full size from its first moment, striking
  *   again mirrored a moment later, two smaller ones beside it; a few big blue-shaded smoke clouds settling over the
  *   floor round it and thinning away there, a blue ring on the floor, a blue light flashing
- * - the Spikes (green): rings of green crystal spikes (a model: Arena_Spike) shooting up out of the floor one ring
- *   after another, very quickly, from the middle out to the circle's edge, small in the middle and bigger going out,
- *   leaning outwards from their feet (the middle one upright), each spike drawing back down; a few green-shaded smoke
+ * - the Spikes (green): three rings of green crystal spikes (one ring model, Arena_SpikesRing, stretched to each)
+ *   pushed up out of the floor one ring after another, very quickly, from near the middle out to the circle's edge,
+ *   smaller going in, leaning outwards from their feet, each ring drawing back down; a few green-shaded smoke
  *   clouds settling over the circle (fewer and smaller than the Lightning's), a green ring racing out over the floor,
  *   a green light flashing
  * At most one flash a skill (photosensitivity: well under 3 a second).
@@ -36,8 +36,6 @@ const LILAC = Color3.create(0.7, 0.45, 1)
 const BLUE = Color3.create(0.3, 0.65, 1)
 const GREEN = Color3.create(0.35, 1, 0.35)
 const PLAIN = Color3.create(1, 1, 1)
-/** the aiming circle's colour, for every skill: warm white (red is the boss's danger colour) */
-export const AIM = Color3.create(1, 0.93, 0.8)
 
 /** how long a marker ring takes to pop up (ms) */
 const POP_MS = 180
@@ -51,7 +49,7 @@ export function popIn(ms: number) {
 
 /**
  * Where each picture is in its file, as a plane's corners (u, v: 0..1, v up), both its faces: fx_atlas.png holds the
- * effects' pictures (asset_pipeline/lib/paint.py FX_CELLS: the aiming circle, the shockwave ring, the Shockwave's
+ * effects' pictures (asset_pipeline/lib/paint.py FX_CELLS: the shockwave ring, the Shockwave's
  * burst, ...), fx_bolts.png the blue bolt (left) and the pink one (right). A pixel in from each picture's edges, so
  * none picks up its neighbour's. The corners go in the Explorer's order (its PlaneFactory): the front bottom-left,
  * top-left, top-right, bottom-right, then the back bottom-right, top-right, top-left, bottom-left.
@@ -70,7 +68,7 @@ function cell(x: number, y: number, w: number, h: number) {
   return corners((x + 1) / s, 1 - (y + h - 1) / s, (x + w - 1) / s, 1 - (y + 1) / s)
 }
 export const UV = {
-  target: cell(0, 512, 256, 256), shock: cell(256, 512, 256, 256), burst: cell(512, 0, 512, 512),
+  shock: cell(256, 512, 256, 256), burst: cell(512, 0, 512, 512),
   bolt: half(false, 1024), boltPink: half(true, 1024)
 }
 
@@ -172,42 +170,33 @@ function lightning(x: number, z: number, r: number, land: number) {
   })
 }
 
-/** the Spikes: rings this far apart in time (ms), each spike's whole life (up fast, held, back down), how tall at full
- * size (m), how wide for its height (of the model's own shape), how far the outer ring leans out from upright (degrees;
- * the inner ones less), the rings' spikes (from the middle out) and how far out each ring stands (of the circle's
- * radius); the spikes (Arena_Spike) made up front, hidden, so they have loaded by the time they show, taken in turn
- * (two casts' worth) */
-const SPIKES = {
-  gap: 70, life: 520, h: 3.5, wide: 0.4, lean: 24, rings: [1, 5, 8, 11], at: [0, 0.35, 0.68, 0.95], pool: 50
-}
-const SPIKE_MODEL = MODELS + 'Arena_Spike.glb'
-const spikePool: Entity[] = []
-let nextSpike = 0
-/** the spikes showing: which, from when (ms, Date.now), how tall at full size */
-type Sprout = { e: Entity; t0: number; h: number }
+/** the Spikes: rings this far apart in time (ms), each ring's whole life (pushed up out of the floor fast, held, drawn
+ * back down into it), and its rings: one ring of spikes (Arena_SpikesRing: 11 round a circle 1 m round, 1 m tall:
+ * asset_pipeline/models/arena.py SPIKE_RING) shown as rings `at` of the circle's radius out, each stretched across to it
+ * and up to its spikes' height (`h`: smaller going in), each turned a third of a spike's step from the one before, the
+ * whole cast turned at random, each sunk at first by its tallest spike (1.2 times `h`); `casts`: how many casts' worth
+ * are made up front (hidden, so they have loaded by the time they show; taken in turn) */
+const SPIKES = { gap: 70, life: 520, at: [0.35, 0.68, 0.95], h: [2.8, 3.39, 3.78], step: 360 / 11, casts: 2 }
+/** each cast's worth: its rings */
+const spikePool: Entity[][] = []
+let nextCast = 0
+/** the rings showing: which, from when (ms, Date.now), where, how big, how tall (its tallest spike) */
+type Sprout = { e: Entity; t0: number; x: number; z: number; scale: Vector3; top: number }
 let sprouts: Sprout[] = []
 
 function spikes(x: number, z: number, r: number, land: number) {
-  SPIKES.rings.forEach((n, i) => {
+  const turn = Math.random() * 360
+  const rings = spikePool[nextCast++ % spikePool.length]
+  rings.forEach((e, i) => {
+    sprouts = sprouts.filter((s) => s.e !== e)
     const d = r * SPIKES.at[i]
-    const turn = Math.random() * Math.PI * 2
-    const lean = (SPIKES.lean * SPIKES.at[i] * Math.PI) / 180
-    for (let j = 0; j < n; j++) {
-      const a = turn + (j / n) * Math.PI * 2
-      const outward = Vector3.create(Math.cos(a), 0, Math.sin(a))
-      // its foot on its ring, leaning out from it (its top further out)
-      const up = Vector3.create(outward.x * Math.sin(lean), Math.cos(lean), outward.z * Math.sin(lean))
-      const e = spikePool[nextSpike++ % spikePool.length]
-      sprouts = sprouts.filter((s) => s.e !== e)
-      Transform.createOrReplace(e, {
-        position: Vector3.create(x + outward.x * d, FLOOR, z + outward.z * d),
-        rotation: Quaternion.fromToRotation(Vector3.Up(), up),
-        scale: Vector3.Zero()
-      })
-      // (small in the middle, bigger going out, each spike a little different)
-      const h = SPIKES.h * (0.6 + 0.6 * SPIKES.at[i]) * (0.8 + Math.random() * 0.4)
-      sprouts.push({ e, t0: land + i * SPIKES.gap, h })
-    }
+    const top = SPIKES.h[i] * 1.2
+    Transform.createOrReplace(e, {
+      position: Vector3.create(x, FLOOR - top, z),
+      rotation: Quaternion.fromEulerDegrees(0, turn + (i * SPIKES.step) / 3, 0),
+      scale: Vector3.Zero()
+    })
+    sprouts.push({ e, t0: land + (i + 1) * SPIKES.gap, x, z, scale: Vector3.create(d, SPIKES.h[i], d), top })
   })
   piece(SHOCK(GREEN, 1.1), land, 600, (k) => ({
     ...flat(x, z, 0.1, r * 2 * (0.2 + 0.9 * out(k))), alpha: (1 - k) ** 1.5
@@ -272,11 +261,15 @@ function later(at: number, fn: () => void) {
 }
 
 export function setupSkillFx() {
-  for (let i = 0; i < SPIKES.pool; i++) {
-    const e = engine.addEntity()
-    Transform.create(e, { position: AWAY, scale: Vector3.Zero() })
-    GltfContainer.create(e, { src: SPIKE_MODEL, visibleMeshesCollisionMask: 0, invisibleMeshesCollisionMask: 0 })
-    spikePool.push(e)
+  for (let c = 0; c < SPIKES.casts; c++) {
+    spikePool.push(SPIKES.at.map(() => {
+      const e = engine.addEntity()
+      Transform.create(e, { position: AWAY, scale: Vector3.Zero() })
+      GltfContainer.create(e, {
+        src: MODELS + 'Arena_SpikesRing.glb', visibleMeshesCollisionMask: 0, invisibleMeshesCollisionMask: 0
+      })
+      return e
+    }))
   }
   engine.addSystem(function skillFxSystem() {
     const now = Date.now()
@@ -299,15 +292,15 @@ export function setupSkillFx() {
         live.splice(i, 1)
       }
     }
-    // the spikes: shooting up, held, drawing back down into the floor, then put away
+    // the rings of spikes: pushed up out of the floor whole, held, drawn back down into it, then put away
     for (let i = sprouts.length - 1; i >= 0; i--) {
       const s = sprouts[i]
       if (now < s.t0) continue
       const k = Math.min(1, (now - s.t0) / SPIKES.life)
       const g = k < 0.25 ? out(k / 0.25) : k < 0.6 ? 1 : 1 - smooth((k - 0.6) / 0.4)
-      const w = s.h * SPIKES.wide * Math.min(1, 0.3 + g)
       const t = Transform.getMutable(s.e)
-      t.scale = Vector3.create(w, Math.max(0.01, s.h * g), w)
+      t.scale = s.scale
+      t.position = Vector3.create(s.x, FLOOR - s.top * (1 - g), s.z)
       if (k >= 1) {
         t.position = AWAY
         t.scale = Vector3.Zero()

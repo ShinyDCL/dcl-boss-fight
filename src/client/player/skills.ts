@@ -1,8 +1,8 @@
 import {
-  engine, Entity, GltfContainer, InputAction, inputSystem, MeshRenderer, PointerEventType, PointerLock, PrimaryPointerInfo,
+  engine, Entity, GltfContainer, InputAction, inputSystem, PointerEventType, PointerLock, PrimaryPointerInfo,
   Transform, VisibilityComponent
 } from '@dcl/sdk/ecs'
-import { Color4, Quaternion, Vector3 } from '@dcl/sdk/math'
+import { Color4, Vector3 } from '@dcl/sdk/math'
 
 import { SKILLS } from '../../shared/fight'
 import { ARENA } from '../../shared/layout'
@@ -13,14 +13,15 @@ import { amOut, inFight } from './health'
 import { floatText } from './floatText'
 import { quickTarget } from './quickTarget'
 import { currentPlace } from '../world/places'
-import { AIM, FX, UV, popIn, skillFx } from './skillFx'
+import { popIn, skillFx } from './skillFx'
 import { bossPose, local } from '../sync'
-import { MODELS, glowMaterial } from '../util'
+import { MODELS } from '../util'
 import { onPhone } from '../device'
 
 /**
  * The players' skills (shared/fight.ts SKILLS), each on its number key: press it and a warm white circle lies on
- * the floor where you look (up to its range from you), in a see-through warm white wall of light (Arena_WallAim);
+ * the floor where you look (up to its range from you), in a see-through warm white wall of light (both one
+ * model: Arena_WallAim);
  * click to cast it there (the circle and its wall stay there till it lands). Its key again or a right-click put it
  * away (scenes get no right-click: it frees a locked cursor, as Esc does, and that is what puts it away; with the
  * cursor already free a right-click does nothing, the aim following the cursor); another skill's key aims that one
@@ -66,8 +67,7 @@ let aiming = -1
 let wasLocked = false
 let aimedAt = 0
 const cooldown = SKILLS.map(() => 0)
-let aimCircle: Entity | null = null
-let aimWall: Entity | null = null
+let aimMark: Entity | null = null
 /** whether the marker (the circle and its wall) shows, and till when it stays where a skill was cast (it lands
  * then) */
 let markerShown = false
@@ -78,21 +78,10 @@ let slotAt = 0
 const SLOT_CLICK_MS = 250
 const target = Vector3.create(ARENA.x, FLOOR, ARENA.z)
 
-/** The aiming circle: made up front, hidden, so its picture has loaded by the time it shows (a fresh one would show as
- * a blank white square for its first moments). Hidden, not moved out of the scene's bounds (its wall, moved there,
- * sometimes stayed gone). */
-function makeCircle() {
-  const e = engine.addEntity()
-  Transform.create(e, { position: Vector3.create(ARENA.x, FLOOR, ARENA.z), rotation: Quaternion.fromEulerDegrees(90, 0, 0) })
-  VisibilityComponent.create(e, { visible: false })
-  MeshRenderer.setPlane(e, UV.target)
-  glowMaterial(e, FX.file, AIM, 0.6)
-  return e
-}
-
-/** The aiming circle's wall of light (radius 1, 1 m tall: scaled to the circle), made up front and hidden like the
- * circle. */
-function makeWall() {
+/** The aiming circle in its wall of light (one model: radius 1, 1 m tall, scaled to the circle), made up front, hidden,
+ * so it has loaded by the time it shows. Hidden, not moved out of the scene's bounds (moved there, the wall sometimes
+ * stayed gone). */
+function makeMark() {
   const e = engine.addEntity()
   Transform.create(e, { position: Vector3.create(ARENA.x, ARENA.y + 0.02, ARENA.z) })
   GltfContainer.create(e, { src: WALL, visibleMeshesCollisionMask: 0, invisibleMeshesCollisionMask: 0 })
@@ -101,19 +90,15 @@ function makeWall() {
 }
 
 function showMarker(on: boolean) {
-  if (!aimCircle || !aimWall || markerShown === on) return
+  if (!aimMark || markerShown === on) return
   markerShown = on
-  VisibilityComponent.createOrReplace(aimCircle, { visible: on })
-  VisibilityComponent.createOrReplace(aimWall, { visible: on })
+  VisibilityComponent.createOrReplace(aimMark, { visible: on })
 }
 
 function showCircle(kind: number, x: number, z: number) {
-  if (!aimCircle || !aimWall) return
-  const t = Transform.getMutable(aimCircle)
-  t.position = Vector3.create(x, FLOOR, z)
+  if (!aimMark) return
   const r = SKILLS[kind].radius * popIn(Date.now() - aimedAt)
-  t.scale = Vector3.create(r * 2, r * 2, 1)
-  const w = Transform.getMutable(aimWall)
+  const w = Transform.getMutable(aimMark)
   w.position = Vector3.create(x, ARENA.y + 0.02, z)
   w.scale = Vector3.create(r, WALL_H, r)
   showMarker(true)
@@ -228,8 +213,7 @@ function drawBar() {
 }
 
 export function setupSkills() {
-  aimCircle = makeCircle()
-  aimWall = makeWall()
+  aimMark = makeMark()
   listen()
   engine.addSystem(function skillsSystem(dt: number) {
     for (let k = 0; k < cooldown.length; k++) cooldown[k] = Math.max(0, cooldown[k] - dt)

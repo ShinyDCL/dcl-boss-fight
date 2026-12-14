@@ -41,12 +41,16 @@ DEFS = {
                                                     # launch pad's ring, the arena spotlights' beams
     "Keycaps": ("keycaps", 0.1, 0.62, None),
     "Spiral": ("spiral", 0.6, 0.5, "BLEND"),       # the disco spin's spiral of glitter
-    "FxAtlas": ("fx_atlas", 0.6, 0.5, "BLEND"),   # the walls of light round the boss's warnings and the players'
-                                                  # aiming circles (ATLAS)
+    "FxAtlas": ("fx_atlas", 0.6, 0.5, "BLEND"),   # glows painted in the fx atlas (ATLAS): round the shield's hearts,
+                                                  # the rays round the lobby's cup
+    "FxMark": ("fx_atlas", 0.45, 0.5, "BLEND"),   # the warnings, a little dimmer (ATLAS): the marks on the floor,
+                                                  # circle and wall (the boss's, the players' aiming circles), and
+                                                  # the red walls along the boss's rollers
     "Mirror": ("swatch", 0.0, 0.08, None),        # the disco balls' mirror tiles: metallic (METALLIC), reflecting the sky      # the light legends glow faintly; the dark bodies next to nothing
     "Tornado": ("tornado", 0.6, 0.5, "BLEND"),         # the boss's tornadoes' brush strokes and glitter
     "TornadoCore": ("tornado_core", 0.45, 0.5, "BLEND"),  # their see-through sheets of wind
     "Spike": ("spike", 0.6, 0.4, None),           # the players' Spikes skill's crystal spikes, glowing electric green
+    "CandyRed": ("stripes_red", 0.0, 0.35, None),     # the boss's rollers: red and white candy stripes
     "BossHeartRed": ("swatch", 0.15, 0.85, None),       # the shield's hearts: the danger red, matte and faintly glowing (more
                                                   # glow and shine washed it out to a pale pink)
 }
@@ -58,6 +62,10 @@ ATLAS = {
     "Heart": ("BossFace", paint.face_cell_uv(1)),
     "WallDanger": ("FxAtlas", paint.fx_cell_uv("wall_danger")),
     "WallAim": ("FxAtlas", paint.fx_cell_uv("wall_aim")),
+    "TargetDanger": ("FxMark", paint.fx_cell_uv("target_danger")),
+    "TargetAim": ("FxMark", paint.fx_cell_uv("target_aim")),
+    "MarkWallDanger": ("FxMark", paint.fx_cell_uv("wall_danger")),
+    "MarkWallAim": ("FxMark", paint.fx_cell_uv("wall_aim")),
 }
 
 INK_RGB = tuple(paint.INK)
