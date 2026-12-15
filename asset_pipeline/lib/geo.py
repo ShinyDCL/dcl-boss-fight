@@ -176,28 +176,30 @@ def tube(points, radius, seg=12, caps=True, closed=False, uv=None):
 
 def round_tube(points, radius, seg=8, uv=None, ends=(30, 60)):
     """tube() with round ends instead of flat caps: past each end of the polyline, rings at `ends` degrees round a
-    half ball of the tube's radius (the tube's own sides, so the end fits it) and one point at the very tip. uv: as
-    tube()'s, running on over the ends."""
+    half ball of the tube's radius there (the tube's own sides, so the end fits it) and one point at the very tip.
+    radius: a number or one per point. uv: as tube()'s, running on over the ends."""
     pts = [Vector(p) for p in points]
+    rs = list(radius) if isinstance(radius, (list, tuple)) else [radius] * len(pts)
     d0 = (pts[0] - pts[1]).normalized()
     d1 = (pts[-1] - pts[-2]).normalized()
-    head = [pts[0] + d0 * radius * math.sin(math.radians(t)) for t in reversed(ends)]
-    tail = [pts[-1] + d1 * radius * math.sin(math.radians(t)) for t in ends]
-    rads = [radius * math.cos(math.radians(t)) for t in ends]
-    bm = tube(head + pts + tail, list(reversed(rads)) + [radius] * len(pts) + rads, seg, caps=True, uv=uv)
+    head = [pts[0] + d0 * rs[0] * math.sin(math.radians(t)) for t in reversed(ends)]
+    tail = [pts[-1] + d1 * rs[-1] * math.sin(math.radians(t)) for t in ends]
+    bm = tube(head + pts + tail, [rs[0] * math.cos(math.radians(t)) for t in reversed(ends)] + rs +
+              [rs[-1] * math.cos(math.radians(t)) for t in ends], seg, caps=True, uv=uv)
     # the caps' centre points: out to the tips
     for v in bm.verts:
-        for c, d in ((head[0], d0), (tail[-1], d1)):
+        for c, d, r in ((head[0], d0, rs[0]), (tail[-1], d1, rs[-1])):
             if (v.co - c).length < 1e-6:
-                v.co = c + d * radius * (1 - math.sin(math.radians(ends[-1])))
+                v.co = c + d * r * (1 - math.sin(math.radians(ends[-1])))
     fix(bm)
     return bm
 
 
-def prism(outline, y0, y1, bevel=0.0, bevel_steps=3, sharp=None):
+def prism(outline, y0, y1, bevel=0.0, bevel_steps=3, sharp=None, bevel_bottom=True):
     """Extrude a 2D outline (x, z pairs, counter-clockwise seen from above) from y0 to y1, with a rounded (puffy)
     top and bottom edge of size `bevel`: rings shrink inwards towards the caps. sharp: split the edges whose faces
-    meet at more than this angle (degrees), so smooth shading keeps flat faces flat."""
+    meet at more than this angle (degrees), so smooth shading keeps flat faces flat. bevel_bottom=False: the top edge
+    only rounded (the bottom out of sight)."""
     bm = new()
     pts = [Vector((x, z)) for x, z in ccw(list(outline))]
     n = len(pts)
@@ -222,7 +224,7 @@ def prism(outline, y0, y1, bevel=0.0, bevel_steps=3, sharp=None):
         for s in range(bevel_steps + 1):
             a = (math.pi / 2) * s / bevel_steps
             top.append((y1 - bevel + math.sin(a) * bevel, -bevel * (1 - math.cos(a))))
-        levels = levels[:-1] + mid + top[1:]
+        levels = levels[:-1] + mid + top[1:] if bevel_bottom else [(y0, 0.0)] + top
     else:
         levels = [(y0, 0.0), (y1, 0.0)]
     rows = []
@@ -406,6 +408,17 @@ def circle_outline(r, n=32):
     return ccw([(math.sin(TAU * i / n) * r, math.cos(TAU * i / n) * r) for i in range(n)])
 
 
+def rounded_rect(w, h, r, seg=4):
+    """A w x h rectangle's outline (x, z) about the origin, its corners rounded to radius r in seg steps."""
+    pts = []
+    for cx, cz, a0 in ((w / 2 - r, h / 2 - r, 0), (-(w / 2 - r), h / 2 - r, 90), (-(w / 2 - r), -(h / 2 - r), 180),
+                       (w / 2 - r, -(h / 2 - r), 270)):
+        for k in range(seg + 1):
+            a = math.radians(a0 + 90 * k / seg)
+            pts.append((cx + math.cos(a) * r, cz + math.sin(a) * r))
+    return ccw(pts)
+
+
 def rounded_box(w, h, d, r, seg=3, y0=0.0):
     """A w x h x d box standing on y0, every edge rounded to radius r in 2 x seg segments (seg 1: 2 segments round
     each edge, seg 2: 4; the faces either side of an edge each take half its rounding): a low-poly
@@ -520,6 +533,64 @@ def uv_box(bm, scale=1.0):
             if ax == 2 and n.z > 0:
                 u = -u
             l[uv].uv = (u / scale, v / scale)
+    return bm
+
+
+def uv_rounded_box(bm, w, h, d, r, y0=0.0, scale=1.0, cells=4):
+    """UVs for a rounded_box (the same w, h, d, r, y0, not moved yet) with no seams round its sides: its four sides
+    and every rounded edge unrolled as one band (u: the way round its middle, from the middle of its +z side; v:
+    the height, carried on over the rounded top and bottom edges by their length), the texture repeating about every
+    `scale` metres but fitted so a whole number of its `cells` (a pattern's repeats across the texture) go round, so
+    it meets itself where the band closes. Only the flat top and bottom (out of sight under and over the boxes
+    stacked on it, or seen from above) are projected on their own, so the pattern breaks only along their edges."""
+    uv = bm.loops.layers.uv.active
+    a, b, ih = w / 2 - r, d / 2 - r, h / 2 - r
+    cy = y0 + h / 2
+    q = math.pi / 2 * r                                         # a rounded corner's length round
+    girth = 4 * a + 4 * b + 4 * q
+    n = max(1, round(girth / (scale / cells)))
+    scale = girth / n * cells
+    eps = 1e-6
+
+    def round_s(cx, cz, dx, dz):
+        # the way round to the point leaving the inner rectangle's (cx, cz) in direction (dx, dz)
+        at_x = 1 if cx > a - eps else -1 if cx < -a + eps else 0
+        at_z = 1 if cz > b - eps else -1 if cz < -b + eps else 0
+        if at_x == 0:
+            return cx % girth if at_z > 0 else a + 2 * q + 2 * b + (a - cx)
+        if at_z == 0:
+            return a + q + (b - cz) if at_x > 0 else 3 * a + 3 * q + 2 * b + (cz + b)
+        if at_x > 0 and at_z > 0:
+            return a + r * math.atan2(dx, dz)
+        if at_x > 0:
+            return a + q + 2 * b + r * math.atan2(-dz, dx)
+        if at_z < 0:
+            return 3 * a + 2 * q + 2 * b + r * math.atan2(-dx, -dz)
+        return 3 * a + 3 * q + 4 * b + r * math.atan2(dz, -dx)
+
+    for f in bm.faces:
+        if abs(f.normal.y) > 0.95:
+            for l in f.loops:
+                x, y, z = l.vert.co
+                l[uv].uv = (x / scale, z / scale)
+            continue
+        out = []
+        for l in f.loops:
+            x, y, z = l.vert.co
+            cx, cz = max(-a, min(a, x)), max(-b, min(b, z))
+            dx, dz = x - cx, z - cz
+            hl = math.hypot(dx, dz)
+            if hl < eps:                                        # on the flat top's (or bottom's) rim: its face's way
+                dx, dz = f.normal.x, f.normal.z
+            s = round_s(cx, cz, dx, dz)
+            dy = y - max(cy - ih, min(cy + ih, y))
+            v = y if abs(dy) < eps else (cy + math.copysign(ih + r * math.atan2(abs(dy), hl), dy))
+            out.append((l, s, v))
+        lo = min(s for _, s, _ in out)
+        for l, s, v in out:
+            if max(s2 for _, s2, _ in out) - lo > girth / 2 and s < girth / 2:
+                s += girth                                      # a face across where the band closes: one side of it
+            l[uv].uv = (s / scale, v / scale)
     return bm
 
 
@@ -762,23 +833,25 @@ def to_object(bm, name, materials, collection, smooth=True):
     return obj
 
 
-def glow_strip(pairs, facing):
+def glow_strip(pairs, facing, closed=True):
     """A see-through strip of light (for the walls-of-light pictures, mats.ATLAS WallDanger / WallAim: strongest at
-    v 0, fading out to v 1) along a closed path: pairs, a (v 0) and b (v 1) at each point of it; u runs 0..1 along a's
-    path. Two layers, the first facing `facing(face centre)`, the second the other way, so it shows from both sides."""
+    v 0, fading out to v 1) along a path (closed: a loop): pairs, a (v 0) and b (v 1) at each point of it; u runs 0..1
+    along a's path. Two layers, the first facing `facing(face centre)`, the second the other way, so it shows from both
+    sides."""
+    ends = len(pairs) + 1 if closed else len(pairs)
     run = [0.0]
-    for i in range(1, len(pairs) + 1):
+    for i in range(1, ends):
         run.append(run[-1] + (Vector(pairs[i % len(pairs)][0]) - Vector(pairs[i - 1][0])).length)
     out = []
     for way in (1, -1):
         bm = new()
         uv = bm.loops.layers.uv.active
         rows = []
-        for i in range(len(pairs) + 1):         # (the first point again at the end: u runs 0..1 round it)
+        for i in range(ends):                   # (closed: the first point again at the end: u runs 0..1 round it)
             a, b = pairs[i % len(pairs)]
             u = run[i] / run[-1]
             rows.append(((bm.verts.new(a), u, 0.03), (bm.verts.new(b), u, 0.97)))
-        for i in range(len(pairs)):
+        for i in range(ends - 1):
             quad = (rows[i][0], rows[i + 1][0], rows[i + 1][1], rows[i][1])
             f = bm.faces.new([q[0] for q in quad])
             f.normal_update()

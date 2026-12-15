@@ -15,8 +15,11 @@ right at the foot of the piano path).
 import math
 import random
 
+from mathutils import Vector
+
 import geo as G
-from shapes import BLACK, cone_bands, heart_badge, mirror_u, on_surface
+import paint
+from shapes import BLACK, cone_bands, heart_badge, mirror_u, on_surface, soft_sides
 from lobby import LAUNCH_Z, DAIS, polar
 import lobby_layout as LL
 
@@ -77,7 +80,9 @@ def plush_head(t, phones):
         t.add(ear, BLACK, 0.2)
         t.add(inner, "bubble")
         # the eye patch: a flat decal hugging the head (no ink), tilted droopy
-        t.add(decal(sx * 29, 1, 1.55, 1.15, -sx * 22, 14, 2), BLACK)
+        t.add(decal(sx * 29, 1, 1.55, 1.15, -sx * 22, 22, 2), BLACK)
+        # the eye: a low dome laid onto the head (its rim on the patch, following the head's curve), a flat ink edge
+        # running out from its rim at the same height (no ink shell round the whole eye)
         r = 0.92
         eye = G.lathe([(r, 0.0), (r * 0.8, 0.1), (r * 0.4, 0.17), (0.0, 0.19)], 14)
         G.move(eye, (0, 0, 0), rot=(-90, 0, 0))
@@ -85,16 +90,16 @@ def plush_head(t, phones):
         if sx < 0:
             mirror_u(eye)
         G.move(eye, (0, 0, 0), scale=(1.0, 1.12, 1.0))
-        on_surface(eye, (0, 0, 0), HR, sx * 27, 4, 0.2)
-        t.add(eye, "Eye", 0.12)
-        t.add(decal(sx * 52, -24, 0.62, 0.32), "bubble")
+        t.add(rim_band(eye, 0.12, sx * 27, 4, 0.07), "ink")
+        t.add(laid_on_head(eye, sx * 27, 4, 0.07), "Eye")
+        t.add(decal(sx * 52, -24, 0.62, 0.32, 0.0, 12), "bubble")
     muz = G.sphere(1.5, 0.95, 0.8, 10, 5)
     G.move(muz, (0, -1.35, -2.85))
     t.add(muz, "white", 0.12)
     # the ':3' mouth: two flat ink arcs lying on the muzzle
     for sx in (-1, 1):
         t.add(smile_arc((sx * 0.3, -1.42), 0.3, 0.13, (0, -1.35, -2.85), (1.5, 0.95, 0.8)), "ink")
-    nose = heart_badge(0.75, 0.62, 0.2)
+    nose = soft_sides(heart_badge(0.75, 0.62, 0.2))       # (its side wall shaded smooth, its faces flat)
     G.move(nose, (0, 0, 0), rot=(-90, 0, 0))
     G.move(nose, (0, -0.95, -3.62))
     t.add(nose, BLACK)
@@ -127,11 +132,50 @@ def decal(yaw, pitch, rx, ry, roll=0.0, n=10, rings=1, lift=0.04):
             bm.faces.new((a[k], a[(k + 1) % n], b[(k + 1) % n], b[k]))
     G.move(bm, (0, 0, 0), rot=(0, 0, roll))
     on_surface(bm, (0, 0, 0), HR, yaw, pitch, 0.0)
+    lay_on_head(bm, lambda v: lift)
+    G.fix(bm)
+    return bm
+
+
+def lay_on_head(bm, lift):
+    """Push every point of bm out from the head's middle onto its surface (the superellipsoid) and lift(vertex)
+    above it."""
     for v in bm.verts:
         d = v.co.normalized()
         k = sum(abs(d[i] / HR[i]) ** 2.3 for i in range(3)) ** (-1 / 2.3)
-        v.co = d * (k + lift)
+        v.co = d * (k + lift(v))
+
+
+def laid_on_head(bm, yaw, pitch, lift):
+    """A low -z facing part (built on z 0, standing out towards -z) laid onto the plush head at yaw / pitch: its base
+    bent to follow the head's curve lift above it, every point keeping its height over the base."""
+    height = {v: -v.co.z for v in bm.verts}
+    for v in bm.verts:
+        v.co.z = 0.0
+    on_surface(bm, (0, 0, 0), HR, yaw, pitch, 0.0)
+    lay_on_head(bm, lambda v: lift + height[v])
     G.fix(bm)
+    return bm
+
+
+def rim_band(part, width, yaw, pitch, lift):
+    """The ink edge of a -z facing part built on z 0 (its rim at z 0, round the z axis), before it is laid on the
+    head: a flat band running width out from its rim, laid on the head as the part will be (laid_on_head, the same
+    yaw / pitch / lift), so it starts right at the part's rim, at the same height."""
+    bm = G.new()
+    # (the rim: its points at z 0, not its base's middle point, also at z 0)
+    rim = sorted((v.co.copy() for v in part.verts if abs(v.co.z) < 1e-6 and v.co.xy.length > 1e-6),
+                 key=lambda p: math.atan2(p.y, p.x))
+    inner = [bm.verts.new(p) for p in rim]
+    outer = [bm.verts.new(p + Vector((p.x, p.y, 0)).normalized() * width) for p in rim]
+    for k in range(len(rim)):
+        j = (k + 1) % len(rim)
+        bm.faces.new((inner[k], inner[j], outer[j], outer[k]))
+    laid_on_head(bm, yaw, pitch, lift)
+    for f in bm.faces:                                    # facing out of the head (an open band: fix may turn it in)
+        if f.normal.dot(f.calc_center_median()) < 0:
+            f.normal_flip()
+    bm.normal_update()
     return bm
 
 
@@ -206,22 +250,34 @@ def bamboo_bits(t, a, b, radius, leaves, rng, ink=0.03):
 def plushie(m, x, z, yaw, prop, y0=0.0, s=1.0):
     """A chubby baby panda sitting (about 1.8 m tall to its ears), facing yaw. prop: lolli / phones / bamboo."""
     t = G.Model("_plush")
-    body = G.sphere(0.5, 0.52, 0.44, 14, 8)
-    G.move(body, (0, 0.5, 0))
+    # the body, its pole on the belly (forward, 11 degrees down), its rings drawn round it: the second ring is the
+    # belly's round edge, cut into the body, the faces inside it pink (rings at 18.5 and 37 degrees from the pole,
+    # the rest spread evenly on to the back)
+    body = G.sphere(1, 1, 1, 14, 8)
+    edge = 37.0
+    for v in body.verts:
+        a = math.degrees(math.acos(max(-1.0, min(1.0, v.co.y))))
+        a = a * edge / 45 if a <= 45 else edge + (a - 45) * (180 - edge) / 135
+        side = Vector((v.co.x, 0, v.co.z))
+        side = side.normalized() * math.sin(math.radians(a)) if side.length > 1e-9 else side
+        v.co = (side.x, math.cos(math.radians(a)), side.z)
+    belly = [f for f in body.faces if all(v.co.y > math.cos(math.radians(edge)) - 1e-6 for v in f.verts)]
+    G.move(body, (0, 0, 0), rot=(-90 - 11, 0, 0))
+    G.move(body, (0, 0.5, 0), scale=(0.5, 0.52, 0.44))
     t.add(body, "white", 0.03)
-    belly = G.sphere(0.3, 0.3, 0.1, 12, 5)
-    G.move(belly, (0, 0.42, -0.4))
-    t.add(belly, "blush")
+    uv = body.loops.layers.uv.active
+    for f in belly:
+        for l in f.loops:
+            l[uv].uv = paint.swatch_uv("blush")
     for sx in (-1, 1):
-        arm = G.tube([(sx * 0.36, 0.8, 0.02), (sx * 0.44, 0.62, -0.2), (sx * 0.27, 0.5, -0.42)], [0.17, 0.16, 0.15], 10)
+        # the arm and its paw in one: a tube from the shoulder, round the belly, swelling into a round paw at its end
+        arm = G.round_tube([(sx * 0.36, 0.8, 0.02), (sx * 0.44, 0.62, -0.2), (sx * 0.31, 0.53, -0.36),
+                            (sx * 0.26, 0.5, -0.44)], [0.17, 0.16, 0.145, 0.175], 10)
         t.add(arm, BLACK, 0.03)
-        paw = G.sphere(0.16, 0.15, 0.15, 10, 6)
-        G.move(paw, (sx * 0.25, 0.5, -0.45))
-        t.add(paw, BLACK, 0.03)
         leg = G.sphere(0.2, 0.19, 0.3, 10, 6)
         G.move(leg, (sx * 0.27, 0.19, -0.3))
         t.add(leg, BLACK, 0.03)
-        pad = heart_badge(0.2, 0.18, 0.03)
+        pad = soft_sides(heart_badge(0.2, 0.18, 0.03))      # (its side wall shaded smooth, its faces flat)
         G.move(pad, (0, 0, 0), rot=(-90, 0, 0))
         G.move(pad, (sx * 0.27, 0.2, -0.6))
         t.add(pad, "bubble")
@@ -365,7 +421,7 @@ def headphones(m, x, z, coll):
         G.move(cush, (0, 0, 0), rot=(0, 0, 90))
         G.move(cush, (sx * 1.1, 2.75, 0))
         t.add(cush, "white")
-        heart = heart_badge(0.5, 0.45, 0.08)
+        heart = soft_sides(heart_badge(0.5, 0.45, 0.08))       # (its side wall shaded smooth, its faces flat)
         G.move(heart, (0, 0, 0), rot=(-90, 0, 0))
         G.move(heart, (sx * 1.68, 2.75, 0), rot=(0, -sx * 90, 0))
         t.add(heart, "pink")
@@ -379,7 +435,7 @@ def vinyl_cradle(m, x, z, yaw, coll):
     t = G.Model("_cr")
     # (a record stands in it, between the two lips) boxes with rounded edges, like the speakers
     base = G.rounded_box(4.4, 0.6, 1.5, 0.2, 1, 0.0)
-    G.uv_box(base, 1.6)
+    G.uv_rounded_box(base, 4.4, 0.6, 1.5, 0.2, 0.0, 1.6)      # the dots run on unbroken round its sides
     t.add(base, "PolkaPink", 0.06)
     for sx in (-1, 1):
         lip = G.rounded_box(0.7, 0.9, 0.9, 0.2, 1, 0.3)
@@ -411,7 +467,7 @@ def vinyl_disc(m):
 def build_vinyl(col):
     m = G.Model("Lobby_Vinyl")
     vinyl_disc(m)
-    obj = m.build(col, smooth=False)
+    obj = m.build(col)
     G.collider("Lobby_Vinyl", G.cylinder(VINYL_R, -0.06, 0.06, 16), obj, col)
     return obj
 
@@ -439,7 +495,7 @@ def gift(t, w, h, d, y0, mat, yaw, bow=True):
         # from the centre, so the pairs don't cut into each other
         for size, turn, lean, out in ((0.8, 0, 42, 0.07), (0.6, 90, 28, 0.06)):
             for sx in (-1, 1):
-                hb = heart_badge(size * k, size * 0.92 * k, 0.07 * k)
+                hb = soft_sides(heart_badge(size * k, size * 0.92 * k, 0.07 * k))   # (its side wall shaded smooth)
                 G.move(hb, (0, 0, 0), rot=(-90, 0, 0))                  # standing, its tip down
                 G.move(hb, (0, size * 0.4 * k, 0))                     # its tip on the origin
                 G.move(hb, (sx * out * k, 0, 0), rot=(0, 0, -sx * lean))

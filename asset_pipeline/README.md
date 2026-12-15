@@ -35,7 +35,8 @@ Run from the project root.
 
 Not made here: the skills' effect pictures `fx_bolts.png` (the blue bolt and the pink one side by side) and
 `p_smoke_cloud.png` in `assets/scene/models/textures/`, and the Shockwave's burst `lib/fx_burst.png`, are AI-generated
-images (ChatGPT), cut out and sized once (the smoke also lightened, its darker parts most); they are kept as they are.
+images (ChatGPT), cut out and sized once (the smoke also lightened, its darker parts most; the burst, magenta at first, turned
+towards the scene's pink); they are kept as they are.
 The burst is copied into the effects' atlas `fx_atlas.png` (`paint.fx_atlas`) with the painted effect pictures.
 
 Textures are written squeezed: PNGs at zlib's hardest with the best filter per row (RGB when opaque), and the big

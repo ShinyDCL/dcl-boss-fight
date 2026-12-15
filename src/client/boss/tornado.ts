@@ -60,7 +60,7 @@ function makeRig(): Rig {
     active: false, loop: true, rate: 16, lifetime: 2.4, maxParticles: 45, gravity: -0.4,
     initialSize: { start: 0.3, end: 0.6 }, sizeOverTime: { start: 1, end: 0.2 },
     initialVelocitySpeed: { start: 4, end: 7.5 },
-    initialColor: { start: Color4.White(), end: Color4.create(0.45, 0.93, 1, 1) },
+    initialColor: { start: Color4.White(), end: Color4.create(0.45, 0.84, 1, 1) },
     colorOverTime: { start: Color4.White(), end: Color4.create(1, 1, 1, 0) },
     texture: { src: GLITTER }, blendMode: PBParticleSystem_BlendMode.PSB_ADD, billboard: true,
     shape: ParticleSystem.Shape.Cone({ radius: 2.6, angle: 28 }),

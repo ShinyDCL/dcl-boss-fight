@@ -12,9 +12,10 @@ import bpy
 import mats
 
 
-def export_glb(obj, path, animations=False):
+def export_glb(obj, path, animations=False, merged=None):
     """animations: obj is a skeleton (its mesh a child): export its skin and every action as a clip, each with only
-    the channels it keys (so a clip keying one bone can play over another)."""
+    the channels it keys (so a clip keying one bone can play over another). merged: a clip's name: obj's parts are
+    keyed (each its own action): export them as that one clip."""
     for o in bpy.context.view_layer.objects:
         o.select_set(False)
     obj.select_set(True)
@@ -24,10 +25,12 @@ def export_glb(obj, path, animations=False):
     bpy.ops.export_scene.gltf(
         filepath=path, export_format="GLB", use_selection=True, export_apply=True, export_yup=True,
         export_texcoords=True, export_normals=True, export_materials="EXPORT", export_image_format="AUTO",
-        export_animations=animations, export_cameras=False, export_lights=False,
+        export_animations=bool(animations or merged), export_cameras=False, export_lights=False,
         export_draco_mesh_compression_enable=False,
-        **(dict(export_skins=True, export_animation_mode="ACTIONS", export_force_sampling=False,
-                export_optimize_animation_size=False, export_def_bones=False) if animations else {}),
+        **(dict(export_skins=True, export_animation_mode="ACTIVE_ACTIONS" if merged else "ACTIONS",
+                export_force_sampling=False, export_optimize_animation_size=False, export_def_bones=False,
+                **(dict(export_nla_strips_merged_animation_name=merged) if merged else {}))
+           if animations or merged else {}),
     )
 
 

@@ -19,7 +19,8 @@ static set for now: what stands in the arena all the time.
 - Arena_Decor: speaker towers and light trusses on clouds (no colliders)
 - Arena_Floaties_0..2: the floating puffy hearts, stars and notes in three groups (each bobs on its own)
 - Arena_DiscoBall: one disco ball of radius 1, placed (and scaled) at every disco spot; each turns
-- Arena_Clouds: candy clouds well out all round the floor, from level with it upwards
+- Clouds: candy clouds well out all round the floor, from level with it upwards; the lobby's too (scene.py places it
+  round each, at its floor, shown with it)
 - Arena_Stage: the key the panda stands on while the keyboard collapses: one wide blank dark keycap, like a space
   bar (src/client/floor/floor.ts raises it under it, turned the way it faces; no collider), its top at its origin
 - Arena_Spiral: the disco spin's spiral of light round the panda (src/client/boss/attackFx.ts shows it and turns it): a
@@ -58,7 +59,7 @@ import paint
 from arena_layout import (DISCO, FLOAT_GROUPS, HX, HZ, PAD_RADIUS, PITCH, STAND_Y, TILE, TOWERS, WORD_LEN,
                           RESPAWN, RESPAWN_DIR, TORNADO_H, TRUSSES, disco_radius, floaty_spots,
                           letter, ring_pt, tornado_profile)
-from shapes import balloon_star, cloud_puff, floaty, speaker_box
+from shapes import cloud_puff, floaty, puff_star, speaker_box
 
 # a key: half its base, how far its sides lean in, its height; the plate under the keys
 KEY_HALF = PITCH / 2 - 0.07
@@ -196,12 +197,13 @@ def place(bm, x, y, z, yaw):
 
 
 def speaker_tower(t, rng):
-    """A speaker tower about the origin, its cones facing -z: three polka cabinets on a cloud, a glowing star on top."""
+    """A speaker tower about the origin, its cones facing -z: three polka cabinets on a cloud, a glowing star on
+    top."""
     cloud_puff(t, 0, -3.2, 0, 3.4, rng, 4)
     speaker_box(t, 5.0, 5.2, 3.6, 2, -1.5)
     speaker_box(t, 4.2, 3.6, 3.2, 1, 3.7)
     speaker_box(t, 3.2, 2.6, 2.6, 1, 7.3)
-    star = balloon_star(1.3, 0.6, 0.25)
+    star = puff_star(1.3)
     G.move(star, (0, 0, 0), rot=(-90, 0, 0))
     G.move(star, (0, 11.4, 0))
     t.add(star, "glow_lemon", 0.08)
@@ -371,6 +373,10 @@ def build_stage(col):
     return m.build(col)
 
 
+# the respawn cloud's rim: how many puffs round it, their size, their centres' height (under its flat top)
+RESPAWN_PUFFS = {"n": 7, "size": 1.6, "y": -0.8}
+
+
 def respawn(m):
     """The respawn cloud: a round cloud with a flat white top (at y 0) to stand on, puffs all round its rim and
     under it."""
@@ -378,12 +384,12 @@ def respawn(m):
     rng = random.Random(9)
     top = G.cylinder(r, -0.7, 0.0, 32)
     m.add(top, "white", 0.06)
-    for k in range(10):
-        yaw = 360 * k / 10
+    for k in range(RESPAWN_PUFFS["n"]):
+        yaw = 360 * k / RESPAWN_PUFFS["n"]
         t = G.Model("_puff")
-        cloud_puff(t, 0, 0, 0, 1.25, rng, 2)
+        cloud_puff(t, 0, 0, 0, RESPAWN_PUFFS["size"], rng, 2)
         for bm, mat in t.parts:
-            G.move(bm, (0, -0.55, r), rot=(0, 90, 0))      # (its length round the rim)
+            G.move(bm, (0, RESPAWN_PUFFS["y"], r))        # (its length, x, along the rim)
             G.move(bm, (0, 0, 0), rot=(0, yaw, 0))
             m.parts.append((bm, mat))
     cloud_puff(m, 0, -1.7, 0, 2.6, rng, 3)
@@ -715,8 +721,8 @@ def disco_ball(m, r=3.0, rng=None, at=(0.0, 0.0, 0.0)):
 
 
 def arena_clouds():
-    """The clouds round the floor: (x, y, z, size, seed, balls) each, like the lobby's sky clouds - all round it, well
-    out past the speaker towers and trusses (24 - 46 m past the floor's edge), never below the floor (the player can't
+    """The clouds round the floor (and round the lobby's plaza: the same model): (x, y, z, size, seed, balls) each,
+    all round it, well out past the speaker towers and trusses (24 - 46 m past the floor's edge), never below the floor (the player can't
     see under it): each cloud's bottom from level with the floor to 14 m over it, inside the scene's square and clear
     of the respawn cloud's side."""
     rng = random.Random(77)
@@ -744,7 +750,7 @@ def arena_clouds():
 
 def build_clouds(col):
     from lobby import add_clouds
-    m = G.Model("Arena_Clouds")
+    m = G.Model("Clouds")
     add_clouds(m, arena_clouds())
     return m.build(col)
 

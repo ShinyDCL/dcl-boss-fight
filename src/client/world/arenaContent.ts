@@ -1501,21 +1501,42 @@ export const ARENA_CONTENT: Record<string, Record<string, Record<string, unknown
   },
   "arena:Boss Heart 0": {
     "core::GltfContainer": {
-      "src": "assets/scene/models/Boss_Heart.glb",
+      "src": "assets/scene/models/Boss_HeartTower.glb",
       "visibleMeshesCollisionMask": 0,
       "invisibleMeshesCollisionMask": 0
     }
   },
   "arena:Boss Heart 1": {
     "core::GltfContainer": {
-      "src": "assets/scene/models/Boss_Heart.glb",
+      "src": "assets/scene/models/Boss_HeartTower.glb",
       "visibleMeshesCollisionMask": 0,
       "invisibleMeshesCollisionMask": 0
     }
   },
   "arena:Boss Heart 2": {
     "core::GltfContainer": {
-      "src": "assets/scene/models/Boss_Heart.glb",
+      "src": "assets/scene/models/Boss_HeartTower.glb",
+      "visibleMeshesCollisionMask": 0,
+      "invisibleMeshesCollisionMask": 0
+    }
+  },
+  "arena:Heart Line 0": {
+    "core::GltfContainer": {
+      "src": "assets/scene/models/Boss_HeartLine.glb",
+      "visibleMeshesCollisionMask": 0,
+      "invisibleMeshesCollisionMask": 0
+    }
+  },
+  "arena:Heart Line 1": {
+    "core::GltfContainer": {
+      "src": "assets/scene/models/Boss_HeartLine.glb",
+      "visibleMeshesCollisionMask": 0,
+      "invisibleMeshesCollisionMask": 0
+    }
+  },
+  "arena:Heart Line 2": {
+    "core::GltfContainer": {
+      "src": "assets/scene/models/Boss_HeartLine.glb",
       "visibleMeshesCollisionMask": 0,
       "invisibleMeshesCollisionMask": 0
     }
@@ -1571,7 +1592,7 @@ export const ARENA_CONTENT: Record<string, Record<string, Record<string, unknown
   },
   "arena:Clouds": {
     "core::GltfContainer": {
-      "src": "assets/scene/models/Arena_Clouds.glb",
+      "src": "assets/scene/models/Clouds.glb",
       "visibleMeshesCollisionMask": 0,
       "invisibleMeshesCollisionMask": 0
     }

@@ -15,10 +15,13 @@ frame: origin at the centre of its hit sphere, FEET below it on the floor.
 - Boss_Arm_L, Boss_Arm_R: a chubby black arm hanging at the side (shoulder and arm one seamless mesh; origin at the
   shoulder's pivot, SHOULDER on the body) going into a candy cuff and a round paw: toes down, the palm (a pink heart
   pad, pink toe beans) turned half to the thigh, half forward; the scene swings it about the shoulder
-- Boss_Heart: a big floating glowing red heart (origin at its centre), ink outlined, in a glow of red light round its
-  edge (the warnings' walls of light, fading out from it): three of them hold up the panda's headphones-on shield
+- Boss_HeartTower: a heart of the panda's headphones-on shield (three of them hold it up) on its stand (origin on the
+  floor): a big glowing red heart, ink outlined, in a glow of red light round its edge (the warnings' walls of light,
+  fading out from it), held in four black claws coming out of a small black stand; the heart (its child) turning:
+  its clip (TOWER_CLIP), the scene plays it
 - Boss_Aura: a glowing wall of light standing round it on the floor (origin at its centre, on the floor), seen
   from inside and out: the scene shows it and turns it on the boss's entrance
+- Boss_HeartLine: the straight red line of light from each heart to the panda (the code stretches it)
 - Boss_Minion: one of the horde the panda calls: three keycaps as big as the floor's huddled together, each with an
   X on its top (origin on the floor at the trio's middle, its front at -z). The keys are the
   floor's (the keys' atlas, its horde X cell: a slate X on a red key)
@@ -34,8 +37,8 @@ from mathutils import Matrix, Vector
 import geo as G
 import paint
 from arena import KEY_HALF, KEY_LEVELS, beam_cone, disco_tiles, keycap
-from lobby_props import HR, decal, smile_arc
-from shapes import BLACK, mirror_u, on_surface, sticker_quad
+from lobby_props import HR, decal, laid_on_head, rim_band, smile_arc
+from shapes import BLACK, mirror_u, soft_sides, sticker_quad
 
 INK_W = 0.12
 FEET = -9.0
@@ -210,9 +213,13 @@ def build_body(col, feet=True):
         r = math.radians(a)
         G.move(sp, (math.sin(r) * 1.98, 0.1, math.cos(r) * 1.98))
         m.add(sp, "white", 0.04)
-    tag = G.prism(G.heart_outline(0.8, 0.72, 16), -0.06, 0.06, sharp=40)     # (a crisp slab, no ink: as the nose)
-    G.move(tag, (0, 0, 0), rot=(-90, 0, 0))
-    G.move(tag, (0, -0.5, -2.4))        # (on the fur under the choker)
+    # (a slab, no ink: its side wall shaded smooth, its faces flat), lying on the fur under the choker: tilted back
+    # as the chest slopes there
+    tag = soft_sides(G.prism(G.heart_outline(0.8, 0.72, 16), -0.06, 0.06, sharp=40))
+    ty = -0.5
+    tilt = math.atan(0.92 * (torso_r(ty - 0.05) - torso_r(ty + 0.05)) / 0.1)
+    G.move(tag, (0, 0, 0), rot=(-90 + math.degrees(tilt), 0, 0))
+    G.move(tag, (0, ty + 0.06 * math.sin(tilt), -0.92 * torso_r(ty) - 0.06 * math.cos(tilt)))
     m.add(tag, "pink")
     # black legs, candy socks and platform sneakers
     for sx in (-1, 1) if feet else ():
@@ -243,7 +250,8 @@ def build_head(col):
         horn = G.tube(pts, [0.42 * (1 - t / 7) + 0.04 for t in range(8)], 8)
         m.add(horn, "berry", 0.08)
     # the eye patches: flat black ovals hugging the head (no ink), slanting down towards the nose (a scowl), the eyes
-    # on them
+    # on them: low domes laid onto the head as the plushies' (their rims following its curve), a flat ink edge
+    # running out from each rim at the same height
     for sx in (-1, 1):
         m.add(decal(sx * 29, 1, 1.55, 1.15, sx * 22, 28, 3), BLACK)
         r = 0.92
@@ -253,8 +261,8 @@ def build_head(col):
         if sx < 0:
             mirror_u(eye)
         G.move(eye, (0, 0, 0), scale=(1.0, 1.12, 1.0))
-        on_surface(eye, (0, 0, 0), R, sx * 27, 4, 0.2)
-        m.add(eye, "EyeEvil", 0.07)
+        m.add(rim_band(eye, 0.12, sx * 27, 4, 0.07), "ink")
+        m.add(laid_on_head(eye, sx * 27, 4, 0.07), "EyeEvil")
     # the muzzle, a black heart nose (a crisp slab, no ink), a smug ':3' mouth (two flat ink arcs on the muzzle)
     muz = G.sphere(1.5, 0.95, 0.8, 16, 8)
     G.move(muz, (0, -1.35, -2.85))
@@ -409,8 +417,7 @@ def build_arm(col, sx):
     return m.build(col)
 
 
-# how far the glow round a shield's heart reaches out from its edge (m; src/client/boss/heartLinks.ts BAR.over keeps
-# the heart's health bar clear of it)
+# how far the glow round a shield's heart reaches out from its edge (m)
 HEART_AURA = 0.75
 
 
@@ -438,24 +445,163 @@ def heart_aura_from_ink(heart, ink, reach, smooth=6):
     return G.glow_strip(pairs, lambda c: (0, 1, 0))
 
 
-def build_boss_heart(col):
-    """A big puffy heart in the boss's danger red (its attacks' marks: paint.DANGER) standing upright, in a glow of
-    red light round its ink outline (keep its size in step with src/shared/fight.ts SHIELD.heartRadius and heartY: its
-    bottom over the floor)."""
-    m = G.Model("Boss_Heart")
+def shield_heart(m, y=0.0):
+    """The shield's heart into m, its middle y up: a big puffy heart in the boss's danger red (its attacks' marks:
+    paint.DANGER) standing upright, in a glow of red light round its ink outline (keep its size in step with
+    src/shared/fight.ts SHIELD.heartRadius)."""
     ink = 0.07
     heart = G.puffy_mirrored(G.heart_outline(3.48, 3.18, soft=0.16, notch=0.08), 0.7)    # (a rounder tip)
     # (the glow from its ink's very rim: worked out on the heart as built, lying flat)
     glows = heart_aura_from_ink(heart, ink, HEART_AURA - ink)
     G.move(heart, (0, 0, 0), rot=(-90, 0, 0))
-    G.move(heart, (0, 0.17, 0))
+    G.move(heart, (0, y + 0.17, 0))
     m.add(heart, "glow_red", ink)
     # (its own material on the red: Glow's glow and shine washed it out to a pale pink)
-    m.parts[0] = (m.parts[0][0], "BossHeartRed")
+    m.parts[-2] = (m.parts[-2][0], "BossHeartRed")
     for glow in glows:
         G.move(glow, (0, 0, 0), rot=(-90, 0, 0))
-        G.move(glow, (0, 0.17, 0))
+        G.move(glow, (0, y + 0.17, 0))
         m.add(glow, "WallDanger")
+
+
+# --- the shield's hearts' stand (Boss_HeartTower): it stands on its origin, the heart in it.
+
+TOWER_DISH = 2.25        # the tower's dish top over the floor
+TOWER_HEART = TOWER_DISH + 1.65   # and the heart's middle
+# the stand, one lathe (out, up): a small foot, a straight neck, the dish (its side 0.42 deep, the claws coming out of
+# it), flat on top; its segments round
+TOWER_STAND = [(1.3, 0.0), (1.3, 0.2), (0.38, 0.5), (0.38, TOWER_DISH - 0.75), (1.0, TOWER_DISH - 0.42),
+              (1.0, TOWER_DISH), (0.0, TOWER_DISH)]
+TOWER_SEG = 16
+# its claws: each an arc of a circle (out from the axis, up from the floor: its centre; its radius; from and to,
+# degrees from straight out): starting level in the dish (its root's middle halfway down the dish's side), out of the
+# dish's side and up round the heart, the tip curling in over it; its segments along and round (6 round: smooth, they
+# read round); their thickness from root to tip; the ball on each tip: its radius, segments and rings
+CLAW_ARC = {"c": (0.6, TOWER_DISH + 2.06), "r": 2.3, "a": (-90, 78), "n": 14, "sides": 6, "thick": (0.18, 0.06)}
+CLAW_BALL = (0.2, 8, 4)
+# the red glow along their inner side: how far in it reaches
+CLAW_GLOW = 0.6
+# its heart's clip (TOWER_CLIP): one turn about the upright, steady, so it loops without a jump (60 degrees a second),
+# at the scene's frame rate (the rig's too, boss_rig.FPS: every clip is exported at it)
+TOWER_CLIP = "Spin"
+TOWER_SECONDS = 6
+CLIP_FPS = 32
+
+
+def claw_arc():
+    """The tower's claw: [(out, up)] along its arc, evenly spaced, and its radius at each."""
+    A = CLAW_ARC
+    pts, radii = [], []
+    for i in range(A["n"] + 1):
+        u = i / A["n"]
+        t = math.radians(A["a"][0] + (A["a"][1] - A["a"][0]) * u)
+        pts.append((A["c"][0] + A["r"] * math.cos(t), A["c"][1] + A["r"] * math.sin(t)))
+        radii.append(A["thick"][0] + (A["thick"][1] - A["thick"][0]) * u ** 1.5)
+    return pts, radii
+
+
+def claws(m, ink):
+    """The four black claws along claw_arc (no caps on their ends: one is in the dish, the other in its ball), a black
+    ball on each tip."""
+    pts, radii = claw_arc()
+    pts = [(0, up, out) for out, up in pts]
+    for k in range(4):
+        a = 45 + k * 90
+        claw = G.tube(pts, radii, CLAW_ARC["sides"], caps=False)
+        G.move(claw, (0, 0, 0), rot=(0, a, 0))
+        m.add(claw, BLACK, ink)
+        r, seg, rings = CLAW_BALL
+        ball = G.sphere(r, r, r, seg, rings)
+        G.move(ball, G.point(pts[-1], rot=(0, a, 0)))
+        m.add(ball, BLACK, 0.03)
+
+
+def claw_glows(m, ink):
+    """The red glow along each claw's inner side (towards its arc's centre), on the claw's own points (its edge
+    following the claw's bends), from the first out of the dish to its tip, from its ink's rim inwards
+    CLAW_GLOW, narrowing to nothing at both ends, in the claw's plane (as the heart's glow is in its)."""
+    pts, radii = claw_arc()
+    keep = [i for i, p in enumerate(pts) if p[0] > TOWER_STAND[-2][0]]      # (out past the dish's side)
+    pts, radii = pts[keep[0]:], radii[keep[0]:]
+    c = Vector(CLAW_ARC["c"])
+    # (the claw's sides: one of its flat faces is the inner one, in its plane, so the ink's edge there is nearer
+    # than its round radius)
+    flat = math.cos(math.pi / CLAW_ARC["sides"])
+    pairs = []
+    for i, (p, r) in enumerate(zip(pts, radii)):
+        p = Vector(p)
+        d = (c - p).normalized()
+        reach = CLAW_GLOW * max(0.0, math.sin(math.pi * i / (len(pts) - 1))) ** 0.5
+        a, b = p + d * (r + ink) * flat, p + d * ((r + ink) * flat + reach)
+        pairs.append(((0, a.y, a.x), (0, b.y, b.x)))
+    for k in range(4):
+        for glow in G.glow_strip(pairs, lambda f: (1, 0, 0), closed=False):
+            G.move(glow, (0, 0, 0), rot=(0, 45 + k * 90, 0))
+            m.add(glow, "WallDanger")
+
+
+def _turn(obj, seconds):
+    """Key obj turning once about the upright (Blender z) over a clip `seconds` long, linearly (a key every 45 degrees:
+    the export turns them into quaternions, which must not jump a half turn between keys; it gives each its own sign,
+    flipping one every half turn, which glTF's blend between keys takes the short way round; short steps keep an even
+    speed however a player blends them)."""
+    obj.rotation_mode = "XYZ"
+    for k in range(9):
+        obj.rotation_euler[2] = math.tau * k / 8
+        obj.keyframe_insert("rotation_euler", index=2, frame=CLIP_FPS * seconds * k / 8)
+    obj.rotation_euler[2] = 0.0
+    act = obj.animation_data.action
+    curves = getattr(act, "fcurves", None) or [c for layer in act.layers for strip in layer.strips
+                                               for bag in strip.channelbags for c in bag.fcurves]
+    for c in curves:
+        for key in c.keyframe_points:
+            key.interpolation = "LINEAR"             # (a steady turn, no easing at each key)
+
+
+def build_heart_tower(col):
+    """A heart tower: a small black stand (TOWER_STAND) with a flat dish on top, four slim black claws each a round arc
+    (CLAW_ARC) coming out of the dish's side, up round the heart and curling in over it, black balls on their tips, a
+    red glow along their inner sides (CLAW_GLOW). One model: the stand and claws its root, the heart its child,
+    turning about the upright (its clip, TOWER_CLIP)."""
+    import bpy
+    bpy.context.scene.render.fps = CLIP_FPS
+    bpy.context.scene.frame_start = 0
+    m = G.Model("Boss_HeartTower")
+    m.add(G.lathe(TOWER_STAND, TOWER_SEG, cap_bottom=False), BLACK, 0.06)
+    claws(m, 0.07)
+    claw_glows(m, 0.07)
+    root = m.build(col)
+    t = G.Model("Boss_HeartTower_Heart")
+    shield_heart(t)
+    obj = t.build(col, parent=root)
+    obj.location = (0, 0, TOWER_HEART)              # (Blender axes: z up) its middle over the dish
+    _turn(obj, TOWER_SECONDS)
+    obj.animation_data.action.name = TOWER_CLIP + "_Heart"
+    return root
+
+
+# --- what ties the panda to its shield's hearts: from each a straight red line of light (src/client/boss/heartLines.ts
+# stretches it from the heart to the panda)
+
+# the column of the walls of light's picture the line's cards read all along (its streaks, stretched over a line
+# metres long, would show as broad bands): a bright, steady one
+LINE_U = 52.5 / 128
+
+
+def build_heart_line(col):
+    """A heart's line of light, a metre long along +z from its origin (the code stretches it): two crossed cards of red
+    light (the heart's glow's walls of light, one even column of it: LINE_U), each strongest on its middle line, fading
+    out 0.3 either side: a narrow red glow seen from any side."""
+    m = G.Model("Boss_HeartLine")
+    for side in (1, -1):
+        for across, facing in (((side, 0, 0), (0, 1, 0)), ((0, side, 0), (1, 0, 0))):
+            pairs = [((0, 0, z), (across[0] * 0.3, across[1] * 0.3, z)) for z in (0.0, 1.0)]
+            for glow in G.glow_strip(pairs, lambda f, d=facing: d, closed=False):
+                uv = glow.loops.layers.uv.active
+                for f in glow.faces:
+                    for loop in f.loops:
+                        loop[uv].uv = (LINE_U, loop[uv].uv[1])
+                m.add(glow, "WallDanger")
     return m.build(col)
 
 
@@ -473,6 +619,8 @@ def build_aura(col):
 # the panda itself: its pieces joined into one mesh on a skeleton, with its clips (boss_rig.py); built and cleaned
 # there, piece by piece, and exported with its skeleton and clips
 RIGGED = ("Boss",)
+# models of a few parts moving in a clip of their own (keyed on the parts, merged into one clip)
+ANIMATED = {"Boss_HeartTower": TOWER_CLIP}
 
 
 MINION_KEYS = ((0.0, -0.93), (-0.81, 0.47), (0.81, 0.47))   # the trio's keys (x, z): one in front, two behind
@@ -495,4 +643,5 @@ def build_minion(col):
 
 def build_all(col):
     import boss_rig
-    return [boss_rig.build_megapaw(col), build_boss_heart(col), build_aura(col), build_minion(col)]
+    return [boss_rig.build_megapaw(col), build_aura(col), build_minion(col),
+            build_heart_tower(col), build_heart_line(col)]

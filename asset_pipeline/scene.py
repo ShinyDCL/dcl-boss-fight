@@ -99,7 +99,7 @@ def light(color, intensity, rng):
 hx, hy, hz = LOBBY
 for part in ("Plaza", "Static"):
     ent("lobby:" + part, LOBBY, **glb("Lobby_" + part))
-ent("lobby:Sky", LOBBY, **scenery("Lobby_Sky"))
+ent("lobby:Sky", LOBBY, **scenery("Clouds"))          # (the arena's clouds: one model for both)
 # the floaties: three groups, each bobbing on its own (src/client/world/motion.ts; models/lobby.py FLOAT_GROUPS)
 for g in range(3):
     ent("lobby:Floaties %d" % g, LOBBY, **scenery("Lobby_Floaties_%d" % g))
@@ -118,10 +118,10 @@ for kind, x, y, z, _ in LL.piano_keys():
     ent("lobby:Piano %s %d" % (kind.title(), i), (hx + x, hy + y, hz + z),
         **scenery("Lobby_Piano" + kind.title()))
 ent("lobby:Light", (hx, hy + 9, hz + 2), **light((1.0, 0.8, 0.95), 26000, 36))
-# the name on the lemon marquee over the launch pad (models/lobby.py: the marquee's front at z LAUNCH_Z + BACK - 0.8,
+# the name on the lemon marquee over the launch pad (models/lobby.py: the marquee's front at z LAUNCH_Z + BACK - 1.1,
 # 1.6 m tall from PILLAR_TOP + 0.2, 6.8 m wide, bulbs along its top and bottom edges): plain navy letters (lib/tex.py
 # INK2, the lighter ink), small enough to fit between the bulbs
-SIGN = {"z": 20.0 + 2.0 - 0.8, "y": 0.75 + 7.4 + 0.2 + 0.8, "size": 10}
+SIGN = {"z": 20.0 + 2.0 - 1.1, "y": 0.75 + 7.4 + 0.2 + 0.8, "size": 10}
 ent("lobby:Sign", (hx, hy + SIGN["y"], hz + SIGN["z"] - 0.03), **{"core::TextShape": {
     "text": "ARENA", "fontSize": SIGN["size"], "textWrapping": False, "textAlign": 4, "textColor": {"r": 0.227, "g": 0.122, "b": 0.478, "a": 1.0}}})
 
@@ -155,13 +155,18 @@ for i, (x, y, z, size, _, _) in enumerate(discos):
     ent("arena:Disco %d" % i, (ax + x, ay + y, az + z), scale=(r, r, r), **scenery("Arena_DiscoBall"), **HIDDEN)
 # the boss, a tile north of the floor's middle (BOSS_Z: src/shared/fight.ts BOSS.z): a root at the centre of its body (BOSS_Y above the keys at full size;
 # src/client/boss/boss.ts sizes it down by src/shared/fight.ts BOSS.scale, turns it and moves it), the panda on it (one rigged model, models/boss_rig.py: the code plays
-# its clips), the three hearts of its shield on their own (the code moves them)
+# its clips), the three hearts of its shield on their own, each on its stand (the code puts them; each heart turning:
+# its clip, models/boss.py TOWER_CLIP, looping)
 BOSS_Y = 9.0
 BOSS_Z = 4.8
 boss = ent("arena:Boss", (ax, ay + BOSS_Y, az + BOSS_Z), **HIDDEN)
 ent("arena:Boss Model", (0, 0, 0), parent=boss, **scenery("Boss"), **HIDDEN)
 for i in range(3):
-    ent("arena:Boss Heart %d" % i, (ax, ay - 20, az), **scenery("Boss_Heart"), **HIDDEN)
+    ent("arena:Boss Heart %d" % i, (ax, ay - 20, az), **scenery("Boss_HeartTower"), **HIDDEN,
+        **{"core::Animator": {"states": [{"clip": "Spin", "playing": True, "loop": True, "speed": 1, "weight": 1}]}})
+# from each heart a straight line of light to the panda (src/client/boss/heartLines.ts stretches it)
+for h in range(3):
+    ent("arena:Heart Line %d" % h, (ax, ay - 20, az), **scenery("Boss_HeartLine"), **HIDDEN)
 # its entrance: a glow standing round it on the floor (src/client/player/drop.ts shows it and turns it)
 ent("arena:Boss Aura", (ax, ay + 0.05, az + BOSS_Z), **scenery("Boss_Aura"), **HIDDEN)
 # its stage while the keyboard collapses, its spiral of light while it spins, its glitched copies (the code moves and
@@ -172,7 +177,7 @@ for i in range(3):
     copy = ent("arena:Copy %d" % i, (ax, ay - 20, az), **HIDDEN)
     ent("arena:Copy Model %d" % i, (0, 0, 0), parent=copy, **scenery("Boss"), **HIDDEN)
 ent("arena:Decor", ARENA, **scenery("Arena_Decor"), **HIDDEN)
-ent("arena:Clouds", ARENA, **scenery("Arena_Clouds"), **HIDDEN)
+ent("arena:Clouds", ARENA, **scenery("Clouds"), **HIDDEN)
 # the respawn cloud, off the floor's south edge and up over it (src/client/player/health.ts sends a knocked out player there)
 R = AL.RESPAWN
 ent("arena:Respawn", (ax, ay + R["up"], az - AL.HZ - R["off"]), **glb("Arena_Respawn"), **HIDDEN)

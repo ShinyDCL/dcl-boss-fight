@@ -25,7 +25,6 @@ DEFS = {
     "PolkaBubble": ("polka_bubble", 0.0, 0.5, None),
     "CheckerFloor": ("checker_floor", 0.0, 0.6, None),
     "Candy": ("stripes_candy", 0.0, 0.35, None),
-    "Grille": ("grille", 0.0, 0.7, None),
     "Eye": ("eye", 0.6, 0.25, None),
     "BossFace": ("boss_face", 0.6, 0.25, None),   # the boss's evil eyes and its belly heart (ATLAS)
     "Cloud": ("cloud", 0.0, 0.9, None),

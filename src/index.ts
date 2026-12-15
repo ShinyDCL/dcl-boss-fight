@@ -6,7 +6,8 @@ import { isServer } from '@dcl/sdk/network'
 
 import { setupAttackFx } from './client/boss/attackFx'
 import { setupBoss } from './client/boss/boss'
-import { setupHeartLinks } from './client/boss/heartLinks'
+import { setupHeartBars } from './client/boss/heartBars'
+import { setupHeartLines } from './client/boss/heartLines'
 import { setupHorde } from './client/boss/horde'
 import { setupTornado } from './client/boss/tornado'
 import { setupFloor } from './client/floor/floor'
@@ -73,7 +74,8 @@ export function main() {
   setupTornado()
   setupLaunchRings()
   setupLeaderboards()
-  setupHeartLinks()
+  setupHeartBars()
+  setupHeartLines()
   setupUi()
   setupMusic()
 }

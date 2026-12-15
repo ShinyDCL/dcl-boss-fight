@@ -42,8 +42,8 @@ const FLOOR = ARENA.y + 0.07
 const KEYS = [InputAction.IA_ACTION_3, InputAction.IA_ACTION_4, InputAction.IA_ACTION_5, InputAction.IA_ACTION_6]
 /** what a skill did, floating up: the damage in its skill's colour (by kind: pink, blue, green) and IMMUNE when the
  * boss took none (shielded, or its horde out: bright cyan, apart from the arena's pinks) */
-const DAMAGE_COLORS = [Color4.create(1, 0.15, 0.45, 1), Color4.create(0.15, 0.65, 1, 1), Color4.create(0.2, 1, 0.3, 1)]
-const IMMUNE = Color4.create(0.3, 0.9, 1, 1)
+const DAMAGE_COLORS = [Color4.create(1, 0.22, 0.6, 1), Color4.create(0.15, 0.65, 1, 1), Color4.create(0.2, 1, 0.3, 1)]
+const IMMUNE = Color4.create(0.3, 0.78, 1, 1)
 /** why a tap on a phone cast nothing (white) */
 const WHY = Color4.create(1, 1, 1, 1)
 /** a hit on the panda shows this far out in front of it (m, on the side the player looks from) and this high over the

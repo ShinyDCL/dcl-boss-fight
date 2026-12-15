@@ -1,11 +1,11 @@
 import { Animator, EasingFunction, engine, Entity, MeshRenderer, Transform, Tween, VisibilityComponent } from '@dcl/sdk/ecs'
-import { Color3, Color4, Quaternion, Vector2, Vector3 } from '@dcl/sdk/math'
+import { Color4, Quaternion, Vector2, Vector3 } from '@dcl/sdk/math'
 
 import { BOSS, CHASE, SHIELD, startPose } from '../../shared/fight'
 import { ARENA } from '../../shared/layout'
 import { Phase, isCombat } from '../../shared/schemas'
 import { arenaLoaded } from '../world/arenaLoader'
-import { attackLook } from './attackFx'
+import { DANGER, attackLook } from './attackFx'
 import { after, glowMaterial, setVisible } from '../util'
 import { confettiBurst, stopVictoryShower, victoryShower } from './confetti'
 import { currentPlace } from '../world/places'
@@ -20,8 +20,10 @@ import { bossHearts, boss, bossPose, party } from '../sync'
  * standing, it dances (its Jump); some attacks have their own move (src/client/boss/attackFx.ts attackLook: a dance on its
  * stage in the collapse, its spin, each slam from its start, standing straight while it glitches, gone and then at
  * once where it is back, never gliding there); beaten it spins its head, flings up its arms, swells and
- * bursts into confetti. Headphones-on puts an energy shield round it (a honeycomb
- * bubble) with three big hearts floating round the floor holding it up (src/client/boss/heartLinks.ts ties them to it).
+ * bursts into confetti. Headphones-on puts an energy shield round it (a bubble
+ * with a red honeycomb of light) with three big hearts round the floor holding it up, each held in claws on a stand (its heart turning: the
+ * model's own clip; src/client/boss/heartBars.ts shows their health, src/client/boss/heartLines.ts the line of
+ * light tying each to the panda).
  *
  * The pieces are the composite's (asset_pipeline/scene.py: arena:Boss, the panda on it, arena:Boss Heart i).
  */
@@ -52,12 +54,13 @@ let slamWave = -1
 /** the boss as drawn (glided after the synced pose); snapped there on a new party */
 const drawn = startPose()
 let snap = true
-const heartSpin = [0, 0, 0]
 /** when each heart came up (ms; its pop up: HEART_POP) */
 const heartUpAt = [0, 0, 0]
 /** a heart coming up pops up: grows from nothing past its size and settles back, over this long (ms) */
 const HEART_POP = 450
 let heartsShown = [false, false, false]
+/** each shown heart's middle (null: not shown), for src/client/boss/heartLines.ts */
+const heartMids: (Vector3 | null)[] = [null, null, null]
 
 function find(name: string) {
   return engine.getEntityOrNullByName(name)
@@ -103,14 +106,14 @@ function play(p: Parts, clip: string) {
   }
 }
 
-/** The headphones-on shield: an iridescent bubble with a honeycomb of light over it, round the panda. */
+/** The headphones-on shield: a bubble with a honeycomb of light round the panda, in the danger red of its hearts. */
 function shieldOf(root: Entity) {
   if (!shield) {
     shield = engine.addEntity()
     Transform.create(shield, { parent: root, scale: Vector3.create(19, 22, 19), position: Vector3.create(0, -0.5, 0) })
     MeshRenderer.setSphere(shield)
-    // (the honeycomb 3 times round and twice up: cells about 3 m across)
-    glowMaterial(shield, 'fx_shield.png', Color3.White(), 1.1, 0.5, Vector2.create(3, 2))
+    // (the picture 3 times round and once up: cells about 2 m across)
+    glowMaterial(shield, 'fx_shield.png', DANGER, 1.1, 0.5, Vector2.create(3, 1))
     VisibilityComponent.create(shield, { visible: false })
     Tween.setRotateContinuous(shield, Quaternion.fromEulerDegrees(0, 90, 0), 20)
   }
@@ -182,8 +185,8 @@ function popScale(ms: number) {
   return 1 + 2.7 * t * t * t + 1.7 * t * t
 }
 
-/** The shield's hearts: where the server put them, popping up, bobbing and spinning, popped ones gone. */
-function drawHearts(p: Parts, dt: number) {
+/** The shield's hearts' stands: on the floor where the server put them, popping up, popped ones gone. */
+function drawHearts(p: Parts) {
   const a = bossHearts()
   for (let i = 0; i < 3; i++) {
     const e = p.bossHearts[i]
@@ -191,16 +194,20 @@ function drawHearts(p: Parts, dt: number) {
     if (on && !heartsShown[i]) heartUpAt[i] = Date.now()
     heartsShown[i] = on
     setVisible(e, on)
+    heartMids[i] = null
     if (!on || !a) continue
     const s = popScale(Date.now() - heartUpAt[i])
-    heartSpin[i] = (heartSpin[i] + dt * 70) % 360
-    const bob = Math.sin(Date.now() / 420 + i * 2.1) * 0.35
     Transform.createOrReplace(e, {
-      position: Vector3.create(a.pts[i * 2], ARENA.y + SHIELD.heartY + bob, a.pts[i * 2 + 1]),
-      rotation: Quaternion.fromEulerDegrees(0, heartSpin[i], 0),
+      position: Vector3.create(a.pts[i * 2], ARENA.y, a.pts[i * 2 + 1]),
       scale: Vector3.create(s, s, s)
     })
+    heartMids[i] = Vector3.create(a.pts[i * 2], ARENA.y + SHIELD.heartUp * s, a.pts[i * 2 + 1])
   }
+}
+
+/** Each shown heart's middle (null: not shown). */
+export function heartMiddles() {
+  return heartMids
 }
 
 export function setupBoss() {
@@ -221,7 +228,7 @@ export function setupBoss() {
       else if (lastPhase === Phase.VICTORY) resetBoss(p)
       lastPhase = ph
     }
-    drawHearts(p, dt)
+    drawHearts(p)
     const sh = shieldOf(p.root)
     const look = attackLook()
     // (the bubble goes with the panda: not left standing where it glitched away)

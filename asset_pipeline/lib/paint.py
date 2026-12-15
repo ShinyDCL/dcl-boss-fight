@@ -23,6 +23,8 @@ SWATCHES = {
     "glow_pink": PINK, "glow_cyan": CYAN, "glow_lemon": LEMON, "glow_white": WHITE,
     # new colours go at the end: a cell's place is in every model's UVs (inserting one would change them all)
     "berry": BERRY, "glow_warm": WARM, "glow_red": DANGER,
+    # the speaker cabinets' front panels: the light lilac a quarter of the way to the big cabinets' lavender
+    "panel_lilac": LILAC * 0.75 + LAV * 0.25,
 }
 SW_SIZE, SW_CELL = 256, 16
 
@@ -44,14 +46,6 @@ def swatch_atlas():
 
 
 # --- model textures -------------------------------------------------------------------------------------------------
-def grille(size=256, bg=LAV, hole=INK2, n=12):
-    img = canvas(size, size, bg)
-    x, y = coords(size, size, 0, n, 0, n)
-    d = np.hypot(x % 1 - 0.5, y % 1 - 0.5) - 0.3
-    blend(img, cover(d, 0.03), hole)
-    return img
-
-
 def panda_eye(size=512):
     """The panda's eye, as the viewer sees it on its right-hand eye (the +x eye; the left one mirrors it): a plush
     toy's button eye, cute rather than wild: almost all big dark glossy pupil, a soft pink glow rising from its
@@ -200,7 +194,6 @@ def model_textures():
         "checker_floor": checker(512, BLUSH * 0.5 + BUBBLE * 0.5, WHITE, 2),
         "stripes_candy": stripes(256, [PINK, WHITE], 4, 45),
         "stripes_cyan": stripes(256, [CYAN, WHITE], 4, 45),
-        "grille": grille(256),
         "eye": panda_eye(),
         # the boss's evil eyes and its belly heart side by side (one material: mats.ATLAS)
         "boss_face": face_atlas(),
@@ -827,27 +820,25 @@ def heart_core(size=256):
     return img
 
 
-def rainbow(t):
-    """A pastel-candy rainbow, t in 0..1 (wraps)."""
-    stops = [PINK, PEACH, LEMON, MINT, SKY, LAV, BUBBLE, PINK]
-    t = (t % 1) * (len(stops) - 1)
-    i = np.floor(t).astype(int)
-    f = (t - i)[..., None]
-    a = np.array(stops)[np.clip(i, 0, len(stops) - 1)]
-    b = np.array(stops)[np.clip(i + 1, 0, len(stops) - 1)]
-    return a * (1 - f) + b * f
+# the shields' picture: hexagons across, rows down (once top to bottom on the bubble), and how many rows at each end
+# its lines fade out over
+SHIELD_CELLS = (6, 12)
+SHIELD_CAP = 2.0
 
 
-def shield(size=512):
-    """The headphones-on shield (a bubble round the panda): an energy shield, a faint iridescent film with a
-    honeycomb of bright white lines over it, each cell glowing a little towards its edges. Repeats both ways (the
-    film's colours too: they run once round across and once down, so the bubble shows no seam where it wraps)."""
-    img = canvas(size, size, WHITE, 0.16)
-    x, y = coords(size, size)
-    img[..., :3] = rainbow(x + y) * 0.55 + WHITE * 0.45
-    # pointy-top hexagons of radius 1: `n` across, `m` rows down (even, so it repeats), squashed a little to fit
-    n, m = 6, 6
-    a = math.sqrt(3) / 2                          # a cell's apothem
+def shield(w=512, h=1024):
+    """The shields (the headphones-on bubble round the panda, the players' Shield bubbles), in white and greys (the
+    scene tints each: src/client/boss/boss.ts shieldOf, src/client/player/shields.ts): an energy shield, a faint film a
+    little lighter and darker across, with a honeycomb of bright lines over it (pointy-top hexagons, SHIELD_CELLS
+    across and down), each cell glowing a little towards its edges. Repeats across; once down, top to bottom on the
+    bubble (twice as tall as wide, so its cells come out as even as they are drawn): towards its top and bottom
+    (SHIELD_CAP rows) the lines and the cells' glow fade out, so where they all meet at the bubble's poles they leave
+    no pinched star."""
+    n, m = SHIELD_CELLS
+    img = canvas(w, h, WHITE, 0.16)
+    x, y = coords(w, h)
+    img[..., :3] = (0.82 + 0.18 * np.cos(2 * np.pi * (x + y)))[..., None]
+    a = math.sqrt(3) / 2                          # a cell's apothem (its radius 1)
     X, Y = x * n * 2 * a, y * m * 1.5
     best = np.full_like(x, 9.0)
     for j in range(-1, m + 2):
@@ -855,9 +846,9 @@ def shield(size=512):
             dx, dy = X - (i + 0.5 * (j % 2)) * 2 * a, Y - j * 1.5
             d = np.maximum(np.abs(dx), np.maximum(np.abs(dx / 2 + dy * a), np.abs(-dx / 2 + dy * a))) / a
             best = np.minimum(best, d)
-    edge = cover(np.abs(best - 1) - 0.03, 0.025)
-    img[..., 3] = np.maximum(img[..., 3], np.clip((best - 0.55) / 0.45, 0, 1) ** 2 * 0.4)
-    blend(img, edge, WHITE, 0.95)
+    cap = np.clip(np.minimum(y, 1 - y) * m / SHIELD_CAP, 0, 1) ** 1.5      # 0 at the poles, 1 away from them
+    img[..., 3] = np.maximum(img[..., 3], np.clip((best - 0.55) / 0.45, 0, 1) ** 2 * 0.4 * cap)
+    blend(img, cover(np.abs(best - 1) - 0.03, 0.025) * cap, WHITE, 0.95)
     return img
 
 

@@ -50,7 +50,7 @@ const FALL = { x: ARENA.x + 2.4, z: ARENA.z - 16.8, bottom: ARENA.y + 14, height
 const LINES = { panels: 12, radius: 5.4, tile: 16, speed: 3 }
 /** the panels' colours, round the fall (the scene's candy colours: pink, cyan, lemon, lilac, mint, bubblegum) */
 const LINE_COLORS = [
-  Color3.fromHexString('#ff3ea5'), Color3.fromHexString('#35e3ff'), Color3.fromHexString('#ffe94a'),
+  Color3.fromHexString('#ff3ea5'), Color3.fromHexString('#36c3ff'), Color3.fromHexString('#ffe94a'),
   Color3.fromHexString('#b28cff'), Color3.fromHexString('#7dffc9'), Color3.fromHexString('#ff8fd0')
 ]
 const FLASH_IN_MS = 350

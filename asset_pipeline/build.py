@@ -53,25 +53,43 @@ def triangles(obj):
     return n
 
 
-def lay_out(objs, gap=3.0, row_gap=12.0):
-    """Stand the pieces side by side along x (Blender axes), each collection's on a row of its own, the rows one
-    behind another (+y) in the order the collections come."""
-    rows = {}
+def bounds(obj):
+    """The world-space box (lo, hi) round obj's meshes, its children's included (a rigged model's are its children)."""
+    pts = [o.matrix_world @ Vector(c) for o in [obj] + list(obj.children_recursive) if o.type == "MESH"
+           for c in o.bound_box]
+    return (Vector([min(p[i] for p in pts) for i in range(3)]), Vector([max(p[i] for p in pts) for i in range(3)]))
+
+
+def lay_out(objs, gap=2.0, row_gap=3.0, group_gap=8.0, width=90.0):
+    """Stand the pieces side by side along x (Blender axes), each on the ground (z 0) and centred on its row's line,
+    each collection's on rows of its own (a new row once one is `width` long), the rows one behind another (+y) in
+    the order the collections come, each group's (lobby, arena, boss) group_gap behind the last's."""
+    bpy.context.view_layer.update()      # (children placed since: their world matrices, which bounds reads, brought up to date)
+    rows = []
     for obj in objs:
-        rows.setdefault(obj.users_collection[0].name, []).append(obj)
-    y = 0.0
-    for row in rows.values():
-        x = 0.0
-        depth = 0.0
-        for obj in row:
-            pts = [obj.matrix_world @ Vector(c) for c in obj.bound_box]
-            lo, hi = min(p.x for p in pts), max(p.x for p in pts)
-            ylo, yhi = min(p.y for p in pts), max(p.y for p in pts)
-            obj.location.x += x - lo
-            obj.location.y += y - ylo
-            x += hi - lo + gap
-            depth = max(depth, yhi - ylo)
-        y += depth + row_gap
+        sub = obj.users_collection[0]
+        group = next(c.name for c in bpy.data.collections if sub.name in c.children or c == sub)
+        if not rows or rows[-1][0] != sub.name:
+            rows.append((sub.name, group, []))
+        rows[-1][2].append((obj, bounds(obj)))
+    y, last_group = 0.0, None
+    for _name, group, row in rows:
+        if last_group is not None:
+            y += group_gap if group != last_group else 0.0
+        last_group = group
+        lines, x = [[]], 0.0                      # (the row wrapped into lines no wider than width)
+        for obj, (lo, hi) in row:
+            if lines[-1] and x + hi.x - lo.x > width:
+                lines.append([])
+                x = 0.0
+            lines[-1].append((obj, lo, hi, x))
+            x += hi.x - lo.x + gap
+        for line in lines:
+            depth = max(hi.y - lo.y for _o, lo, hi, _x in line)
+            mid = y + depth / 2
+            for obj, lo, hi, x in line:
+                obj.location += Vector((x - lo.x, mid - (lo.y + hi.y) / 2, -lo.z))
+            y += depth + row_gap
 
 
 def save_library(names):
@@ -83,6 +101,8 @@ def save_library(names):
         bpy.data.collections.remove(c)
     for me in list(bpy.data.meshes):
         bpy.data.meshes.remove(me)
+    for act in list(bpy.data.actions):           # (the models' clips: built again with the library, same names)
+        bpy.data.actions.remove(act)
     pieces = []
     for g in names:
         col = bpy.data.collections.new(g)
@@ -113,6 +133,7 @@ def main():
         grounded = set(getattr(importlib.import_module(name), "GROUNDED", ()))
         inside = set(getattr(importlib.import_module(name), "SEEN_FROM_INSIDE", ()))
         rigged = set(getattr(importlib.import_module(name), "RIGGED", ()))
+        animated = dict(getattr(importlib.import_module(name), "ANIMATED", {}))
         for obj in fn(col):
             if obj.parent is not None:
                 continue
@@ -124,6 +145,23 @@ def main():
                 tri = triangles(obj)
                 total += tri
                 print("MODEL %-22s %7d tris %6.0f KB (rigged, %d clips)"
+                      % (obj.name, tri, os.path.getsize(path) / 1024, X.clip_count(path)))
+                continue
+            if obj.name in animated:
+                # parts moving in a clip: each part checked (and cleaned) on its own, exported with the clip
+                for part in [obj] + list(obj.children_recursive):
+                    checked, wrong, opened = C.check_normals(part)
+                    before, after = C.strip_hidden(part)
+                    print("CLEAN %-22s %7d -> %7d tris (hidden faces gone); normals: %d closed pieces, %d wrong, %d open"
+                          % (part.name, before, after, checked, len(wrong), opened))
+                    for mat, faces in wrong:
+                        print("  WRONG NORMALS %s: a %s piece of %d faces points inwards" % (part.name, mat, faces))
+                path = os.path.join(MODELS, obj.name + ".glb")
+                X.export_glb(obj, path, merged=animated[obj.name])
+                X.externalize(path, TEXTURES, written)
+                tri = triangles(obj)
+                total += tri
+                print("MODEL %-22s %7d tris %6.0f KB (%d clips)"
                       % (obj.name, tri, os.path.getsize(path) / 1024, X.clip_count(path)))
                 continue
             checked, wrong, opened = C.check_normals(obj)
