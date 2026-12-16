@@ -6,8 +6,9 @@ import { Quaternion, Vector3 } from '@dcl/sdk/math'
  * disco balls turn, and the floaties (puffy hearts, stars, notes, and the lobby's heart balloons on strings) bob up and down in three groups out of step.
  *
  * All with plain tweens, which every client draws smoothly on its own: the spins are continuous, the bobbing is one
- * up-or-down tween at a time, the next started on a timer when it should have ended (TweenSequence loops do not
- * play on mobile, and tweenSystem.tweenCompleted() can miss an end: the renderer's state from the last leg still reads
+ * up-or-down tween at a time, the next started on a timer when it should have ended (on phones a TweenSequence loop
+ * is stepped from the scene too, by the SDK, a leg at a time on the renderer's word that the last one ended, and
+ * tweenSystem.tweenCompleted() can miss an end: the renderer's state from the last leg still reads
  * completed when the next one starts, so it never reports that one).
  * Entities by name: asset_pipeline/scene.py.
  */

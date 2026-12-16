@@ -32,6 +32,7 @@ import { setupPlaces } from './client/world/places'
 import { setupRaidAvatars } from './client/world/raidAvatars'
 import { setupSky } from './client/world/sky'
 import { startServer } from './server/server'
+import { installWriteGuard } from './server/writeGuard'
 import { setupUi } from './ui'
 
 /**
@@ -45,6 +46,7 @@ import { setupUi } from './ui'
  */
 export function main() {
   if (isServer()) {
+    installWriteGuard()
     startServer()
     return
   }

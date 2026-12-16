@@ -1,12 +1,11 @@
 import { engine, Schemas } from '@dcl/sdk/ecs'
-import { isServer } from '@dcl/sdk/network'
-import { AUTH_SERVER_PEER_ID } from '@dcl/sdk/network/message-bus-sync'
 
 /**
  * Synced, server-written state, split by how often it changes: the party on phase changes, the boss on every hit,
  * where the boss stands a few times a second while it moves, the shield's hearts while it is up, the boss's attack as it
  * goes, the horde while it runs, the heartbeat every 2 s, one member per player in the party, the leaderboards after a
  * fight.
+ * Only the server writes them: clients' changes are refused (server/writeGuard.ts).
  * Reached by a static import from index.ts: defineComponent must run before the engine seals.
  */
 
@@ -171,18 +170,3 @@ export const SYNC = {
 }
 /** raid r's sync id of one of its singletons (`id`: SYNC's) */
 export const raidSync = (id: number, r: number) => id + 10 * r
-
-if (isServer()) {
-  const serverOnly = (value: { senderAddress: string }) =>
-    value.senderAddress.toLowerCase() === AUTH_SERVER_PEER_ID.toLowerCase()
-  Party.validateBeforeChange(serverOnly)
-  Heartbeat.validateBeforeChange(serverOnly)
-  Member.validateBeforeChange(serverOnly)
-  Boss.validateBeforeChange(serverOnly)
-  BossPose.validateBeforeChange(serverOnly)
-  BossHearts.validateBeforeChange(serverOnly)
-  BossAttack.validateBeforeChange(serverOnly)
-  Horde.validateBeforeChange(serverOnly)
-  Tornadoes.validateBeforeChange(serverOnly)
-  Leaderboards.validateBeforeChange(serverOnly)
-}

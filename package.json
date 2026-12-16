@@ -10,8 +10,8 @@
     "server-logs": "sdk-commands scene-insights tail"
   },
   "devDependencies": {
-    "@dcl/js-runtime": "7.34.1-45870774320.commit-456d0c1",
-    "@dcl/sdk": "7.34.1-45870774320.commit-456d0c1"
+    "@dcl/js-runtime": "7.35.3-48341367691.commit-e30c709",
+    "@dcl/sdk": "7.35.3-48341367691.commit-e30c709"
   },
   "engines": {
     "node": ">=16.0.0",

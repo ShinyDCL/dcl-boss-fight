@@ -27,7 +27,7 @@ const spot = (p: Vector3) => Vector3.create(p.x, p.y + VIEW.up, p.z - VIEW.back)
 function makeCamera(p: Vector3) {
   const e = engine.addEntity()
   Transform.create(e, { position: spot(p), rotation: ROTATION })
-  // (fov set, though a phone keeps its own: a camera without one takes on the last one's lens)
+  // (fov set: a camera without one takes on the last one's lens; phone apps from before December 2026 keep their own)
   VirtualCamera.create(e, { fov: 60, defaultTransition: { transitionMode: VirtualCamera.Transition.Time(VIEW.blend) } })
   return e
 }
