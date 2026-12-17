@@ -1,6 +1,8 @@
 // Stands in for what src/client/player/skills.ts and quickTarget.ts read of the rest of the client (sync, places, util,
 // health, skillFx, the hit texts' HUD driver): one plain object the simulation sets, and what they asked for recorded.
+// (The sync stand-ins typed as the real ones, the fields these modules don't read filled in.)
 import { Vector3 } from '@dcl/sdk/math'
+import type * as Sync from '@src/client/sync'
 
 export const game = {
   place: 'arena' as 'lobby' | 'arena',
@@ -16,10 +18,11 @@ export const game = {
 }
 // sync
 export const local = { address: '0xme' }
-export const bossPose = () => ({ ...game.pose, face: 0, walking: false, target: '' })
-export const boss = () => game.boss
-export const bossHearts = () => game.hearts
-export const ofShownRaid = (_all: unknown) => game.horde
+export const bossPose: typeof Sync.bossPose = () => ({ ...game.pose, face: 0, walking: false, target: '' })
+export const boss: typeof Sync.boss = () =>
+  game.boss && { raid: 0, hp: 1, maxHp: 1, pushAt: 0, pushX: 0, pushZ: 0, ...game.boss }
+export const bossHearts: typeof Sync.bossHearts = () => game.hearts && { raid: 0, ...game.hearts }
+export const horde: typeof Sync.horde = () => game.horde && { raid: 0, ...game.horde }
 // world/places
 export const currentPlace = () => game.place
 // util

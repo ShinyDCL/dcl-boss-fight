@@ -6,6 +6,7 @@ import { Color3, Color4, Quaternion, Vector3 } from '@dcl/sdk/math'
 
 import { SKILLS } from '../../shared/fight'
 import { ARENA } from '../../shared/layout'
+import { smoothstep } from '../../shared/util'
 import { AWAY, MODELS, TEXTURES, after, glowMaterial } from '../util'
 
 /**
@@ -98,7 +99,6 @@ function piece(look: Look, t0: number, dur: number, step: (k: number) => Partial
   live.push({ e, look, t0, dur, alpha: 0, step })
 }
 
-const smooth = (k: number) => k * k * (3 - 2 * k)
 const out = (k: number) => 1 - (1 - k) * (1 - k)
 const flat = (x: number, z: number, lift: number, size: number, turn = 0) => ({
   position: Vector3.create(x, FLOOR + lift, z),
@@ -111,7 +111,7 @@ const flat = (x: number, z: number, lift: number, size: number, turn = 0) => ({
 const bolt = (uvs: number[], t0: number, dur: number, x: number, z: number, h: number, way = 1, dim = 0.2, glow = 1.1) =>
   piece({ tex: SKILL_FX.file, uvs, color: PLAIN, glow }, t0, dur, (k) => ({
     position: Vector3.create(x, FLOOR + h / 2, z), scale: Vector3.create((way * h) / 2, h, 1),
-    alpha: (Math.floor(k * 7) % 2 === 0 ? 1 : dim) * (k < 0.6 ? 1 : 1 - smooth((k - 0.6) / 0.4))
+    alpha: (Math.floor(k * 7) % 2 === 0 ? 1 : dim) * (k < 0.6 ? 1 : 1 - smoothstep((k - 0.6) / 0.4))
   }), BillboardMode.BM_Y)
 
 /** A skill (its SKILLS index; an aimed one) at (x, z), cast now: its impact as it lands. */
@@ -128,7 +128,7 @@ export function skillFx(kind: number, x: number, z: number) {
 function shockwave(x: number, z: number, r: number, land: number) {
   piece({ tex: SKILL_FX.file, uvs: UV.burst, color: PLAIN, glow: 1.1 }, land, 450, (k) => ({
     position: Vector3.create(x, FLOOR + 2.5, z), scale: Vector3.scale(Vector3.One(), 10 * Math.min(1, k / 0.18)),
-    alpha: k < 0.18 ? 1 : 1 - smooth((k - 0.18) / 0.82)
+    alpha: k < 0.18 ? 1 : 1 - smoothstep((k - 0.18) / 0.82)
   }), BillboardMode.BM_ALL)
   piece(SHOCK(PINK, 1.1), land, 650, (k) => ({
     ...flat(x, z, 0.1, r * 2 * (0.4 + 0.85 * out(k))), alpha: (1 - k) ** 1.5
@@ -137,7 +137,7 @@ function shockwave(x: number, z: number, r: number, land: number) {
     ...flat(x, z, 0.12, r * 2 * (0.3 + 0.7 * out(k))), alpha: (1 - k) ** 1.5 * 0.8
   }))
   piece({ tex: SKILL_FX.file, uvs: UV.burst, color: PLAIN, glow: 0.9 }, land, 500, (k) => ({
-    ...flat(x, z, 0.08, r * 2 * (0.9 + 0.5 * out(k)), 40 * k), alpha: 1 - smooth(k)
+    ...flat(x, z, 0.08, r * 2 * (0.9 + 0.5 * out(k)), 40 * k), alpha: 1 - smoothstep(k)
   }))
   for (let i = 0; i < 5; i++) {
     const a = (i / 5 + Math.random() * 0.12) * Math.PI * 2
@@ -301,7 +301,7 @@ export function setupSkillFx() {
       const s = sprouts[i]
       if (now < s.t0) continue
       const k = Math.min(1, (now - s.t0) / SPIKES.life)
-      const g = k < 0.25 ? out(k / 0.25) : k < 0.6 ? 1 : 1 - smooth((k - 0.6) / 0.4)
+      const g = k < 0.25 ? out(k / 0.25) : k < 0.6 ? 1 : 1 - smoothstep((k - 0.6) / 0.4)
       const t = Transform.getMutable(s.e)
       t.scale = s.scale
       t.position = Vector3.create(s.x, FLOOR - s.top * (1 - g), s.z)

@@ -62,7 +62,8 @@ async function until(cond: () => boolean, maxMs: number, label: string) {
   }
   return Math.round(t)
 }
-const same = (a: any, b: any) => a.r === b.r && a.g === b.g && a.b === b.b
+type Rgb = { r: number; g: number; b: number }
+const same = (a: Rgb, b: Rgb) => a.r === b.r && a.g === b.g && a.b === b.b
 
 // the player: on the launch pad or by it
 const ON_PAD = Vector3.create(LAUNCH_PAD.x, LAUNCH_PAD.top, LAUNCH_PAD.z)
@@ -74,7 +75,7 @@ const NAMES = ['Megapawsome', 'xX_KeyMasher_Xx', 'Bo', 'Stephanie_Long_Name', 'R
 function members(n: number) {
   return NAMES.slice(0, n).map((name, i) => ({
     name, address: i === 1 ? '0xme' : '0x' + i, hp: [100, 35, 0, 80, 100, 60, 100, 10, 100][i], outUntil: i === 2 ? Date.now() + 5000 : 0,
-    damage: [12840, 9020, 455, 23000, 7, 1500, 300, 99999, 64][i], raid: 0
+    damage: [12840, 9020, 455, 23000, 7, 1500, 300, 99999, 64][i], raid: 0, shieldUntil: 0
   }))
 }
 
@@ -249,7 +250,7 @@ async function main() {
   game.dropping = false
   game.party.phase = Phase.P1
   game.party.fightStartedAt = Date.now()
-  game.boss = { hp: 3000, maxHp: 3000, shielded: false, immune: false }
+  game.boss = { raid: 0, hp: 3000, maxHp: 3000, shielded: false, immune: false, pushAt: 0, pushX: 0, pushZ: 0 }
   game.inFight = true
   await frame()
   ok(!help.hidden, 'help button back after the drop')
@@ -271,7 +272,7 @@ async function main() {
   await frame()
   ok(same(fight.fillColor, LILAC), 'immune: lilac')
   // the horde: under the boss's panel
-  game.horde = { active: true, alive: Array.from({ length: 16 }, (_, i) => i >= 4) }
+  game.horde = { raid: 0, active: true, xs: Array(16).fill(0), zs: Array(16).fill(0), alive: Array.from({ length: 16 }, (_, i) => i >= 4) }
   await until(() => horde.opacity === 1, 2000, 'horde panel fades in')
   ok(horde.count === '4 / 16 DESTROYED' && horde.left === '75%' && same(horde.color, DANGER), 'horde panel', horde.count, horde.left)
   ok(horde.top === F.top + 84 + 6, 'horde panel under the boss panel, top', horde.top)
@@ -292,7 +293,7 @@ async function main() {
   const shownFor = await until(() => announce.hidden, 6000, 'announcement goes')
   console.log(`  announcement shown ${Math.round(shownFor + 100 + 300)} ms or so in all`)
   game.horde = null
-  game.hearts = { active: true, hp: [100, 0, 50], maxHp: 100 }
+  game.hearts = { raid: 0, active: true, hp: [100, 0, 50], maxHp: 100, pts: [] }
   await step(100)
   ok(horde.title === 'THE HEARTS' && horde.count === '1 / 3 DESTROYED' && horde.left === '50%' && same(horde.color, PINK), 'hearts panel', horde.count, horde.left)
   game.hearts = null

@@ -117,7 +117,7 @@ function inRaidOf(address: string, fn: () => void) {
 }
 
 function phase() {
-  return Party.get(raid.partyEnt).phase as Phase
+  return Party.get(raid.partyEnt).phase
 }
 
 function setPhase(p: Phase) {
@@ -493,7 +493,7 @@ function tick(t: number, dt: number) {
 /** How the raid being run is doing, for the log (nothing while it is idle). */
 function logStatus(t: number) {
   const party = Party.get(raid.partyEnt)
-  const ph = party.phase as Phase
+  const ph = party.phase
   if (ph === Phase.IDLE) return
   const fight = isCombat(ph) ? ['fight', Math.round((t - party.fightStartedAt) / 1000) + ' s', 'boss at',
     Math.round(bossShare() * 100) + '%'] : []

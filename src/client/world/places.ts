@@ -21,7 +21,8 @@ import { hash } from '../util'
  * - stepping onto the launch pad's top step asks to join. The first to join starts a countdown; a queued player waits on
  *   the launch pad (stepping off it for a moment leaves the queue) while the arena loads (arenaLoader.ts)
  * - when the countdown runs out, everyone in the party drops into the arena: a flash, then a fall through the sky
- *   onto the floor (drop.ts); players joining during the fight drop straight in
+ *   onto the floor (drop.ts); one whose arena is still loading then drops in as soon as it is ready (joining is only
+ *   open before the fight: shared/schemas.ts canJoin)
  * - the LEAVE button on the party panel (src/ui/panels/PartyPanel.tsx: leaveArena) leaves the party and returns to the
  *   lobby's spawn; when the fight ends the party is emptied, and everyone still in the arena returns too. Back in the
  *   lobby, the arena is unloaded again

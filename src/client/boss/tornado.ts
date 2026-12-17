@@ -7,6 +7,7 @@ import { Color3, Quaternion, Vector3 } from '@dcl/sdk/math'
 import { ARENA } from '../../shared/layout'
 import { Tornadoes as TornadoesC } from '../../shared/schemas'
 import { TORNADO, Tornadoes, tornadoAt, tornadoRadius, tornadoSize } from '../../shared/tornado'
+import { smoothstep } from '../../shared/util'
 import { arenaLoaded, onArenaLoad, onArenaUnload } from '../world/arenaLoader'
 import { currentPlace } from '../world/places'
 import { ofShownRaid, serverNow } from '../sync'
@@ -117,7 +118,7 @@ function fadeSmoke(dt: number, me: Vector3 | undefined) {
     t.position = AWAY
     return
   }
-  const e = k * k * (3 - 2 * k)
+  const e = smoothstep(k)
   if (me) t.position = Vector3.create(me.x, me.y + SMOKE_Y, me.z)
   const s = SMOKE_SIZE * (SMOKE_FADE.small + (1 - SMOKE_FADE.small) * e)
   t.scale = Vector3.create(s, s, s)

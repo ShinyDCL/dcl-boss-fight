@@ -46,7 +46,8 @@ async function step(ms: number) {
 const KEY = [InputAction.IA_ACTION_3, InputAction.IA_ACTION_4, InputAction.IA_ACTION_5, InputAction.IA_ACTION_6]
 const CLICK = InputAction.IA_POINTER
 const casts = () => sent.filter((m) => m.name === 'skill')
-const same = (a: any, b: any) => a.r === b.r && a.g === b.g && a.b === b.b
+type Rgb = { r: number; g: number; b: number }
+const same = (a: Rgb, b: Rgb) => a.r === b.r && a.g === b.g && a.b === b.b
 function lock(on: boolean) {
   PointerLock.createOrReplace(engine.CameraEntity, { isPointerLocked: on })
 }
@@ -276,7 +277,7 @@ async function phone(me: Vector3) {
   Transform.createOrReplace(engine.CameraEntity, {
     position: camAt, rotation: Quaternion.fromLookAt(camAt, Vector3.create(me.x, me.y, me.z + 3))
   })
-  UiCanvasInformation.createOrReplace(engine.RootEntity, { devicePixelRatio: 1, width: 1600, height: 720, interactableArea: undefined as any })
+  UiCanvasInformation.createOrReplace(engine.RootEntity, { devicePixelRatio: 1, width: 1600, height: 720, interactableArea: undefined })
   const at = (dx: number, dz: number) => ({ x: me.x + dx, z: me.z + dz })
   const last = () => casts()[casts().length - 1]?.data
   const floats = () => game.floats.map((f) => f.text)
@@ -296,7 +297,7 @@ async function phone(me: Vector3) {
   await frame([], 0)
   ok(casts().length === n + 1 && last().kind === 0, 'one tap, one cast', casts().length - n)
   ok(near(last(), game.pose), 'right on the boss', last().x - me.x, last().z - me.z)
-  ok(skillHitsBoss(SKILLS[0], last().x, last().z, { ...game.pose, face: 0 } as any), 'the server would count it a hit')
+  ok(skillHitsBoss(SKILLS[0], last().x, last().z, { ...game.pose, face: 0 }), 'the server would count it a hit')
   ok(aimingSkill() === -1 && castCount() === 1, 'never left aiming; counted as a cast (the guide ends)')
   ok(!marker() && game.fx.length === 1, 'its effect shows at once, no circle (a quick cast)')
   await frame()

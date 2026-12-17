@@ -15,12 +15,13 @@ export function setupSign() {
   const found = engine.getEntityOrNullByName('lobby:Sign')
   if (!found) return
   const sign = found
-  // (removed by itself, not by its name: the deployed build's minifying drops functions' names)
-  function signSystem() {
-    if (!deviceKnown()) return
+  // (one system for good, idle once written: a system added or removed while the others run shifts the engine's list
+  // of them, and one of them misses that frame)
+  let written = false
+  engine.addSystem(function signSystem() {
+    if (written || !deviceKnown()) return
+    written = true
     const ts = TextShape.getMutable(sign)
     ts.text = onPhone() ? `<b>${ts.text}</b>` : `<cspace=${BOLD_SPACING}em><b>${ts.text}</b></cspace>`
-    engine.removeSystem(signSystem)
-  }
-  engine.addSystem(signSystem)
+  })
 }

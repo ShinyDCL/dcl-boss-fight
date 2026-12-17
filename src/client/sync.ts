@@ -4,7 +4,7 @@ import { getPlayer } from '@dcl/sdk/players'
 
 import { BossPose as Pose, startPose } from '../shared/fight'
 import { room } from '../shared/messages'
-import { BossHearts, Boss, BossPose, Heartbeat, Member, Party, Phase, canJoin } from '../shared/schemas'
+import { BossHearts, Boss, BossPose, Heartbeat, Horde, Member, Party, Phase, canJoin } from '../shared/schemas'
 
 /**
  * What the client knows of the server: who the local player is, whether the server is awake (its heartbeat), and
@@ -97,7 +97,7 @@ export function party() {
 }
 
 export function partyPhase(): Phase {
-  return (party()?.phase ?? Phase.IDLE) as Phase
+  return party()?.phase ?? Phase.IDLE
 }
 
 /** The party's players (the shown raid's members). */
@@ -142,4 +142,8 @@ export function bossPose(): Pose & { walking: boolean; target: string } {
 
 export function bossHearts() {
   return ofShownRaid(engine.getEntitiesWith(BossHearts))
+}
+
+export function horde() {
+  return ofShownRaid(engine.getEntitiesWith(Horde))
 }

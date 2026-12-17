@@ -54,7 +54,7 @@ export const TIMING = {
 /** A raid's party (sync id raidSync(SYNC.party, raid)). */
 export const Party = engine.defineComponent('boss::Party', {
   raid: Schemas.Int,
-  phase: Schemas.Int,
+  phase: Schemas.EnumNumber<Phase>(Phase, Phase.IDLE),
   /** server time the phase began (Int64: Date.now() is 13 digits) */
   phaseStartedAt: Schemas.Int64,
   /** counts up with every countdown (across every raid), so clients can tell one party from the next */

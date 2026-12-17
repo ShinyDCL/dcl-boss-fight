@@ -3,6 +3,7 @@ import { Color4, Quaternion, Vector3 } from '@dcl/sdk/math'
 
 import { BOARDS, LOBBY } from '../../shared/layout'
 import { Leaderboards } from '../../shared/schemas'
+import { minSec } from '../../shared/util'
 
 /**
  * The lobby's leaderboards (shared/schemas.ts Leaderboards, kept by the server) written on the two boards' screens
@@ -20,14 +21,8 @@ const OUTLINE = { r: 0.14, g: 0.08, b: 0.32 }
 /** where the text stands out from the board's centre (its screen's face, a little in front of it) */
 const FACE_Z = -0.2 - 0.12 - 0.04
 
-/** a fight's time as m:ss */
-function time(ms: number) {
-  const s = Math.floor(ms / 1000)
-  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`
-}
-
 const SHOWN = [
-  { title: 'FASTEST WIN', rows: (b: Board) => b.fastest, value: time },
+  { title: 'FASTEST WIN', rows: (b: Board) => b.fastest, value: minSec },
   { title: 'MOST KNOCKED OUT', rows: (b: Board) => b.knockouts, value: (n: number) => String(n) }
 ]
 type Rows = readonly { readonly name: string; readonly value: number }[]
@@ -68,14 +63,15 @@ export function setupLeaderboards() {
 
   let shown = ''
   engine.addSystem(function leaderboardsSystem() {
-    let b: Board | null = null
-    for (const [, lb] of engine.getEntitiesWith(Leaderboards)) b = lb
-    if (!b) return
+    let found: Board | null = null
+    for (const [, lb] of engine.getEntitiesWith(Leaderboards)) found = lb
+    if (!found) return
+    const b = found
     const key = JSON.stringify(b)
     if (key === shown) return
     shown = key
     SHOWN.forEach((s, i) => {
-      const rows = s.rows(b!)
+      const rows = s.rows(b)
       TextShape.getMutable(columns[i].names).text = rows.length
         ? rows.map((r, k) => `${k + 1}. ${r.name}`).join('\n')
         : 'No one yet'

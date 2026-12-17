@@ -9,6 +9,7 @@ import { BOSS, FIGHT_TIMING, TEXT } from '../../shared/fight'
 import { ARENA } from '../../shared/layout'
 import { room } from '../../shared/messages'
 import { Phase } from '../../shared/schemas'
+import { smoothstep } from '../../shared/util'
 import { state as flash } from '../../ui/Flash'
 import { state as letterbox } from '../../ui/Letterbox'
 import { showAnnounce } from '../../ui/drivers/fightHud'
@@ -178,7 +179,7 @@ function flashAfter(now: number) {
     return
   }
   const k = Math.min(1, (now - Math.max(movedAt + FLASH_HOLD_MS, fallingAt)) / FLASH_OUT_MS)
-  const e = k * k * (3 - 2 * k)
+  const e = smoothstep(k)
   setFlash(FLASH.warm, 1 - e)
 }
 

@@ -71,8 +71,8 @@ function parts(): Parts | null {
   if (P) return P
   const root = find('arena:Boss')
   const model = find('arena:Boss Model')
-  const heartEnts = [find('arena:Boss Heart 0'), find('arena:Boss Heart 1'), find('arena:Boss Heart 2')]
-  if (!root || !model || heartEnts.some((e) => !e)) {
+  const heartEnts = [find('arena:Boss Heart 0'), find('arena:Boss Heart 1'), find('arena:Boss Heart 2')].filter((e) => e !== null)
+  if (!root || !model || heartEnts.length < 3) {
     console.error('[scene] boss entities missing from main.composite')
     return null
   }
@@ -81,7 +81,7 @@ function parts(): Parts | null {
       clip, playing: false, loop: !ONCE.includes(clip), speed: clip === 'Walk' ? WALK_SPEED : 1, weight: 1
     }))
   })
-  P = { root, model, bossHearts: heartEnts as Entity[] }
+  P = { root, model, bossHearts: heartEnts }
   return P
 }
 
@@ -211,7 +211,7 @@ export function setupBoss() {
     const p = parts()
     if (!p) return
     const pt = party()
-    const ph = (pt?.phase ?? Phase.IDLE) as Phase
+    const ph = pt?.phase ?? Phase.IDLE
     const b = boss()
 
     if (pt && pt.runId !== lastRun) {

@@ -3,11 +3,10 @@ import { Quaternion, Vector3 } from '@dcl/sdk/math'
 
 import { HORDE } from '../../shared/fight'
 import { ARENA } from '../../shared/layout'
-import { Horde } from '../../shared/schemas'
 import { arenaLoaded, onArenaLoad, onArenaUnload } from '../world/arenaLoader'
 import { takeHit } from '../player/health'
 import { currentPlace } from '../world/places'
-import { ofShownRaid } from '../sync'
+import { horde } from '../sync'
 import { AWAY, MODELS } from '../util'
 
 /**
@@ -55,7 +54,7 @@ export function setupHorde() {
   })
   engine.addSystem(function hordeSystem(dt: number) {
     if (!arenaLoaded() || currentPlace() !== 'arena') return
-    const h = ofShownRaid(engine.getEntitiesWith(Horde))
+    const h = horde()
     const n = h && h.active ? h.xs.length : 0
     while (minions.length < n) minions.push(make())
     const me = Transform.getOrNull(engine.PlayerEntity)?.position
@@ -63,14 +62,13 @@ export function setupHorde() {
     const k = 1 - Math.exp(-dt * FOLLOW)
     for (let i = 0; i < minions.length; i++) {
       const m = minions[i]
-      const alive = !!h && h.active && i < n && !!h.alive[i]
-      if (!alive) {
+      if (!h || !h.active || i >= n || !h.alive[i]) {
         show(m, false)
         m.seen = false
         continue
       }
-      const tx = h!.xs[i]
-      const tz = h!.zs[i]
+      const tx = h.xs[i]
+      const tz = h.zs[i]
       if (!m.seen) {
         m.x = tx
         m.z = tz

@@ -4,6 +4,7 @@ import ReactEcs, { Label, ReactEcsRenderer, UiEntity } from '@dcl/sdk/react-ecs'
 
 import { FIGHT_TIMING } from '../../shared/fight'
 import { Phase } from '../../shared/schemas'
+import { minSec } from '../../shared/util'
 import { currentPlace, leaveArena } from '../../client/world/places'
 import { local, party, partyMembers, serverNow } from '../../client/sync'
 import { MOTION, Shown, alpha, lerpPx } from '../motion'
@@ -112,8 +113,7 @@ function Panel(props: { won: boolean; back: string }) {
       .sort((a, b) => b.damage - a.damage)
       .slice(0, PANEL.rows)
     : []
-  const took = Math.max(0, Math.round((p.phaseStartedAt - p.fightStartedAt) / 1000))
-  const time = Math.floor(took / 60) + ':' + String(took % 60).padStart(2, '0')
+  const time = minSec(p.phaseStartedAt - p.fightStartedAt)
   return (
     <UiEntity uiTransform={{ positionType: 'absolute', position: { top: PANEL.top + lerpPx(MOTION.drift, 0, k) }, width: '100%', justifyContent: 'center' }}>
       <UiEntity

@@ -7,6 +7,7 @@ import { Vector3 } from '@dcl/sdk/math'
 import { SKILLS } from '../../shared/fight'
 import { ARENA } from '../../shared/layout'
 import { room } from '../../shared/messages'
+import { smoothstep } from '../../shared/util'
 import { SLOT, state as bar } from '../../ui/SkillBar'
 import { Shown, alpha } from '../../ui/motion'
 import { SLOT_AIM, SLOT_FRAME, SLOT_IDLE } from '../../ui/palette'
@@ -104,7 +105,7 @@ function showCircle(kind: number, x: number, z: number, from = aimedAt) {
   grownAt = now
   const want = hurtsSomething(SKILLS[kind], x, z) ? 1 : 0
   grown += Math.max(-step, Math.min(step, want - grown))
-  const h = WALL_H + (WALL_H_HIT - WALL_H) * grown * grown * (3 - 2 * grown)
+  const h = WALL_H + (WALL_H_HIT - WALL_H) * smoothstep(grown)
   const w = Transform.getMutable(aimMark)
   // (lowered as much as the taller wall lifts its circle: the circle stays where it was)
   w.position = Vector3.create(x, ARENA.y + MARK_Y - CIRCLE_UP * (h / WALL_H - 1), z)

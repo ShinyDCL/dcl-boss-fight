@@ -90,7 +90,7 @@ function check() {
   for (let r = 0; r < RAIDS; r++) {
     const s = seen[r]
     const party = ofRaid(engine.getEntitiesWith(Party), r)!
-    const ph = party.phase as Phase
+    const ph = party.phase
     const last = s.phases[s.phases.length - 1]
     if (ph !== last) {
       ok(NEXT[last].includes(ph), 'raid', r, 'phase', Phase[last], '->', Phase[ph])
@@ -227,7 +227,7 @@ function client(p: P, hasHere = true) {
   const m = member(p)
   if (!m) return
   const party = ofRaid(engine.getEntitiesWith(Party), m.raid)!
-  const ph = party.phase as Phase
+  const ph = party.phase
   // in the arena once the party is there
   if (!p.inArena && ph >= Phase.INTRO && ph <= Phase.VICTORY) {
     p.inArena = true
@@ -386,7 +386,7 @@ function joinAll(ps: P[]) {
     deliver('join', {}, p.address)
   }
 }
-const phaseOf = (r: number) => ofRaid(engine.getEntitiesWith(Party), r)!.phase as Phase
+const phaseOf = (r: number) => ofRaid(engine.getEntitiesWith(Party), r)!.phase
 const raidOf = (p: P) => member(p)?.raid ?? -1
 
 function report(r: number, label: string) {
@@ -487,18 +487,19 @@ async function main() {
 
   // the leaderboards: every win and knockout counted, as saved and as shown
   for (let i = 0; i < 5; i++) await new Promise<void>((r) => setTimeout(r, 0))
-  const boards = JSON.parse(store.scene.get('leaderboards') ?? 'null')
+  type Row = { address: string; name: string; value: number }
+  const boards = JSON.parse(store.scene.get('leaderboards') ?? 'null') as { fastest: Row[]; knockouts: Row[] } | null
   ok(!!boards, 'no leaderboards saved')
   if (boards) {
     const best = new Map<string, number>()
     for (const w of wins) for (const a of w.who) best.set(a, Math.min(best.get(a) ?? Infinity, w.ms))
     const want = [...best.values()].sort((x, y) => x - y).slice(0, BOARD_ROWS)
-    ok(JSON.stringify(boards.fastest.map((r: any) => r.value)) === JSON.stringify(want), 'fastest kills', boards.fastest, 'not', want)
+    ok(JSON.stringify(boards.fastest.map((r) => r.value)) === JSON.stringify(want), 'fastest kills', boards.fastest, 'not', want)
     for (const r of boards.fastest) ok(best.get(r.address) === r.value, 'a fastest row not the best of that player', r)
     // (a winning party's rows: the most damage first, on equal damage who joined first)
     const joined = (a: string) => players.findIndex((p) => p.address === a)
     for (const w of wins) {
-      const got = boards.fastest.filter((r: any) => r.value === w.ms && w.dmg.has(r.address)).map((r: any) => r.address)
+      const got = boards.fastest.filter((r) => r.value === w.ms && w.dmg.has(r.address)).map((r) => r.address)
       const want = [...got].sort((a, b) => w.dmg.get(b)! - w.dmg.get(a)! || joined(a) - joined(b))
       ok(JSON.stringify(got) === JSON.stringify(want), 'a party not by damage then joining', got, w.dmg)
       if (got.length > 1) console.log(`  party of ${got.length} on the board by damage: ${got.map((a: string) => w.dmg.get(a)).join(', ')}`)
@@ -508,10 +509,10 @@ async function main() {
       ok(saved === p.outs, 'player', p.address.slice(-2), 'knockouts saved', saved, 'seen', p.outs)
     }
     const kos = players.filter((p) => p.outs).map((p) => p.outs).sort((x, y) => y - x).slice(0, BOARD_ROWS)
-    ok(JSON.stringify(boards.knockouts.map((r: any) => r.value)) === JSON.stringify(kos), 'most knockouts', boards.knockouts, 'not', kos)
+    ok(JSON.stringify(boards.knockouts.map((r) => r.value)) === JSON.stringify(kos), 'most knockouts', boards.knockouts, 'not', kos)
     const lb = [...engine.getEntitiesWith(Leaderboards)][0][1]
-    const strip = (rows: any[]) => JSON.stringify(rows.map((r) => ({ name: r.name, value: r.value })))
-    ok(strip(lb.fastest as any[]) === strip(boards.fastest) && strip(lb.knockouts as any[]) === strip(boards.knockouts), 'shown differs from saved')
+    const strip = (rows: readonly { name: string; value: number }[]) => JSON.stringify(rows.map((r) => ({ name: r.name, value: r.value })))
+    ok(strip(lb.fastest) === strip(boards.fastest) && strip(lb.knockouts) === strip(boards.knockouts), 'shown differs from saved')
     ok(ctl.maxInFlight <= 1, 'Storage calls at once:', ctl.maxInFlight)
     console.log(`  leaderboards: ${wins.length} wins (${wins.map((w) => w.who.length + ' in ' + (w.ms / 1000).toFixed(0) + ' s').join(', ')}), ` +
       `${players.reduce((n, p) => n + p.outs, 0)} knockouts; Storage calls ${ctl.calls}`)

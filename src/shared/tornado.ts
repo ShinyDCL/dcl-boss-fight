@@ -1,5 +1,6 @@
 import { Atk, FLOOR, rng } from './attacks'
 import { ARENA } from './layout'
+import { smoothstep } from './util'
 
 /**
  * The boss's tornadoes (phases 2 and 3): big tornadoes of cyan and white wind wandering all over the floor while the
@@ -77,5 +78,5 @@ export function tornadoRadius(y: number) {
 export function tornadoSize(w: Tornadoes, now: number) {
   if (!w.n || now < w.at || now >= w.until) return 0
   const k = Math.min(1, (now - w.at) / TORNADO.grow, (w.until - now) / TORNADO.fade)
-  return k * k * (3 - 2 * k)
+  return smoothstep(k)
 }

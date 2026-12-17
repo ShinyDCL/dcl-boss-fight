@@ -1,7 +1,7 @@
 import { engine } from '@dcl/sdk/ecs'
 
 import { room } from '../../shared/messages'
-import { Horde, Phase, inArenaPhase, isCombat } from '../../shared/schemas'
+import { Phase, inArenaPhase, isCombat } from '../../shared/schemas'
 import { state as announce } from '../Announce'
 import { state as hud } from '../FightHud'
 import { state as health } from '../Health'
@@ -10,8 +10,9 @@ import { state as horde } from '../HordeHud'
 import { state as bar } from '../SkillBar'
 import { dropping } from '../../client/player/drop'
 import { currentPlace } from '../../client/world/places'
-import { bossHearts, boss, inParty, ofShownRaid, party, serverNow } from '../../client/sync'
+import { bossHearts, boss, horde as hordeOf, inParty, party, serverNow } from '../../client/sync'
 import { FIGHT_TIMING } from '../../shared/fight'
+import { minSec } from '../../shared/util'
 import { DANGER, LILAC, NOW, PINK, PIP_TODO, TONES, fillOf } from '../palette'
 import { DEVICE } from '../device'
 import { MOTION, Shown, alpha, lerpPx } from '../motion'
@@ -70,8 +71,7 @@ function pip(n: number, ph: Phase) {
 /** The time the fight has taken (m:ss): counting while it runs, held at the win, 0:00 before it starts. */
 function fightTime(ph: Phase, startedAt: number, phaseStartedAt: number) {
   const end = isCombat(ph) ? serverNow() : ph === Phase.VICTORY ? phaseStartedAt : 0
-  const s = end && startedAt ? Math.floor(Math.min(FIGHT_TIMING.maxMs, Math.max(0, end - startedAt)) / 1000) : 0
-  return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0')
+  return minSec(end && startedAt ? Math.min(FIGHT_TIMING.maxMs, end - startedAt) : 0)
 }
 
 /** What must be taken out now, if anything: its name and colour, how many are down of how many, and how much of it
@@ -87,7 +87,7 @@ function objective() {
     }
     return { title: 'THE HEARTS', color: PINK, down, total: a.hp.length, left: left / (Math.max(1, a.maxHp) * a.hp.length) }
   }
-  const h = ofShownRaid(engine.getEntitiesWith(Horde))
+  const h = hordeOf()
   if (!h || !h.active || !h.alive.length) return null
   let up = 0
   for (const v of h.alive) if (v) up++
@@ -100,7 +100,7 @@ export function setupFightHud() {
   })
   engine.addSystem(function fightHudSystem(dt: number) {
     const p = party()
-    const ph = (p?.phase ?? Phase.IDLE) as Phase
+    const ph = p?.phase ?? Phase.IDLE
     // (not during the drop: the cinematic has the screen; nor once time's up: src/ui/panels/EndPanel.tsx has it)
     const show = !!p && inArenaPhase(ph) && ph !== Phase.TIMEUP && inParty() && currentPlace() === 'arena' && !dropping()
     const open = hudIn.step(show, dt)

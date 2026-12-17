@@ -5,7 +5,7 @@ import { movePlayerTo } from '~system/RestrictedActions'
 import { Atk, HP, damageOf, hitAt, pushHit } from '../../shared/attacks'
 import { ARENA, RESPAWN } from '../../shared/layout'
 import { room } from '../../shared/messages'
-import { Horde, isCombat } from '../../shared/schemas'
+import { isCombat } from '../../shared/schemas'
 import { state as hud } from '../../ui/Health'
 import { state as screen } from '../../ui/Screen'
 import { MOTION, Shown, alpha, lerpPx } from '../../ui/motion'
@@ -15,7 +15,7 @@ import { bossShownAt } from '../boss/boss'
 import { dropping } from './drop'
 import { safeSpotAway } from '../floor/floor'
 import { currentPlace } from '../world/places'
-import { bossPose, inParty, myMember, ofShownRaid, partyPhase, serverNow } from '../sync'
+import { bossPose, horde, inParty, myMember, partyPhase, serverNow } from '../sync'
 
 /**
  * The local player's health (shared/attacks.ts HP; the server keeps it: Member.hp). This client tests its own player
@@ -102,7 +102,7 @@ function face() {
 /** Where to come back: clear of the horde's keycaps still up and of the panda. */
 function backSpot() {
   const avoid: { x: number; z: number }[] = [bossPose()]
-  const h = ofShownRaid(engine.getEntitiesWith(Horde))
+  const h = horde()
   if (h?.active) for (let i = 0; i < h.xs.length; i++) if (h.alive[i]) avoid.push({ x: h.xs[i], z: h.zs[i] })
   return safeSpotAway(BACK.x, BACK.z, avoid, BACK.clear)
 }

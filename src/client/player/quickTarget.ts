@@ -3,8 +3,7 @@ import { Quaternion, Vector3 } from '@dcl/sdk/math'
 
 import { HORDE, SHIELD, Skill, skillHitsBoss } from '../../shared/fight'
 import { ARENA } from '../../shared/layout'
-import { Horde } from '../../shared/schemas'
-import { boss, bossHearts, bossPose, ofShownRaid } from '../sync'
+import { boss, bossHearts, bossPose, horde } from '../sync'
 
 type Spot = { x: number; z: number; d: number }
 
@@ -50,7 +49,7 @@ export function quickTarget(skill: Skill, me: { x: number; z: number }): { x: nu
     }
     if (best) return best
   }
-  const h = ofShownRaid(engine.getEntitiesWith(Horde))
+  const h = horde()
   if (h && h.active) {
     const reach = skill.radius + HORDE.skillReach
     let most = 0
@@ -84,7 +83,7 @@ export function hurtsSomething(skill: Skill, x: number, z: number) {
       if (a.hp[i] > 0 && Math.hypot(a.pts[i * 2] - x, a.pts[i * 2 + 1] - z) <= skill.radius + SHIELD.heartRadius) return true
     }
   }
-  const h = ofShownRaid(engine.getEntitiesWith(Horde))
+  const h = horde()
   if (h && h.active) {
     for (let i = 0; i < h.xs.length; i++) {
       if (h.alive[i] && Math.hypot(h.xs[i] - x, h.zs[i] - z) <= skill.radius + HORDE.skillReach) return true
