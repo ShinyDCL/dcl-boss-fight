@@ -14,38 +14,38 @@ import { bossHearts, boss, inParty, ofShownRaid, party, serverNow } from '../../
 import { FIGHT_TIMING } from '../../shared/fight'
 import { DANGER, LILAC, NOW, PINK, PIP_TODO, TONES, fillOf } from '../palette'
 import { DEVICE } from '../device'
+import { MOTION, Shown, alpha, lerpPx } from '../motion'
 
 /**
  * Drives the fight's HUD: the boss's panel (src/ui/FightHud.tsx: its health, the time the fight has taken, the
  * phases' pips) sliding down as the fight starts while the skill slots and health bar slide up (src/ui/SkillBar.tsx,
  * src/ui/Health.tsx); what must be taken out first (src/ui/HordeHud.tsx: its shield's three hearts, or its horde of
  * keycaps) under the boss's panel while there is any; and the announcements (src/ui/Announce.tsx: the server's, and
- * the call to fight at the end of the way in) under them for a few seconds, coloured by its tone. Those two fade in
- * where they rest, dropping the last FADE_DROP px into place, and fade out rising back (the panels are a little
- * see-through: sliding out from behind the boss's, they showed through it). The help button (src/ui/Help.tsx) is
- * hidden during the drop, and its card, if still open from the countdown, closes.
+ * the call to fight at the end of the way in) under them for a few seconds, coloured by its tone. All in the HUD's
+ * one motion (src/ui/motion.ts): the panels slide in from beyond the screen's edges; the horde's and the
+ * announcements fade in where they rest, dropping the last few px into place, and fade out rising back (the panels
+ * are a little see-through: sliding out from behind the boss's, they showed through it). The help button
+ * (src/ui/Help.tsx) is hidden during the drop, and its card, if still open from the countdown, closes.
  */
 
 /** where the boss's panel is put away (UI px from the top), its height; where the skill slots and health bar are put
- * away (from the bottom); how fast they slide (per second). Where they rest: src/ui/device.ts fight. */
+ * away (from the bottom). Where they rest: src/ui/device.ts fight. */
 const PANEL = { away: -110, h: 84 }
 const SLOTS = { away: -150 }
 const HEALTH = { away: -60 }
-const SLIDE = 7
-/** the horde's panel's height, the gap under the panel above it, how far it and the announcements drop as they fade in */
+/** the horde's panel's height, the gap under the panel above it, how long an announcement stays (ms) */
 const HORDE_H = 61
 const GAP = 6
-const FADE_DROP = 10
 const ANNOUNCE_MS = 3200
 
 let announceUntil = 0
-/** how far each is slid out (0 put away, 1 in place) */
-let open = 0
-let hordeOpen = 0
-let announceOpen = 0
+/** each coming and going: the boss's panel with the slots and health bar, the horde's panel, the announcement */
+const hudIn = new Shown()
+const hordeIn = new Shown()
+const announceIn = new Shown()
 
 /** How far the fight's HUD is slid in (0 away, 1 in place): the party panel slides with it (src/ui/panels/PartyPanel.tsx). */
-export const hudSlide = () => open
+export const hudSlide = () => hudIn.k
 
 /** Show a line for a few seconds (the server's, or the call to fight at the end of the way in: src/client/player/drop.ts). */
 export function showAnnounce(text: string, sub: string, tone: number) {
@@ -57,14 +57,9 @@ export function showAnnounce(text: string, sub: string, tone: number) {
   announce.color = t.text
   announce.hidden = false
   announceUntil = Date.now() + ANNOUNCE_MS
-  announceOpen = 0
+  // (a new line comes in afresh)
+  announceIn.set(false)
 }
-
-const ease = (v: number, to: number, dt: number) => {
-  const n = v + (to - v) * (1 - Math.exp(-dt * SLIDE))
-  return Math.abs(n - to) < 0.003 ? to : n
-}
-const lerp = (a: number, b: number, k: number) => Math.round(a + (b - a) * k)
 
 /** A phase's pip: done pink, now lemon, still to come white. */
 function pip(n: number, ph: Phase) {
@@ -108,21 +103,21 @@ export function setupFightHud() {
     const ph = (p?.phase ?? Phase.IDLE) as Phase
     // (not during the drop: the cinematic has the screen; nor once time's up: src/ui/panels/EndPanel.tsx has it)
     const show = !!p && inArenaPhase(ph) && ph !== Phase.TIMEUP && inParty() && currentPlace() === 'arena' && !dropping()
-    open = ease(open, show ? 1 : 0, dt)
+    const open = hudIn.step(show, dt)
     help.hidden = dropping()
     if (dropping()) help.open = false
-    hud.hidden = open === 0
+    hud.hidden = hudIn.gone
     const rest = DEVICE().fight
-    hud.top = lerp(PANEL.away, rest.top, open)
-    bar.bottom = lerp(SLOTS.away, rest.slots, open)
-    health.bottom = lerp(HEALTH.away, rest.health, open)
+    hud.top = lerpPx(PANEL.away, rest.top, open)
+    bar.bottom = lerpPx(SLOTS.away, rest.slots, open)
+    health.bottom = lerpPx(HEALTH.away, rest.health, open)
     const under = hud.top + PANEL.h
     // what must be taken out, under the boss's panel
     const h = show ? objective() : null
-    hordeOpen = ease(hordeOpen, h && open > 0.9 ? 1 : 0, dt)
-    horde.hidden = hordeOpen === 0
-    horde.top = lerp(under + GAP - FADE_DROP, under + GAP, hordeOpen)
-    horde.opacity = Math.round(hordeOpen * 100) / 100
+    const hordeOpen = hordeIn.step(!!h && open > 0.9, dt)
+    horde.hidden = hordeIn.gone
+    horde.top = lerpPx(under + GAP - MOTION.drift, under + GAP, hordeOpen)
+    horde.opacity = alpha(hordeOpen)
     if (h) {
       horde.title = h.title
       if (horde.color !== h.color) horde.color = h.color
@@ -132,10 +127,10 @@ export function setupFightHud() {
     // the announcement, under them (once the panel is in place; making room for the horde's as it comes)
     const from = under + hordeOpen * (GAP + HORDE_H)
     const on = Date.now() < announceUntil
-    announceOpen = ease(announceOpen, on && open > 0.9 ? 1 : 0, dt)
-    if (!on && announceOpen === 0) announce.hidden = true
-    announce.top = lerp(from + GAP - FADE_DROP, from + GAP, announceOpen)
-    announce.opacity = Math.round(announceOpen * 100) / 100
+    const announceOpen = announceIn.step(on && open > 0.9, dt)
+    if (!on && announceIn.gone) announce.hidden = true
+    announce.top = lerpPx(from + GAP - MOTION.drift, from + GAP, announceOpen)
+    announce.opacity = alpha(announceOpen)
     if (!show || !p) return
     const b = boss()
     hud.fill = fillOf(b && b.maxHp > 0 ? b.hp / b.maxHp : 1)

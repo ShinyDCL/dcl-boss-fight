@@ -5,6 +5,7 @@ import { Color3, Color4, Vector3 } from '@dcl/sdk/math'
 
 import { LIT_GLOW, hueNow } from '../floor/keyLook'
 import { LOBBY } from '../../shared/layout'
+import { currentPlace } from '../world/places'
 import { avatars } from '../util'
 
 /**
@@ -17,6 +18,9 @@ import { avatars } from '../util'
  * is a glowing box a hair bigger than the key all round, its top and sides covered (seen at a slant, a key's white
  * sides would show round a glow on its top alone), made here and shown while it is lit. Keep the sizes in step with
  * asset_pipeline/models/lobby_layout.py.
+ *
+ * Only while the player is in the lobby: hiding the lobby (src/client/world/places.ts) leaves the glow boxes alone
+ * (made here, each with its own visibility), so away from it every key is put back up and its glow hidden.
  */
 
 /** the keys' sizes (width across the path, height, depth along it) and how far each sinks when stood on */
@@ -44,6 +48,8 @@ type Key = {
 
 const keys: Key[] = []
 let acc = 0
+/** whether the keys were put away (the player out of the lobby) */
+let away = false
 
 function paint(k: Key, v: number) {
   if (!k.glow) return
@@ -110,6 +116,17 @@ function step(now: number) {
   }
 }
 
+/** Every key up and dark at once (the player has left the lobby). */
+function putAway() {
+  for (const k of keys) {
+    k.down = false
+    k.upAt = 0
+    Tween.deleteFrom(k.e)
+    Transform.getMutable(k.e).position = Vector3.clone(k.rest)
+    if (k.glow) VisibilityComponent.getMutable(k.glow).visible = false
+  }
+}
+
 export function setupPiano() {
   for (const [e, name] of engine.getEntitiesWith(Name)) {
     const m = /^lobby:Piano (White|Black) \d+$/.exec(name.value)
@@ -133,6 +150,12 @@ export function setupPiano() {
     })
   }
   engine.addSystem((dt: number) => {
+    if (currentPlace() !== 'lobby') {
+      if (!away) putAway()
+      away = true
+      return
+    }
+    away = false
     acc += dt
     if (acc < TICK) return
     acc = 0

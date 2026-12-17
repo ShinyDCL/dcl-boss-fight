@@ -26,7 +26,7 @@ export const LINE = { ...NAVY, a: 0.2 }
 /** a button hovered and pressed */
 export const HOVER = LEMON
 export const PRESS = c(1, 0.78, 0.2)
-/** the boss's bar while shielded or immune; the horde's red; the phase now, and one still to come (the pips); dark
+/** the boss's bar while shielded or immune (and the shield's announcement); the horde's red; the phase now, and one still to come (the pips); dark
  * text (the pips' numbers) */
 export const LILAC = c(0.72, 0.6, 1)
 export const DANGER = c(1, 0.23, 0.42)
@@ -55,6 +55,9 @@ export const TONES = [
   { bg: LILAC, text: WHITE },
   { bg: LEMON, text: NAVY }
 ]
+/** how far a text's solid shadow lies down and right of it (UI px: the texts over the game itself, what a hit did
+ * and what one took; drawn in OUTLINE, fading faster than its text so it never shows through it) */
+export const TEXT_SHADOW = { left: 2, top: 2 }
 /** how round corners are (UI px) */
 export const ROUND = 8
 
@@ -63,7 +66,8 @@ export const fillOf = (k: number): `${number}%` => `${Math.round(Math.max(0, Mat
 /** text sizes (UI px), from the smallest: the OUT tag; small text (the pips' numbers, damage, the horde's count, the
  * controls card's last lines, the end panel's last line); most text (the players' rows too); small headings (HOW TO
  * PLAY, PARTY, the guide's hints, LEAVE); panel titles (and the join sticker, the card's x, a cooling skill's seconds);
- * the announcements, VICTORY and the help button's ?; KNOCKED OUT; the health a hit took; the countdown's seconds
+ * the announcements, VICTORY and the help button's ?; KNOCKED OUT (and what a hit did, what one took: over their
+ * TEXT_SHADOW); the countdown's seconds
  * settled and as each pops in. (A keycap's label is half its size: src/ui/parts/Keycap.tsx.) */
 export const FONT = {
   tag: 13,
@@ -73,7 +77,6 @@ export const FONT = {
   title: 24,
   banner: 30,
   big: 38,
-  hit: 52,
   count: 64,
   countPop: 92
 }

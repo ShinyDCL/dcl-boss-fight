@@ -15,8 +15,8 @@ launch pad stands north at the end of the piano path).
   - the black-and-white decorations: plushies, the piano path's plate, speakers, headphones, record cradles, bamboo
     and gifts (lobby_props.py)
 - the clouds all round are the arena's model (Clouds, models/arena.py), placed here too (scene.py)
-- Lobby_Floaties_0..2: inflatable hearts, stars and music notes floating all round, and the heart balloons on strings
-  over the plaza's edge, in three groups (each bobs on its own; scenery)
+- Lobby_Floaties: inflatable hearts, stars and music notes floating all round, and the heart balloons on strings
+  over the plaza's edge, in three groups bobbing out of step (its clip, shapes.BOB; scenery)
 - lobby_library.py: every distinct piece of the above once, for the library .blend
 - the black-and-white decorations' pieces, and the models code moves (the records, the piano keys): lobby_props.py
 
@@ -26,7 +26,7 @@ import math
 import random
 
 import geo as G
-from shapes import cloud_puff, floaty, puff_heart, puff_star, speaker_box, sticker_quad
+from shapes import BOB, bobbing, cloud_puff, floaty, puff_heart, puff_star, speaker_box, sticker_quad
 
 R = 38.0
 # the launch pad (keep in step with ../scene.py): three low steps an avatar walks up
@@ -38,6 +38,8 @@ LAUNCH_TOP_R = 5.6
 BACK = 2.0
 # the models standing on the plaza's floor (build.py strips faces lying face down on it)
 GROUNDED = ("Lobby_Static",)
+# models of a few parts moving in a clip (keyed on the parts, merged into one clip)
+ANIMATED = {"Lobby_Floaties": BOB["clip"]}
 PILLAR_X = 3.3
 PILLAR_TOP = DAIS_TOP + 7.4
 
@@ -81,10 +83,18 @@ def build_plaza(col):
         G.move(st, (x, 0.03, z), rot=(0, rot, 0))
         m.add(st, "Stickers")
     obj = m.build(col, smooth=True)
-    # the floor, and the puffy rim round it (a tube 0.85 thick round y 0.2)
-    G.collider("Lobby_Plaza", G.join([G.prism(G.circle_outline(R, 48), -1.0, 0.0),
-                                      G.arc_wall(R - 0.85, R + 0.85, -0.65, 1.05, n=48)]), obj, col)
+    G.collider("Lobby_Plaza", plaza_collider(), obj, col)
     return obj
+
+
+def plaza_collider():
+    """The floor, and the puffy rim round it (a tube 0.85 thick round y 0.2)."""
+    return G.join([G.prism(G.circle_outline(R, 24), -1.0, 0.0), G.arc_wall(R - 0.85, R + 0.85, -0.65, 1.05, n=24)])
+
+
+def speaker_tower_collider(y0=0.0):
+    """A speaker tower's collider, the tower standing at y0."""
+    return G.box(2.6, 7.4, 2.2, (0, y0 + 3.7, 0))
 
 
 def speaker_tower(t, y0=0.0):
@@ -104,7 +114,7 @@ def launch_pad(m, coll, pillars=True):
         G.uv_box(d, 1.6)
         G.move(d, (0, 0, LAUNCH_Z))
         m.add(d, mat, 0.1)
-        c = G.cylinder(r, 0.0, y, 24)
+        c = G.cylinder(r, 0.0, y, 12)
         G.move(c, (0, 0, LAUNCH_Z))
         coll.append(c)
     # a ring of light rising from the top step, see-through and fading upwards: the spot to go to (at the step's edge,
@@ -122,7 +132,7 @@ def launch_pad(m, coll, pillars=True):
             G.move(bm, (sx * PILLAR_X, 0, zb))
             m.parts.append((bm, mat))
         t.parts = []
-        coll.append(G.box(2.6, 7.4, 2.2, (sx * PILLAR_X, DAIS_TOP + 3.7, zb)))
+        coll.append(G.move(speaker_tower_collider(DAIS_TOP), (sx * PILLAR_X, 0, zb)))
     # the arch: a tube, so its stripes follow it round like a candy cane's
     arc = [(math.cos(a) * PILLAR_X, PILLAR_TOP + math.sin(a) * PILLAR_X, zb) for a in (i / 16 * math.pi for i in range(17))]
     m.add(G.tube(arc, 0.5, 12, uv=1), "Candy", 0.12)
@@ -142,13 +152,13 @@ def launch_pad(m, coll, pillars=True):
     G.move(ped, (0, DAIS_TOP, zb))
     m.add(ped, "white", 0.05)
     plushie(m, 0, zb, 0, "phones", y0=DAIS_TOP + 1.4, s=2.6)
-    coll.append(G.cylinder(1.4, DAIS_TOP, DAIS_TOP + 1.4, 12))
+    coll.append(G.cylinder(1.4, DAIS_TOP, DAIS_TOP + 1.4, 6))
     G.move(coll[-1], (0, 0, zb))
     coll.append(G.box(2.8, 4.2, 2.8, (0, DAIS_TOP + 1.4 + 2.1, zb - 0.3)))
 
 
 def light_ring(m, r, y0, h, c, seg=36):
-    """An open wall of light, radius r, h tall from y0, round c = (x, z): the Aura glow (u round it twice; v up,
+    """An open wall of light, radius r, h tall from y0, round c = (x, z): the AuraLobby glow (u round it twice; v up,
     fading out). Two layers, one facing out and one in, so it shows from inside as well."""
     for inward in (False, True):
         bm = G.lathe([(r, y0), (r, y0 + h)], seg, cap_bottom=False, cap_top=False)
@@ -166,7 +176,7 @@ def light_ring(m, r, y0, h, c, seg=36):
                 # bottom one drew a thin bright line along the ring's top)
                 l[uv].uv = (l[uv].uv[0], 0.03 + 0.94 * (l.vert.co.y - y0) / h)
         G.move(bm, (c[0], 0, c[1]))
-        m.add(bm, "Aura")
+        m.add(bm, "AuraLobby")
 
 
 def lollipop(m, x, z, h, r, yaw):
@@ -328,11 +338,11 @@ def trophy_board(t, c=TROPHY):
     G.move(badge, (0, 0, 0), rot=(-90 - 22, 0, 0))
     t.add(G.move(badge, (0, CUP_Y + 2.25, PED_Z - 1.53)), c["accent"])
     t.add(stood(puff_star(0.95), (0, CUP_Y + 3.75, PED_Z)), c["star"], 0.05)
-    # the launch pad's glow of light (Aura: pink, lilac and cyan flowing round, brighter rays) shining out round the
+    # the launch pad's glow of light (AuraLobby: pink, lilac and cyan flowing round, brighter rays) shining out round the
     # cup: a disc standing behind its bowl (through its middle), strongest at its middle (hidden by the cup) and fading
     # outwards, its rays running out
     for bm in G.glow_band(G.circle_outline(0.05, 20), 0.0, CUP_GLOW["reach"]):
-        t.add(stood(bm, (0, CUP_Y + CUP_GLOW["y"], PED_Z)), "Aura")
+        t.add(stood(bm, (0, CUP_Y + CUP_GLOW["y"], PED_Z)), "AuraLobby")
 
 
 def trophy_colliders():
@@ -384,11 +394,19 @@ def decor(m, coll):
         for c in trophy_colliders():
             coll.append(G.move(c, (x, 0, z), rot=(0, yaw, 0)))
     for x, z, h, r in LOLLIPOPS:
-        coll.append(G.cylinder(0.3, 0.0, h, 6))
-        G.move(coll[-1], (x, 0, z))
-    for x, z, s in drops:              # each gumdrop: a squat 8-sided cylinder inside its dome
-        coll.append(G.cylinder(s * 1.6 * 0.9, 0.0, s * 1.6 * 0.95, 8))
-        G.move(coll[-1], (x, 0, z))
+        coll.append(G.move(lollipop_collider(h), (x, 0, z)))
+    for x, z, s in drops:
+        coll.append(G.move(gumdrop_collider(s * 1.6), (x, 0, z)))
+
+
+def lollipop_collider(h):
+    """A lollipop h tall: its stick."""
+    return G.cylinder(0.3, 0.0, h, 6)
+
+
+def gumdrop_collider(s):
+    """A gumdrop of size s (as gumdrop() takes it): a squat 8-sided cylinder inside its dome."""
+    return G.cylinder(s * 0.9, 0.0, s * 0.95, 8)
 
 
 def build_static(col):
@@ -406,15 +424,18 @@ def build_static(col):
     return obj
 
 
-FLOAT_GROUPS = 3     # the floaties' groups: one model each, bobbing on its own (src/client/world/motion.ts)
-# the heart balloons on strings: ((x, z), y of the heart's centre, colour)
-BALLOONS = [(polar(250, 33), 9, "pink"), (polar(110, 33), 10, "cyan"), (polar(352, 30), 12, "lav"),
-            (polar(40, 24), 11, "pink"), (polar(318, 23), 10, "lemon"), (polar(170, 31), 9, "bubble"),
-            (polar(190, 31), 11, "mint")]
+FLOAT_GROUPS = 3     # the floaties' groups: parts of one model, bobbing out of step (shapes.bobbing)
+# the floaties' colours by kind (heart, star, note): two shades of one colour each (a colour twice is twice as likely;
+# as many entries as before, so the floaties stay where they were)
+FLOAT_COLOURS = (["bubble", "pink", "bubble", "pink", "bubble"], ["lemon", "butter", "butter", "lemon", "butter"],
+                 ["lav", "violet", "lav"])
+# the heart balloons on strings: ((x, z), y of the heart's centre); coloured as the floating hearts (FLOAT_COLOURS)
+BALLOONS = [(polar(250, 33), 9), (polar(110, 33), 10), (polar(352, 30), 12), (polar(40, 24), 11), (polar(318, 23), 10),
+            (polar(170, 31), 9), (polar(190, 31), 11)]
 
 
 def build_floaties(col):
-    """The floaties in FLOAT_GROUPS models (floaty i in group i % FLOAT_GROUPS)."""
+    """The floaties: one model, its FLOAT_GROUPS groups bobbing (floaty i in group i % FLOAT_GROUPS)."""
     rng = random.Random(8)
     groups = [G.Model("Lobby_Floaties_%d" % g) for g in range(FLOAT_GROUPS)]
     for i in range(30):
@@ -424,7 +445,7 @@ def build_floaties(col):
         s = rng.uniform(3, 7)
         kind = i % 3
         bm = floaty(kind, s)
-        mat = rng.choice((["pink", "bubble", "cyan", "lemon", "lav"], ["lemon", "mint", "sky", "white", "peach"], ["lav", "cyan", "pink"])[kind])
+        mat = rng.choice(FLOAT_COLOURS[kind])
         G.move(bm, (0, 0, 0), rot=(-90, 0, 0))
         G.move(bm, (0, 0, 0), rot=(rng.uniform(-20, 20), math.degrees(a) + 180 + rng.uniform(-30, 30), rng.uniform(-25, 25)))
         G.move(bm, (math.sin(a) * r, y, math.cos(a) * r))
@@ -432,9 +453,10 @@ def build_floaties(col):
     # the heart balloons on strings over the plaza's edge (balloon i in group i % FLOAT_GROUPS, its string bobbing
     # with it)
     hr = random.Random(23)
-    for i, ((x, z), y, c) in enumerate(BALLOONS):
-        heart_balloon(groups[i % FLOAT_GROUPS], x, y, z, c, hr.uniform(-30, 30), hr.uniform(-12, 12))
-    return [g.build(col) for g in groups]
+    hearts = FLOAT_COLOURS[0]
+    for i, ((x, z), y) in enumerate(BALLOONS):
+        heart_balloon(groups[i % FLOAT_GROUPS], x, y, z, hearts[i % len(hearts)], hr.uniform(-30, 30), hr.uniform(-12, 12))
+    return [bobbing(col, "Lobby_Floaties", groups)]
 
 
 def build_all(col):

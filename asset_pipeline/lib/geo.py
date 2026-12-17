@@ -749,7 +749,25 @@ def outline_shell(bm, width):
         v.co = co + nm * w
     bmesh.ops.reverse_faces(sh, faces=sh.faces)
     sh.normal_update()
+    mark = sh.faces.layers.int.get(OUTLINE) or sh.faces.layers.int.new(OUTLINE)
+    for f in sh.faces:
+        f[mark] = 1
     return sh
+
+
+def ink(shell, on="Flat"):
+    """An outline shell (outline_shell) as a part (shell, material), its UVs pinned to the ink: in `on`, its part's
+    material, when that one's picture has a patch of ink (mats.INK_PATCH), else in Flat (the swatch's ink cell). So
+    the outline costs no draw of its own."""
+    import mats
+    import paint
+    on = on if on in mats.INK_PATCH else "Flat"
+    uv_point(shell, *(mats.INK_PATCH[on] if on in mats.INK_PATCH else paint.swatch_uv("ink")))
+    return shell, on
+
+
+# The face attribute marking an ink outline's faces (outline_shell): the cleanup tells the hull from the solid parts by it
+OUTLINE = "outline"
 
 
 class Model:
@@ -771,7 +789,7 @@ class Model:
             uv_into(bm, *cell)
         self.parts.append((bm, mat))
         if outline > 0:
-            self.parts.append((outline_shell(bm, outline), "Ink"))
+            self.parts.append(ink(outline_shell(bm, outline), mat))
         return bm
 
     def build(self, collection, smooth=True, parent=None):
@@ -781,15 +799,21 @@ class Model:
             if m not in names:
                 names.append(m)
         out = new()
+        outline = out.faces.layers.int.new(OUTLINE)
         me = bpy.data.meshes.new("_tmp")
         for bm, m in self.parts:
+            hull = bm.faces.layers.int.get(OUTLINE) is not None
             # merge by distance, part by part (two parts never merge: a two-sided card's back layer, its own part,
             # keeps its own vertices)
             bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=MERGE_DIST)
             for f in bm.faces:
                 f.material_index = names.index(m)
             bm.to_mesh(me)
+            start = len(out.faces)
             out.from_mesh(me)
+            out.faces.ensure_lookup_table()
+            for f in out.faces[start:]:
+                f[outline] = int(hull)
             bm.free()
         bpy.data.meshes.remove(me)
         obj = to_object(out, self.name, [mats.get(n) for n in names], collection, smooth)
@@ -885,6 +909,76 @@ def soft_all(bm):
     return bm
 
 
+# a metaball's surface (threshold 0.6, stiffness 2) round a lone ball, and round a row of them a quarter of their
+# radius apart, as shares of the balls' radius (measured): blob_* take the radius the surface should have
+BLOB_BALL = 0.575
+BLOB_ROW = 0.715
+
+
+def blob_row(points, radius):
+    """Balls along a polyline for blobs(), a quarter of their radius apart (closer: no beads along it), for a round
+    tube radius (a number, or one per point) thick round them; the ends rounded like the ball they end in."""
+    pts = [Vector(p) for p in points]
+    rs = list(radius) if isinstance(radius, (list, tuple)) else [radius] * len(pts)
+    run = [0.0]
+    for a, b in zip(pts, pts[1:]):
+        run.append(run[-1] + (b - a).length)
+    out, at, i = [], 0.0, 0
+    while True:
+        while i < len(pts) - 2 and run[i + 1] < at:
+            i += 1
+        f = min(1.0, (at - run[i]) / ((run[i + 1] - run[i]) or 1))
+        r = (rs[i] + (rs[i + 1] - rs[i]) * f) / BLOB_ROW
+        out.append(("ball", pts[i].lerp(pts[i + 1], f), r))
+        if at >= run[-1]:
+            return out
+        at = min(run[-1], at + r / 4)
+
+
+def blob_ellipsoid(centre, radii, turn=0.0):
+    """An ellipsoid for blobs(): radii (x, y, z) round the centre, turned `turn` degrees round z."""
+    r = max(radii)
+    return ("ellipsoid", Vector(centre), r / BLOB_BALL, tuple(v / r for v in radii), turn)
+
+
+def blobs(parts, res, tris):
+    """One smooth surface round metaballs (blob_row, blob_ellipsoid): where they meet they swell into each other
+    with rounded joins, one skin with no seams. Blender's metaball surface (`res` its grid's step), cut down to about
+    `tris` triangles (the decimate modifier), every edge soft (a balloon)."""
+    from mathutils import Quaternion
+    mb = bpy.data.metaballs.new("_blobs")
+    mb.resolution = res
+    mb.threshold = 0.6
+    for kind, co, r, *more in parts:
+        e = mb.elements.new(type="BALL" if kind == "ball" else "ELLIPSOID")
+        e.co, e.radius, e.stiffness = co, r, 2.0
+        if kind == "ellipsoid":
+            e.size_x, e.size_y, e.size_z = more[0]
+            e.rotation = Quaternion((0, 0, 1), math.radians(more[1]))
+    scene = bpy.context.scene
+    ob = bpy.data.objects.new("_blobs", mb)        # (a name of its own: same-named metaballs melt into one)
+    scene.collection.objects.link(ob)
+    me = bpy.data.meshes.new_from_object(ob.evaluated_get(bpy.context.evaluated_depsgraph_get()))
+    bpy.data.objects.remove(ob)
+    bpy.data.metaballs.remove(mb)
+    full = sum(len(p.vertices) - 2 for p in me.polygons)
+    tmp = bpy.data.objects.new("_blobs_mesh", me)
+    scene.collection.objects.link(tmp)
+    dec = tmp.modifiers.new("decimate", "DECIMATE")
+    dec.ratio = min(1.0, tris / full)
+    cut = bpy.data.meshes.new_from_object(tmp.evaluated_get(bpy.context.evaluated_depsgraph_get()))
+    bpy.data.objects.remove(tmp)
+    bpy.data.meshes.remove(me)
+    bm = new()
+    bm.from_mesh(cut)
+    bpy.data.meshes.remove(cut)
+    if not bm.loops.layers.uv.active:
+        bm.loops.layers.uv.new("UVMap")
+    bmesh.ops.triangulate(bm, faces=bm.faces)
+    fix(bm)
+    return soft_all(bm)
+
+
 def arc_wall(r0, r1, y0, y1, a0=0.0, a1=TAU, n=32):
     """A closed solid ring wall from radius r0 to r1 and y0 to y1, round the y axis from angle a0 to a1 (radians,
     x = cos, z = sin), n sides: a low-poly collider for a round rim or rail."""
@@ -907,8 +1001,11 @@ def arc_wall(r0, r1, y0, y1, a0=0.0, a1=TAU, n=32):
 
 
 def collider(name, bm, parent, collection):
+    """name's collider, a child of its model (drawn as a wireframe in Blender, never rendered)."""
     obj = to_object(bm, name + "_collider", [], collection, smooth=False)
     obj.parent = parent
+    obj.display_type = "WIRE"
+    obj.hide_render = True
     return obj
 
 

@@ -6,6 +6,7 @@ import { FIGHT_TIMING } from '../../shared/fight'
 import { Phase } from '../../shared/schemas'
 import { currentPlace, leaveArena } from '../../client/world/places'
 import { local, party, partyMembers, serverNow } from '../../client/sync'
+import { MOTION, Shown, alpha, lerpPx } from '../motion'
 import { ACCENT, DIM, EDGE, FONT, LINE, OUTLINE, PANEL as BG, PINK, ROUND, TEXT, WHITE } from '../palette'
 
 /**
@@ -13,7 +14,8 @@ import { ACCENT, DIM, EDGE, FONT, LINE, OUTLINE, PANEL as BG, PINK, ROUND, TEXT,
  * boss is down (the victory: shared/fight.ts FIGHT_TIMING.victoryMs): VICTORY!, how long the fight took, every player's damage (the most
  * first; you in pink). Once the fight's time is up (FIGHT_TIMING.timeUpMs): TIME'S UP! alone. Then a BACK TO LOBBY
  * button and a close button, and under them how soon everyone is taken back. Closed, a little pill at the top says it
- * instead (with its own button). Each player is taken back to the lobby a moment before the server ends the round
+ * instead (with its own button). Each fades in rising the last few px into place, and the panel out as the pill comes
+ * (the HUD's one motion: src/ui/motion.ts). Each player is taken back to the lobby a moment before the server ends the round
  * (LEAVE_EARLY_MS), so nobody sees the arena put back together.
  *
  * Its rows are the players, as many as there are (as src/ui/panels/PartyPanel.tsx): mounted on its own
@@ -29,6 +31,9 @@ const LEAVE_EARLY_MS = 1500
 /** the round (Party.runId) whose panel was closed, and the one whose player has been taken back */
 let closedRun = -1
 let leftRun = -1
+/** the panel's and the pill's coming and going */
+const panelIn = new Shown()
+const pillIn = new Shown()
 
 /** Whether the round has ended (won, or its time up). */
 const isEnd = (ph: number) => ph === Phase.VICTORY || ph === Phase.TIMEUP
@@ -49,30 +54,53 @@ function Button(props: { text: string; w: number; onClick: () => void }) {
   )
 }
 
-function EndPanel() {
+/** What shows now: the panel, the pill (the panel closed), or nothing. */
+function wanted() {
   const p = party()
   if (!p || !isEnd(p.phase) || currentPlace() !== 'arena') return null
+  if (p.phase === Phase.VICTORY && serverNow() - p.phaseStartedAt < PANEL.afterMs) return null
+  return closedRun === p.runId ? 'pill' : 'panel'
+}
+
+function EndPanel() {
+  const p = party()
+  // (the round over, or out of the arena: gone at once, there being nothing left to show)
+  if (!p || !isEnd(p.phase) || currentPlace() !== 'arena' || (panelIn.gone && pillIn.gone)) return null
   const won = p.phase === Phase.VICTORY
   const now = serverNow()
-  if (won && now - p.phaseStartedAt < PANEL.afterMs) return null
   const secs = Math.max(0, Math.ceil((backAt(p.phase, p.phaseStartedAt) - now) / 1000))
   const back = 'Back to the lobby in ' + secs
-  if (closedRun === p.runId) {
-    return (
-      <UiEntity uiTransform={{ positionType: 'absolute', position: { top: PANEL.top }, width: '100%', height: 52, justifyContent: 'center' }}>
-        <UiEntity
-          uiTransform={{
-            width: 400, height: 52, borderRadius: ROUND, borderWidth: EDGE, borderColor: OUTLINE, flexDirection: 'row',
-            justifyContent: 'space-between', alignItems: 'center', padding: { left: 18, right: 4 }
-          }}
-          uiBackground={{ color: BG }}
-        >
-          <Label value={back} fontSize={FONT.body} color={TEXT} textAlign="middle-left" uiTransform={{ width: 230, height: 40 }} />
-          <Button text="GO NOW" w={130} onClick={leaveArena} />
-        </UiEntity>
+  return (
+    <UiEntity uiTransform={{ positionType: 'absolute', width: '100%', height: '100%' }}>
+      {pillIn.gone ? null : <Pill back={back} />}
+      {panelIn.gone ? null : <Panel won={won} back={back} />}
+    </UiEntity>
+  )
+}
+
+function Pill(props: { back: string }) {
+  const k = pillIn.k
+  return (
+    <UiEntity uiTransform={{ positionType: 'absolute', position: { top: PANEL.top + lerpPx(MOTION.drift, 0, k) }, width: '100%', height: 52, justifyContent: 'center' }}>
+      <UiEntity
+        uiTransform={{
+          width: 400, height: 52, borderRadius: ROUND, borderWidth: EDGE, borderColor: OUTLINE, flexDirection: 'row',
+          justifyContent: 'space-between', alignItems: 'center', padding: { left: 18, right: 4 }, opacity: alpha(k)
+        }}
+        uiBackground={{ color: BG }}
+      >
+        <Label value={props.back} fontSize={FONT.body} color={TEXT} textAlign="middle-left" uiTransform={{ width: 230, height: 40 }} />
+        <Button text="GO NOW" w={130} onClick={leaveArena} />
       </UiEntity>
-    )
-  }
+    </UiEntity>
+  )
+}
+
+function Panel(props: { won: boolean; back: string }) {
+  const p = party()
+  if (!p) return null
+  const { won, back } = props
+  const k = panelIn.k
   const rows = won
     ? partyMembers()
       .map((m) => ({ name: m.name, me: m.address === local.address, damage: m.damage }))
@@ -82,11 +110,11 @@ function EndPanel() {
   const took = Math.max(0, Math.round((p.phaseStartedAt - p.fightStartedAt) / 1000))
   const time = Math.floor(took / 60) + ':' + String(took % 60).padStart(2, '0')
   return (
-    <UiEntity uiTransform={{ positionType: 'absolute', position: { top: PANEL.top }, width: '100%', justifyContent: 'center' }}>
+    <UiEntity uiTransform={{ positionType: 'absolute', position: { top: PANEL.top + lerpPx(MOTION.drift, 0, k) }, width: '100%', justifyContent: 'center' }}>
       <UiEntity
         uiTransform={{
           width: PANEL.w, height: (won ? 216 : 166) + rows.length * PANEL.rowH, flexDirection: 'column', alignItems: 'center',
-          padding: { top: 12 }, borderRadius: ROUND, borderWidth: EDGE, borderColor: OUTLINE
+          padding: { top: 12 }, borderRadius: ROUND, borderWidth: EDGE, borderColor: OUTLINE, opacity: alpha(k)
         }}
         uiBackground={{ color: BG }}
       >
@@ -146,6 +174,11 @@ function EndPanel() {
 
 export function setupEndPanel() {
   ReactEcsRenderer.addUiRenderer(engine.addEntity(), () => <EndPanel />)
+  engine.addSystem(function endPanelFadeSystem(dt: number) {
+    const want = wanted()
+    panelIn.step(want === 'panel', dt)
+    pillIn.step(want === 'pill', dt)
+  })
   // taken back to the lobby a moment before the server ends the round (not seeing the arena put back together)
   engine.addSystem(function endPanelSystem() {
     const p = party()

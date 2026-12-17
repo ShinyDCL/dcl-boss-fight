@@ -154,39 +154,89 @@ def cone_bands(rr, mats, seg=16):
 
 def floaty(kind, s):
     """A floating inflatable of size s, lying in the xz plane (the callers stand it up): 0 a puffy heart, 1 a puffy
-    star, 2 a music note."""
+    star, 2 a music note (note_pair)."""
     # far away (56 m out and more): coarser balloons
     if kind == 0:
         return puff_heart(s)
     if kind == 1:
         return puff_star(s * 0.6)
-    # an eighth note as written, seen from the front (-z here; the model's axes mirror x): an oval head tilted up
-    # to the right, the stem rising from its right side, and a flag curling from the stem's top out to the right
-    # and down. The stem and flag are one extruded outline (overlapping parts made their ink outlines cross).
-    m = -1                                                     # x mirrored, so it reads the right way round
-    head_ = G.sphere(s * 0.35, s * 0.26, s * 0.25, 12, 6)
-    G.move(head_, (0, 0, 0), rot=(0, 0, 25 * m))
-    x0, x1, top = s * 0.17, s * 0.29, s * 1.15
+    return note_pair(s)
 
-    def bez(a, b, c, d, n=8):
-        return [tuple(a[k] * (1 - u) ** 3 + b[k] * 3 * u * (1 - u) ** 2 + c[k] * 3 * u * u * (1 - u) + d[k] * u ** 3
-                      for k in (0, 1)) for u in (j / n for j in range(n + 1))]
 
-    # the flag's outer edge swells out and down to a blunt tip (a sharp one is too thin for the ink); its inner
-    # edge curls back up to the stem. Its root starts a touch right of the stem's side (three points in one line
-    # down that side made a sliver triangle in the end face, a crack)
-    outer = bez((x1 + s * 0.03, top), (x1 + s * 0.1, top - s * 0.22), (x1 + s * 0.42, top - s * 0.3),
-                (x1 + s * 0.34, top - s * 0.72))
-    # it ends heading straight up the stem (its last handle right below its end), so the corner it makes with the
-    # stem is a smooth fillet: a sharp inside corner pinches the ink outline there
-    inner = bez((x1 + s * 0.27, top - s * 0.7), (x1 + s * 0.3, top - s * 0.45),
-                (x1, top - s * 0.5), (x1, top - s * 0.36))
-    outline = [(x0, s * 0.06), (x1, s * 0.06)] + inner[::-1] + outer[::-1] + [(x0, top)]
-    outline = [(x * m, y) for x, y in outline]
-    stem = G.prism(outline, -s * 0.06, s * 0.06, sharp=40)
-    G.move(stem, (0, 0, 0), rot=(-90, 0, 0))                     # the outline's z becomes the note's y
-    bm = G.join([head_, stem])
-    G.move(bm, (0, 0, 0), rot=(90, 0, 0))
+# the floaties' bob: one clip (asset_pipeline/scene.py plays it) for all of a place's groups, each rising `rise` metres
+# and falling back once a clip `seconds` long (sine-eased), keyed `keys` times at `fps` frames a second; group g a
+# third of a bob (with three groups) after group g - 1, so they stay out of step
+BOB = {"clip": "Bob", "rise": 3.0, "seconds": 5.0, "fps": 32, "keys": 40}
+
+
+def bobbing(col, name, groups):
+    """A place's floaties as one model `name`: a still root (an empty), each group (a geo.Model) a part under it,
+    bobbing (BOB). Returns the root."""
+    import bpy
+    scene = bpy.context.scene
+    scene.render.fps = BOB["fps"]
+    scene.frame_start = 0
+    root = bpy.data.objects.new(name, None)
+    col.objects.link(root)
+    for g, m in enumerate(groups):
+        obj = m.build(col, parent=root)
+        for k in range(BOB["keys"] + 1):
+            t = k / BOB["keys"]
+            obj.location[2] = BOB["rise"] * (1 - math.cos(math.tau * (t + g / len(groups)))) / 2   # (Blender: z up)
+            obj.keyframe_insert("location", index=2, frame=BOB["fps"] * BOB["seconds"] * t)
+        obj.location[2] = 0.0
+        obj.animation_data.action.name = "%s_%d" % (BOB["clip"], g)
+        linear_keys(obj)                             # (the keys close together trace the sine themselves)
+    return root
+
+
+def linear_keys(obj):
+    """obj's keys joined by straight lines (exported LINEAR: no easing at each key)."""
+    act = obj.animation_data.action
+    curves = getattr(act, "fcurves", None) or [c for layer in act.layers for strip in layer.strips
+                                               for bag in strip.channelbags for c in bag.fcurves]
+    for c in curves:
+        for key in c.keyframe_points:
+            key.interpolation = "LINEAR"
+
+
+def turning(obj, seconds, fps, way=1):
+    """Key obj turning once about the upright (Blender z) over a clip `seconds` long at `fps` frames a second, steadily
+    (so it loops without a jump); `way` 1: anticlockwise seen from above, -1: clockwise. A key every 45 degrees: the
+    export turns them into quaternions, which must not jump a half turn between keys; it gives each its own sign,
+    flipping one every half turn, which glTF's blend between keys takes the short way round; short steps keep an even
+    speed however a player blends them."""
+    import bpy
+    bpy.context.scene.render.fps = fps
+    bpy.context.scene.frame_start = 0
+    obj.rotation_mode = "XYZ"
+    for k in range(9):
+        obj.rotation_euler[2] = way * math.tau * k / 8
+        obj.keyframe_insert("rotation_euler", index=2, frame=fps * seconds * k / 8)
+    obj.rotation_euler[2] = 0.0
+    linear_keys(obj)
+
+
+# the music note's parts (shares of its size): its heads' radii and tilt, its stems' and beam's round thickness
+BLOB_NOTE = {"head": (0.36, 0.27, 0.26), "tilt": 25.0, "stem": 0.1, "beam": 0.12}
+
+
+def note_pair(s, tris=440):
+    """The music note: two eighth notes beamed together, size s, in one piece, a round inflatable: the heads, the
+    stems and the beam melt into one another (blobs()), so each stem grows out of its head with no seam. Lying in the
+    xz plane, centred between the heads. As written, seen from the front (-z here; the model's axes mirror x): two
+    oval heads tilted up to the right, the right one a little higher, a stem rising from each one's right side, a
+    thick beam across their tops rising to the right with them."""
+    k = 0.75                                    # (wider than one note: a little smaller, about as much of it)
+    heads = [(-0.52, -0.06), (0.52, 0.06)]       # (apart: heads that touch melt together)
+    tops = [y + 1.1 for _, y in heads]
+    parts = []
+    for (x, y), t in zip(heads, tops):
+        parts.append(G.blob_ellipsoid((-x, y, 0), BLOB_NOTE["head"], -BLOB_NOTE["tilt"]))
+        parts += G.blob_row([(-(x + 0.24), y, 0), (-(x + 0.24), t, 0)], BLOB_NOTE["stem"])
+    parts += G.blob_row([(-(x + 0.24), t, 0) for (x, _), t in zip(heads, tops)], BLOB_NOTE["beam"])
+    bm = G.blobs(parts, 0.025, tris)
+    G.move(bm, (0, 0, 0), rot=(90, 0, 0), scale=(s * k, s * k, s * k))
     return bm
 
 

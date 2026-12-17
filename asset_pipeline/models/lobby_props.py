@@ -315,7 +315,12 @@ def pandas(m, coll):
         pairs.append((px, pz, face(px, pz, 0, -10), prop))
     for px, pz, yaw, prop in pairs:
         plushie(m, px, pz, yaw, prop, s=PLUSH_S)
-        coll.append(G.box(1.1 * PLUSH_S, 1.6 * PLUSH_S, 1.1 * PLUSH_S, (px, 0.8 * PLUSH_S, pz)))
+        coll.append(G.move(plushie_collider(PLUSH_S), (px, 0, pz)))
+
+
+def plushie_collider(s):
+    """A panda plushie of size s: a box round it."""
+    return G.box(1.1 * s, 1.6 * s, 1.1 * s, (0, 0.8 * s, 0))
 
 
 # ---------------------------------------------------------------------------------------------------------------------
@@ -388,9 +393,12 @@ def speaker_pair(m, x, z, coll):
         bw_stack(t)
         px, pz = loc(x, z, yaw, sx * 1.6, 0)
         stamp(m, t, (px, 0, pz), yaw - sx * 8)
-        c = G.box(2.6, 5.0, 2.2, (0, 2.5, 0))
-        G.move(c, (px, 0, pz), rot=(0, yaw - sx * 8, 0))
-        coll.append(c)
+        coll.append(G.move(stack_collider(), (px, 0, pz), rot=(0, yaw - sx * 8, 0)))
+
+
+def stack_collider():
+    """A speaker stack (bw_stack): a box round it."""
+    return G.box(2.6, 5.0, 2.2, (0, 2.5, 0))
 
 
 def headphones(m, x, z, coll):
@@ -464,11 +472,16 @@ def vinyl_disc(m):
     m.add(disc, "Vinyl", 0.05)
 
 
+def vinyl_collider():
+    """A floating record: a thin 8-sided disc."""
+    return G.cylinder(VINYL_R, -0.06, 0.06, 8)
+
+
 def build_vinyl(col):
     m = G.Model("Lobby_Vinyl")
     vinyl_disc(m)
     obj = m.build(col)
-    G.collider("Lobby_Vinyl", G.cylinder(VINYL_R, -0.06, 0.06, 16), obj, col)
+    G.collider("Lobby_Vinyl", vinyl_collider(), obj, col)
     return obj
 
 
@@ -520,8 +533,12 @@ def gift_stack(m, x, z, rng, coll, sizes):
         gift(t, w, h, w * rng.uniform(0.85, 1.0), y, mats[i % 4], rng.uniform(-30, 30), bow=(i == len(sizes) - 1))
         y += h
     stamp(m, t, (x, 0, z))
-    c = G.box(sizes[0][0], y, sizes[0][0], (x, y / 2, z))
-    coll.append(c)
+    coll.append(G.move(gift_stack_collider(sizes[0][0], y), (x, 0, z)))
+
+
+def gift_stack_collider(w, h):
+    """A stack of gifts h tall, its bottom one w wide: a box as wide as that, all the way up."""
+    return G.box(w, h, w, (0, h / 2, 0))
 
 
 def bamboo_stalk(t, x, z, h, lean, rad, rng):
@@ -534,6 +551,11 @@ def bamboo_stalk(t, x, z, h, lean, rad, rng):
         lf = leaf(rng.uniform(1.2, 1.6), 0.32)
         G.move(lf, p, rot=(0, rng.uniform(0, 360), -rng.uniform(15, 40)))
         t.add(lf, ("pink", "bubble")[j % 2], 0.02)
+
+
+def stalk_collider(h, rad):
+    """A bamboo stalk h tall, rad thick: upright (its lean left out)."""
+    return G.cylinder(rad, 0.0, h, 6)
 
 
 def party(m, coll):
@@ -550,9 +572,7 @@ def party(m, coll):
             lean = (math.sin(a) * r * 0.25 + rng.uniform(-0.3, 0.3), math.cos(a) * r * 0.25 + rng.uniform(-0.3, 0.3))
             rad = rng.uniform(0.2, 0.28)
             bamboo_stalk(t, x, z, h, lean, rad, rng)
-            c = G.cylinder(rad, 0.0, h, 6)
-            G.move(c, (x, 0, z))
-            coll.append(c)
+            coll.append(G.move(stalk_collider(h, rad), (x, 0, z)))
         stamp(m, t)
     # gift boxes: stacks either side behind the launch pad and behind the spawn
     for x, z in GIFTS:

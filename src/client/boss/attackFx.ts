@@ -30,8 +30,8 @@ import { AWAY, MODELS, TEXTURES, glowMaterial, setVisible } from '../util'
  * glitches; walking or dancing in the others, as boss.ts has it) are given to src/client/boss/boss.ts by attackLook().
  * - glitter: at each strike a red circle, then a big glint (a four-point star in a thin ring) bursting there and a
  *   red ring racing out over the floor
- * - disco: the spiral of light (arena:Spiral: a line of light in a ribbon of glitter, rings round its foot) turning
- *   round the panda; disco balls flying out over the floor and hopping, a red circle where each will land, a red ring
+ * - disco: the spiral of light (arena:Spiral: a line of light in a ribbon of glitter, rings round its foot, turning in
+ *   its model's own clip) round the panda; disco balls flying out over the floor and hopping, a red circle where each will land, a red ring
  *   when it does
  * - glitch: the panda flickering out, three copies (arena:Copy 0..2) standing still, flickering out of step, then a
  *   glint and a red ring at each; round after round
@@ -47,13 +47,12 @@ import { AWAY, MODELS, TEXTURES, glowMaterial, setVisible } from '../util'
 /** the danger red (a pinkish red: asset_pipeline/lib/paint.py DANGER), and how much it glows */
 export const DANGER = Color3.create(1, 0.23, 0.42)
 const DANGER_GLOW = 0.6
-const WHITE = Color3.create(1, 0.96, 1)
+/** no tint: a picture shown in its own colours (the glint's, painted in: asset_pipeline/lib/paint.py glint) */
+const WHITE = Color3.White()
 const FLAT = Quaternion.fromEulerDegrees(90, 0, 0)
 const FLOOR_Y = ARENA.y + 0.06
 /** the red walls' height round a warning */
 const WALL_H = 1.1
-/** how fast the spiral of light turns (degrees a ms) */
-const SPIRAL_TURN = 0.12
 
 // --- pools of pictures on planes -----------------------------------------------------------------------------------
 
@@ -276,7 +275,7 @@ function settleModels(m: Models) {
 
 function setup() {
   shocks = makePool('red rings', ringsAtOnce(), FX.file, UV.shock, false)
-  glints = makePool('stars', starsAtOnce(), 'fx_glint.png', undefined, true)
+  glints = makePool('stars', starsAtOnce(), FX.file, UV.glint, true)
   pools = [shocks, glints]
 }
 
@@ -470,20 +469,18 @@ function glitter(a: Attack, t: number) {
   }
 }
 
-/** The spiral of light round the panda during the disco spin, turning, growing in as the spin starts and shrinking
- * away at the end. */
+/** The spiral of light round the panda during the disco spin (turning in its clip), growing in as the spin starts and
+ * shrinking away at the end; written only when it changes. */
 function drawSpiral(t: number, len: number) {
   if (!spiral) return
   const grow = Math.min(1, Math.max(0, t / 300), Math.max(0, (len - t) / 300))
   setVisible(spiral, grow > 0)
   if (grow <= 0) return
   const b = bossPose()
-  const turn = t * SPIRAL_TURN
-  Transform.createOrReplace(spiral, {
-    position: at(b.x, ARENA.y, b.z),
-    rotation: Quaternion.fromEulerDegrees(0, turn, 0),
-    scale: Vector3.create(grow, grow, grow)
-  })
+  const position = at(b.x, ARENA.y, b.z)
+  const now = Transform.get(spiral)
+  if (now.scale.x === grow && Vector3.equals(now.position, position)) return
+  Transform.createOrReplace(spiral, { position, scale: Vector3.create(grow, grow, grow) })
 }
 
 function disco(a: Attack, t: number, len: number) {

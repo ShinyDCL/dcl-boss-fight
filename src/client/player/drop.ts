@@ -1,7 +1,6 @@
 import {
-  engine, Entity, InputModifier, MainCamera, Material, MaterialTransparencyMode, MeshCollider, MeshRenderer, ParticleSystem,
-  PBParticleSystem_BlendMode, PBParticleSystem_SimulationSpace, TextureWrapMode, Transform, Tween, VirtualCamera,
-  VisibilityComponent
+  engine, Entity, InputModifier, MainCamera, Material, MaterialTransparencyMode, MeshCollider, MeshRenderer,
+  TextureWrapMode, Transform, Tween, VirtualCamera, VisibilityComponent
 } from '@dcl/sdk/ecs'
 import { Color3, Color4, Quaternion, Vector2, Vector3 } from '@dcl/sdk/math'
 import { movePlayerTo } from '~system/RestrictedActions'
@@ -17,18 +16,18 @@ import { startFightShow } from '../floor/floor'
 import { landingRipple } from '../floor/keys'
 import { LOBBY_SKY, setSky, settleSky } from '../world/sky'
 import { party, serverNow } from '../sync'
-import { TEXTURES, after, setVisible } from '../util'
+import { TEXTURES, setVisible } from '../util'
 
 /**
  * The way into the arena, a little cinematic. When the party goes (the countdown ran out):
- * 1. the screen flashes pink, and under the flash the player is moved high over the arena, facing the boss, onto a
+ * 1. the screen flashes white (only a trace warm) behind a starburst (white through cream to a pale sand), and under the flash the player is moved high over the arena, facing the boss, onto a
  *    hidden floor; the flash holds until they are there, then the floor goes, and once they are falling the flash
  *    clears, so neither the move nor a standing start shows
- * 2. they fall through the sky, unable to move, glitter left behind them and a ring of speed lines racing up round
+ * 2. they fall through the sky, unable to move, a ring of speed lines racing up round
  *    them, while a camera in front of them, at their face's height, watches them (fixed to the player, so it keeps up
  *    with them exactly: placed from their position each frame, it lagged a frame and they seemed to shake)
- * 3. past the speed lines' bottom they are gone, and the camera cuts to high above them, watching them land (a puff
- *    of pink dust, and the keys lighting up in a rainbow ring racing out from them)
+ * 3. past the speed lines' bottom they are gone, and the camera cuts to high above them, watching them land (the keys
+ *    lighting up in a rainbow ring racing out from them)
  * 4. the boss's entrance (not if the fight started without them: their arena took too long to load): quick cuts round
  *    Megapaw, a glow turning round it, while the sky flashes through candy colours and its clouds whirl,
  *    settling back to day; the last shot closes in on its head from the front, the whole head in view, and holds
@@ -48,14 +47,9 @@ const FALL = { x: ARENA.x + 2.4, z: ARENA.z - 16.8, bottom: ARENA.y + 14, height
 /** the speed lines: panels this many round, this far from the middle; one texture tile is this many metres tall,
  * and they race up this many tiles a second */
 const LINES = { panels: 12, radius: 5.4, tile: 16, speed: 3 }
-/** the panels' colours, round the fall (the scene's candy colours: pink, cyan, lemon, lilac, mint, bubblegum) */
-const LINE_COLORS = [
-  Color3.fromHexString('#ff3ea5'), Color3.fromHexString('#36c3ff'), Color3.fromHexString('#ffe94a'),
-  Color3.fromHexString('#b28cff'), Color3.fromHexString('#7dffc9'), Color3.fromHexString('#ff8fd0')
-]
 const FLASH_IN_MS = 350
-/** after the move the flash plays on for this long (white-hot cooling to pink, the burst growing and fading), then
- * clears this fast (through lilac) - but not before they are falling: it waits in plain pink till then */
+/** after the move the flash plays on for this long (its white warming, the burst growing and fading), then clears
+ * this fast - but not before they are falling: it waits in the warm white till then */
 const FLASH_HOLD_MS = 450
 const FLASH_OUT_MS = 650
 /** they count as at the top of the fall this close to where they were sent; if the move never shows, the fall
@@ -66,14 +60,11 @@ const ARRIVE_MAX_MS = 3000
  * after the floor went */
 const FALLING_M = 0.4
 const FALLING_MAX_MS = 800
-/** the player's position is this far over their feet */
-const FEET = 0.8
 /** the fall's camera: this far in front of the player, this far over their position */
 const ORBIT = { radius: 3.4, up: 0.3 }
-/** the flash's colours: white-hot at its peak, then pink, fading out through lilac; the burst's widest (UI px) */
-const FLASH = {
-  hot: { r: 1, g: 0.93, b: 0.97 }, pink: { r: 1, g: 0.56, b: 0.82 }, lilac: { r: 0.72, g: 0.6, b: 1 }, burst: 2600
-}
+/** the flash's colours: white at its peak, then a white only a trace warm and a touch softer (the burst's cream and
+ * sand stand out over it: asset_pipeline/lib/paint.py flash_burst), fading out; the burst's widest (UI px) */
+const FLASH = { hot: { r: 1, g: 0.997, b: 0.99 }, warm: { r: 0.985, g: 0.975, b: 0.96 }, burst: 2600 }
 /** the top camera: this high over the arena */
 const TOP_HIGH = 13
 /** after landing: the top shot holds this long (the keys' rings of light out from the landing: src/client/floor/keys.ts
@@ -129,10 +120,6 @@ let entrance = false
 let skyAt = 0
 let aura: Entity | null = null
 const lines: Entity[] = []
-/** the glitter left behind the falling player */
-let dust: Entity | null = null
-/** how long a landing's puff emitter is kept (ms: its clouds' lifetime and more) */
-const PUFF_MS = 3000
 const cams = {
   orbit: null as Entity | null, top: null as Entity | null, cut: null as Entity | null, reveal: null as Entity | null
 }
@@ -175,24 +162,24 @@ function flashIn(k: number) {
   setFlash(FLASH.hot, Math.min(1, Math.max(0, (k - 0.4) / 0.6)))
 }
 
-/** The flash after the move: it plays on (white-hot cooling to pink, the burst still growing, fading), waits in pink
- * until they are falling, then clears through lilac, easing out to nothing. */
+/** The flash after the move: it plays on (its white warming, the burst still growing, fading), waits in the warm
+ * white until they are falling, then clears, easing out to nothing. */
 function flashAfter(now: number) {
   const ms = now - movedAt
   if (ms < FLASH_HOLD_MS) {
     const k = ms / FLASH_HOLD_MS
     setBurst(FLASH.burst * (1 + 0.25 * k), 1 - k)
-    setFlash(mix(FLASH.hot, FLASH.pink, k), 1)
+    setFlash(mix(FLASH.hot, FLASH.warm, k), 1)
     return
   }
   setBurst(0, 0)
   if (!fallingAt) {
-    setFlash(FLASH.pink, 1)
+    setFlash(FLASH.warm, 1)
     return
   }
   const k = Math.min(1, (now - Math.max(movedAt + FLASH_HOLD_MS, fallingAt)) / FLASH_OUT_MS)
   const e = k * k * (3 - 2 * k)
-  setFlash(mix(FLASH.pink, FLASH.lilac, e), 1 - e)
+  setFlash(FLASH.warm, 1 - e)
 }
 
 function camera(fov: number, seconds: number, lookAt?: Entity) {
@@ -258,14 +245,14 @@ function makeLines() {
       scale: Vector3.create(w, h, 1)
     })
     MeshRenderer.setPlane(e)
-    // see-through, glowing in the panel's candy colour (the streaks are white in the texture)
-    const c = LINE_COLORS[i % LINE_COLORS.length]
+    // see-through, glowing in the streaks' own colour (in the texture: asset_pipeline/lib/paint.py speed_lines)
+    const tex = Material.Texture.Common({
+      src: TEXTURES + 'fx_speedlines.png', wrapMode: TextureWrapMode.TWM_REPEAT, tiling: Vector2.create(1, h / LINES.tile)
+    })
     Material.setPbrMaterial(e, {
-      texture: Material.Texture.Common({
-        src: TEXTURES + 'fx_speedlines.png', wrapMode: TextureWrapMode.TWM_REPEAT, tiling: Vector2.create(1, h / LINES.tile)
-      }),
+      texture: tex, emissiveTexture: tex,
       transparencyMode: MaterialTransparencyMode.MTM_ALPHA_BLEND,
-      albedoColor: Color4.create(c.r, c.g, c.b, 1), emissiveColor: c, emissiveIntensity: 1.1,
+      albedoColor: Color4.White(), emissiveColor: Color3.White(), emissiveIntensity: 1.1,
       roughness: 1, metallic: 0, specularIntensity: 0, castShadows: false
     })
     // the offset grows down the texture, so the streaks move up
@@ -273,42 +260,6 @@ function makeLines() {
     VisibilityComponent.create(e, { visible: false })
     lines.push(e)
   }
-}
-
-/** The landing: a pink puff of dust billowing out round their feet, a few big clouds (the Lightning's smoke cloud,
- * tinted pink). A new emitter each landing, gone once it has faded (one set again with the same settings did not fire
- * again). */
-function landingPuff(p: Vector3) {
-  const puff = engine.addEntity()
-  Transform.create(puff, { position: Vector3.create(p.x, ARENA.y + 0.3, p.z) })
-  after(PUFF_MS, () => engine.removeEntity(puff))
-  ParticleSystem.create(puff, {
-    loop: false, lifetime: 1.8, maxParticles: 12, gravity: -0.15, rate: 0,
-    initialSize: { start: 2, end: 3 }, sizeOverTime: { start: 1, end: 2.2 },
-    initialVelocitySpeed: { start: 1.5, end: 4 },
-    initialColor: { start: Color4.create(1, 0.6, 0.86, 1), end: Color4.create(1, 0.76, 0.93, 1) },
-    colorOverTime: { start: Color4.create(1, 1, 1, 0.85), end: Color4.create(1, 1, 1, 0) },
-    texture: { src: TEXTURES + 'p_smoke_cloud.png' }, blendMode: PBParticleSystem_BlendMode.PSB_ALPHA, billboard: true,
-    shape: ParticleSystem.Shape.Sphere({ radius: 0.6 }), simulationSpace: PBParticleSystem_SimulationSpace.PSS_WORLD,
-    rotationOverTime: Quaternion.fromEulerDegrees(0, 0, 40),
-    bursts: { values: [{ time: 0, count: 10, cycles: 1, interval: 0.01, probability: 1 }] }
-  })
-}
-
-function makeDust() {
-  dust = engine.addEntity()
-  Transform.create(dust, { position: Vector3.create(FALL.x, FALL.bottom, FALL.z) })
-  ParticleSystem.create(dust, {
-    active: false, loop: true, rate: 50, lifetime: 1.6, maxParticles: 100, gravity: -0.2,
-    initialSize: { start: 0.5, end: 0.9 }, sizeOverTime: { start: 1, end: 0.3 },
-    initialVelocitySpeed: { start: 0.3, end: 1.0 },
-    // white, a few just blushing pink, fading as they go
-    initialColor: { start: Color4.White(), end: Color4.fromHexString('#ffd6eeff') },
-    colorOverTime: { start: Color4.White(), end: Color4.create(1, 1, 1, 0) },
-    texture: { src: TEXTURES + 'p_glitter.png' }, blendMode: PBParticleSystem_BlendMode.PSB_ALPHA, billboard: true,
-    shape: ParticleSystem.Shape.Sphere({ radius: 0.7 }), simulationSpace: PBParticleSystem_SimulationSpace.PSS_WORLD,
-    rotationOverTime: Quaternion.fromEulerDegrees(0, 0, 120)
-  })
 }
 
 /** The hidden floor at the top of the fall, under where they are sent (or gone: they fall). */
@@ -323,24 +274,14 @@ function setTopFloor(at: Vector3 | null) {
   MeshCollider.setBox(topFloor)
 }
 
-/** The glitter: on or off, and kept at the player's feet (the bits it lets go stay where they were let go, so as
- * the player falls they stream up away from them). */
-function glitter(on: boolean, p?: Vector3) {
-  if (!dust) return
-  const ps = ParticleSystem.getMutableOrNull(dust)
-  if (ps && ps.active !== on) ps.active = on
-  if (on && p) Transform.getMutable(dust).position = Vector3.create(p.x, p.y - FEET, p.z)
-}
-
 /** Give the player their camera and controls back. */
 function release() {
   stage = 'idle'
   const mc = MainCamera.getMutableOrNull(engine.CameraEntity)
   if (mc) mc.virtualCameraEntity = undefined
   if (InputModifier.has(engine.PlayerEntity)) InputModifier.deleteFrom(engine.PlayerEntity)
-  setFlash(FLASH.pink, 0)
+  setFlash(FLASH.warm, 0)
   setBurst(0, 0)
-  glitter(false)
   setTopFloor(null)
   showLines(false)
   showAura(false)
@@ -432,7 +373,6 @@ function step(now: number) {
 
   if (stage === 'fall') {
     if (p.y > FALL.bottom + 5) seenFalling = true
-    glitter(seenFalling, p)
     // past the speed lines' bottom: they go, the camera cuts to high above them
     if (seenFalling && p.y < FALL.bottom - 1) {
       showLines(false)
@@ -448,10 +388,8 @@ function step(now: number) {
   if (stage === 'land') {
     if (!landedAt && (p.y < ARENA.y + LANDED_Y || since > LAND_MAX_MS)) {
       landedAt = now
-      landingPuff(p)
       landingRipple(p.x, p.z)
     }
-    glitter(!landedAt, p)
     if (landedAt && now - landedAt > TOP_HOLD_MS) {
       if (entrance) startEntrance(p, now)
       else startReveal(p, now)
@@ -562,7 +500,6 @@ export function setupDrop() {
   cams.cut = camera(50, 0, cutTarget)
   cams.reveal = camera(60, 0.8)
   makeLines()
-  makeDust()
   engine.addSystem(function dropSystem(dt: number) {
     const now = Date.now()
     // the cinema bars: in from the moment they start falling (not over the flash) till the end, out after

@@ -1,9 +1,8 @@
 import {
-  AvatarLocomotionSettings, Billboard, BillboardMode, engine, Entity, GltfContainer, MeshRenderer,
-  ParticleSystem, PBParticleSystem_BlendMode, PBParticleSystem_SimulationSpace,
-  Transform, Tween, VisibilityComponent
+  AvatarLocomotionSettings, Billboard, BillboardMode, engine, Entity, GltfContainer, MeshRenderer, Transform, Tween,
+  VisibilityComponent
 } from '@dcl/sdk/ecs'
-import { Color3, Color4, Quaternion, Vector3 } from '@dcl/sdk/math'
+import { Color3, Quaternion, Vector3 } from '@dcl/sdk/math'
 
 import { ARENA } from '../../shared/layout'
 import { Tornadoes as TornadoesC } from '../../shared/schemas'
@@ -11,19 +10,18 @@ import { TORNADO, Tornadoes, tornadoAt, tornadoRadius, tornadoSize } from '../..
 import { arenaLoaded, onArenaLoad, onArenaUnload } from '../world/arenaLoader'
 import { currentPlace } from '../world/places'
 import { ofShownRaid, serverNow } from '../sync'
-import { AWAY, MODELS, TEXTURES, glowMaterial } from '../util'
+import { AWAY, MODELS, glowMaterial } from '../util'
 
 /**
  * The boss's tornadoes as every client draws them (shared/tornado.ts; the server says when: server/attacks.ts): each
  * bright white and cyan brush strokes winding round a see-through deep blue column of wind (Arena_Tornado: one
- * model), turning (the strokes seem to climb), cyan and white glitter streaming up off it, rising out of the floor,
+ * model), turning (the strokes seem to climb), rising out of the floor,
  * wandering over it standing straight, and sinking back. The local player in one is slowed right down (their run,
  * jog and walk, and their jumps: AvatarLocomotionSettings) until they are out of it, and shows it: a few blue
  * clouds of smoke standing round them, staying with them as they wade on.
  */
 
 const MODEL = MODELS + 'Arena_Tornado.glb'
-const GLITTER = TEXTURES + 'p_glitter.png'
 /** how fast it turns (degrees a second; the way the strokes seem to climb) */
 const TURN = -150
 /** the smoke round a slowed player: its middle this high over their position (their feet), about their hips; how
@@ -55,18 +53,6 @@ function makeRig(): Rig {
   const model = engine.addEntity()
   Transform.create(model, { parent: root })
   GltfContainer.create(model, { src: MODEL, visibleMeshesCollisionMask: 0, invisibleMeshesCollisionMask: 0 })
-  // the glitter streaming up off it (left behind as it moves on)
-  ParticleSystem.create(root, {
-    active: false, loop: true, rate: 16, lifetime: 2.4, maxParticles: 45, gravity: -0.4,
-    initialSize: { start: 0.3, end: 0.6 }, sizeOverTime: { start: 1, end: 0.2 },
-    initialVelocitySpeed: { start: 4, end: 7.5 },
-    initialColor: { start: Color4.White(), end: Color4.create(0.45, 0.84, 1, 1) },
-    colorOverTime: { start: Color4.White(), end: Color4.create(1, 1, 1, 0) },
-    texture: { src: GLITTER }, blendMode: PBParticleSystem_BlendMode.PSB_ADD, billboard: true,
-    shape: ParticleSystem.Shape.Cone({ radius: 2.6, angle: 28 }),
-    simulationSpace: PBParticleSystem_SimulationSpace.PSS_WORLD,
-    rotationOverTime: Quaternion.fromEulerDegrees(0, 0, 160)
-  })
   return { root, model, up: false }
 }
 
@@ -75,7 +61,6 @@ function show(r: Rig, on: boolean) {
   if (r.up === on) return
   r.up = on
   VisibilityComponent.createOrReplace(r.root, { visible: on, propagateToChildren: true })
-  ParticleSystem.getMutable(r.root).active = on
   if (on) {
     Tween.setRotateContinuous(r.model, Quaternion.fromEulerDegrees(0, 90, 0), TURN)
   } else {

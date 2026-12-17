@@ -15,6 +15,11 @@ import { ARENA } from '../shared/layout'
 export const MODELS = 'assets/scene/models/'
 export const TEXTURES = MODELS + 'textures/'
 
+/** the one warm white (asset_pipeline/lib/paint.py WARM, painted into the glints, the spiral, the speed lines, the
+ * aiming circles and walls, and the shields): what the scene tints a shared white picture with to match them (the
+ * lobby's launch rings) */
+export const WARM_WHITE = Color3.fromHexString('#fff2e2')
+
 /** where pooled things wait out of sight (far under the arena's floor) */
 export const AWAY = Vector3.create(ARENA.x, ARENA.y - 40, ARENA.z)
 

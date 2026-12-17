@@ -5,7 +5,7 @@ Hidden faces. Each face is tested by casting rays from a few points on it, out i
 ray hits the model again, the face is enclosed (buried in another part, or pressed against one) and can go. Only the
 model's own geometry blocks rays, so the result holds wherever the model stands, with two exceptions it is told about:
 
-- the ink outline (the inverted hull, material Ink) never blocks: from outside it is all back faces, culled. A hull
+- the ink outline (the inverted hull, its faces marked geo.OUTLINE) never blocks: from outside it is all back faces, culled. A hull
   face is itself hidden when, seen from the outside it is pushed towards, it lies buried in the model's solid parts.
 - see-through materials (alpha mask or blend: stickers, the launch pad's light) neither block nor go.
 - grounded models stand on the plaza's floor (y = 0): a face lying on the floor, facing down, is hidden by it.
@@ -20,7 +20,8 @@ import bmesh
 from mathutils import Vector
 from mathutils.bvhtree import BVHTree
 
-INK = "Ink"
+from geo import OUTLINE
+
 FLOOR = 0.02          # a face whose highest point is this close to the floor, in a grounded model, lies on it
 
 
@@ -41,6 +42,12 @@ def _see_through(mat):
     if mat is None or not mat.use_nodes:
         return False
     return any(n.type == "BSDF_PRINCIPLED" and n.inputs["Alpha"].is_linked for n in mat.node_tree.nodes)
+
+
+def _ink(bm):
+    """The indices of bm's ink hull faces (marked OUTLINE)."""
+    layer = bm.faces.layers.int.get(OUTLINE)
+    return {f.index for f in bm.faces if layer is not None and f[layer]}
 
 
 def _escapes(tree, origin, direction, reach, own, eps):
@@ -71,10 +78,9 @@ def strip_hidden(obj, grounded=False, rays=96, eps=1e-3, min_dot=0.05):
     bm.faces.ensure_lookup_table()
     bm.normal_update()
     tris_before = sum(len(f.verts) - 2 for f in bm.faces)
-    names = [m.name if m else "" for m in me.materials]
-    ink = {i for i, n in enumerate(names) if n == INK}
+    ink = _ink(bm)
     clear = {i for i, m in enumerate(me.materials) if _see_through(m)}
-    solid = [f for f in bm.faces if f.material_index not in ink and f.material_index not in clear]
+    solid = [f for f in bm.faces if f.index not in ink and f.material_index not in clear]
     if not solid:
         bm.free()
         return tris_before, tris_before
@@ -86,7 +92,7 @@ def strip_hidden(obj, grounded=False, rays=96, eps=1e-3, min_dot=0.05):
     for face in bm.faces:
         if face.material_index in clear or face.calc_area() < 1e-12:
             continue
-        is_ink = face.material_index in ink
+        is_ink = face.index in ink
         out = -face.normal if is_ink else face.normal          # the side the face is seen from (a hull: outwards)
         if grounded and not is_ink and out.z < -0.5 and max(v.co.z for v in face.verts) <= FLOOR:
             doomed.append(face)                                # face down on the floor
@@ -127,12 +133,15 @@ def check_normals(obj):
     bm = bmesh.new()
     bm.from_mesh(me)
     names = [m.name if m else "" for m in me.materials]
+    ink = _ink(bm)
     seen = set()
     checked, wrong, opened = 0, [], 0
     for f0 in bm.faces:
         if f0.index in seen:
             continue
-        # one piece: faces of one material joined by edges
+        # one piece: faces of one material joined by edges (a hull's apart from a solid part's)
+        def same(g):
+            return g.material_index == f0.material_index and (g.index in ink) == (f0.index in ink)
         piece, stack = [], [f0]
         seen.add(f0.index)
         while stack:
@@ -140,11 +149,11 @@ def check_normals(obj):
             piece.append(f)
             for e in f.edges:
                 for g in e.link_faces:
-                    if g.index not in seen and g.material_index == f0.material_index:
+                    if g.index not in seen and same(g):
                         seen.add(g.index)
                         stack.append(g)
         edges = {e for f in piece for e in f.edges}
-        closed = all(sum(1 for g in e.link_faces if g.material_index == f0.material_index) == 2 for e in edges)
+        closed = all(sum(1 for g in e.link_faces if same(g)) == 2 for e in edges)
         if not closed:
             opened += 1
             continue
@@ -154,8 +163,9 @@ def check_normals(obj):
             for i in range(1, len(vs) - 1):
                 vol += vs[0].dot(vs[i].cross(vs[i + 1])) / 6.0
         checked += 1
-        ink = names[f0.material_index] == INK if f0.material_index < len(names) else False
-        if (vol < 0) != ink and abs(vol) > 1e-9:
-            wrong.append((names[f0.material_index] if f0.material_index < len(names) else "?", len(piece)))
+        hull = f0.index in ink
+        if (vol < 0) != hull and abs(vol) > 1e-9:
+            wrong.append(("ink" if hull else names[f0.material_index] if f0.material_index < len(names) else "?",
+                          len(piece)))
     bm.free()
     return checked, wrong, opened

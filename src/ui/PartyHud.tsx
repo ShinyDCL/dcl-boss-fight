@@ -8,9 +8,10 @@ import { DEVICE } from './device'
 // one panel (like the boss's panel in the fight), "GAME STARTS IN" across its top, right under it the seconds big in a
 // slot (each new second pops in large and settles), and right under that who is in (the local player or not). To those
 // not on the launch pad, a sticker under it (like the fight's announcements: src/ui/Announce.tsx) asks them to join. It
-// slides down into place when it opens. With every raid busy (`busy`) the same panel, narrower and shorter, says so
-// instead, no slot. Filled in by src/ui/drivers/partyHud.ts (the slide, the pop, the text, the size, the sticker). Its
-// sizes on a phone and on the desktop: src/ui/device.ts countdown.
+// slides down into place when it opens and back up when it closes; the sticker fades in and out. With every raid busy
+// (`busy`) the same panel, narrower and shorter, says so instead, no slot. Filled in by src/ui/drivers/partyHud.ts (the
+// slide, the fade, the pop, the text, the size, the sticker). Its sizes on a phone and on the desktop: src/ui/device.ts
+// countdown.
 
 export const state = {
   hidden: true,
@@ -23,8 +24,10 @@ export const state = {
   width: 480,
   height: 180,
   lineWidth: 460,
-  /** the sticker asking to join hidden */
-  joinHidden: true
+  /** the sticker asking to join hidden, how far faded in, and how far over its place (UI px) */
+  joinHidden: true,
+  joinOpacity: 0,
+  joinShift: 0
 }
 
 export function PartyHud() {
@@ -89,7 +92,10 @@ export function PartyHud() {
       </UiEntity>
       {state.joinHidden ? null : (
         <UiEntity
-          uiTransform={{ width: state.width, height: 56, margin: { top: 10 }, borderRadius: ROUND, borderWidth: EDGE, borderColor: OUTLINE, justifyContent: 'center', alignItems: 'center' }}
+          uiTransform={{
+            width: state.width, height: 56, margin: { top: 10 + state.joinShift }, opacity: state.joinOpacity,
+            borderRadius: ROUND, borderWidth: EDGE, borderColor: OUTLINE, justifyContent: 'center', alignItems: 'center'
+          }}
           uiBackground={{ color: PINK }}
         >
           <Label

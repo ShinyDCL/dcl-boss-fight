@@ -32,7 +32,8 @@ import { AWAY, MODELS, TEXTURES, after, glowMaterial } from '../util'
 const FLOOR = ARENA.y + 0.07
 const FLAT = Quaternion.fromEulerDegrees(90, 0, 0)
 const PINK = Color3.create(1, 0.35, 0.75)
-const LILAC = Color3.create(0.7, 0.45, 1)
+/** the Shockwave's second ring: a paler pink */
+const LIGHT_PINK = Color3.create(1, 0.6, 0.85)
 const BLUE = Color3.create(0.3, 0.65, 1)
 const GREEN = Color3.create(0.35, 1, 0.35)
 const PLAIN = Color3.create(1, 1, 1)
@@ -49,27 +50,25 @@ export function popIn(ms: number) {
 
 /**
  * Where each picture is in its file, as a plane's corners (u, v: 0..1, v up), both its faces: fx_atlas.png holds the
- * effects' pictures (asset_pipeline/lib/paint.py FX_CELLS: the shockwave ring, the Shockwave's
- * burst, ...), fx_bolts.png the blue bolt (left) and the pink one (right). A pixel in from each picture's edges, so
- * none picks up its neighbour's. The corners go in the Explorer's order (its PlaneFactory): the front bottom-left,
+ * painted effects' pictures (asset_pipeline/lib/paint.py FX_CELLS: the shockwave ring, the boss's glint, ...),
+ * fx_skills.png the skills' pictures made outside (asset_pipeline/README.md: the blue bolt, the pink one, each 256 x 512,
+ * then the Shockwave's burst, 512 square, side by side). A pixel in from each picture's edges, so none picks up its
+ * neighbour's. The corners go in the Explorer's order (its PlaneFactory): the front bottom-left,
  * top-left, top-right, bottom-right, then the back bottom-right, top-right, top-left, bottom-left.
  */
 function corners(u0: number, v0: number, u1: number, v1: number) {
   return [u0, v0, u0, v1, u1, v1, u1, v0, u1, v0, u1, v1, u0, v1, u0, v0]
 }
-function half(right: boolean, px: number) {
-  return right ? corners(0.5 + 1 / px, 0, 1, 1) : corners(0, 0, 0.5 - 1 / px, 1)
-}
-/** the effects' atlas: its file, its size (px) */
-export const FX = { file: 'fx_atlas.png', size: 1024 }
-/** A cell of the effects' atlas (x, y, w, h px, its top row first: paint.py FX_CELLS). */
-function cell(x: number, y: number, w: number, h: number) {
-  const s = FX.size
-  return corners((x + 1) / s, 1 - (y + h - 1) / s, (x + w - 1) / s, 1 - (y + 1) / s)
+/** the effects' atlas, the skills' sheet: each its file, its size (px) */
+export const FX = { file: 'fx_atlas.png', w: 1024, h: 1024 }
+const SKILL_FX = { file: 'fx_skills.png', w: 1024, h: 512 }
+/** A cell of a sheet (x, y, w, h px, its top row first). */
+function cell(sheet: { w: number; h: number }, x: number, y: number, w: number, h: number) {
+  return corners((x + 1) / sheet.w, 1 - (y + h - 1) / sheet.h, (x + w - 1) / sheet.w, 1 - (y + 1) / sheet.h)
 }
 export const UV = {
-  shock: cell(256, 512, 256, 256), burst: cell(512, 0, 512, 512),
-  bolt: half(false, 1024), boltPink: half(true, 1024)
+  shock: cell(FX, 256, 512, 256, 256), glint: cell(FX, 512, 0, 512, 512),
+  bolt: cell(SKILL_FX, 0, 0, 256, 512), boltPink: cell(SKILL_FX, 256, 0, 256, 512), burst: cell(SKILL_FX, 512, 0, 512, 512)
 }
 
 /** a picture: its file, the part of it (UV), its colour and glow */
@@ -110,7 +109,7 @@ const flat = (x: number, z: number, lift: number, size: number, turn = 0) => ({
  * as half that; negative `way`: mirrored), flickering (`dim`: how faint between flickers), fading out over its last
  * part. */
 const bolt = (uvs: number[], t0: number, dur: number, x: number, z: number, h: number, way = 1, dim = 0.2, glow = 1.1) =>
-  piece({ tex: 'fx_bolts.png', uvs, color: PLAIN, glow }, t0, dur, (k) => ({
+  piece({ tex: SKILL_FX.file, uvs, color: PLAIN, glow }, t0, dur, (k) => ({
     position: Vector3.create(x, FLOOR + h / 2, z), scale: Vector3.create((way * h) / 2, h, 1),
     alpha: (Math.floor(k * 7) % 2 === 0 ? 1 : dim) * (k < 0.6 ? 1 : 1 - smooth((k - 0.6) / 0.4))
   }), BillboardMode.BM_Y)
@@ -127,17 +126,17 @@ export function skillFx(kind: number, x: number, z: number) {
 }
 
 function shockwave(x: number, z: number, r: number, land: number) {
-  piece({ tex: FX.file, uvs: UV.burst, color: PLAIN, glow: 1.1 }, land, 450, (k) => ({
+  piece({ tex: SKILL_FX.file, uvs: UV.burst, color: PLAIN, glow: 1.1 }, land, 450, (k) => ({
     position: Vector3.create(x, FLOOR + 2.5, z), scale: Vector3.scale(Vector3.One(), 10 * Math.min(1, k / 0.18)),
     alpha: k < 0.18 ? 1 : 1 - smooth((k - 0.18) / 0.82)
   }), BillboardMode.BM_ALL)
   piece(SHOCK(PINK, 1.1), land, 650, (k) => ({
     ...flat(x, z, 0.1, r * 2 * (0.4 + 0.85 * out(k))), alpha: (1 - k) ** 1.5
   }))
-  piece(SHOCK(LILAC, 1.0), land + 90, 650, (k) => ({
+  piece(SHOCK(LIGHT_PINK, 1.0), land + 90, 650, (k) => ({
     ...flat(x, z, 0.12, r * 2 * (0.3 + 0.7 * out(k))), alpha: (1 - k) ** 1.5 * 0.8
   }))
-  piece({ tex: FX.file, uvs: UV.burst, color: PLAIN, glow: 0.9 }, land, 500, (k) => ({
+  piece({ tex: SKILL_FX.file, uvs: UV.burst, color: PLAIN, glow: 0.9 }, land, 500, (k) => ({
     ...flat(x, z, 0.08, r * 2 * (0.9 + 0.5 * out(k)), 40 * k), alpha: 1 - smooth(k)
   }))
   for (let i = 0; i < 5; i++) {
@@ -212,8 +211,8 @@ function spikes(x: number, z: number, r: number, land: number) {
 // they thin away, shaded in their skill's colour: the Lightning's blue; the Spikes' fewer, smaller and green. Both
 // spread over their circle.
 const SMOKE = {
-  blue: { count: 10, size: [3.5, 5.5], spread: 1.6, from: Color4.create(0.7, 0.84, 1, 0.9),
-    to: Color4.create(0.58, 0.74, 0.98, 0.85) },
+  blue: { count: 10, size: [3.5, 5.5], spread: 1.6, from: Color4.create(0.53, 0.63, 0.75, 0.9),
+    to: Color4.create(0.44, 0.56, 0.74, 0.85) },
   green: { count: 7, size: [2.6, 4], spread: 1.5, from: Color4.create(0.55, 0.85, 0.55, 0.85),
     to: Color4.create(0.4, 0.7, 0.45, 0.8) }
 }

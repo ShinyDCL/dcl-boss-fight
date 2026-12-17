@@ -54,7 +54,7 @@ In phases 2 and 3, **tornadoes** sometimes come with an attack: they don't hurt 
 | Asset | Origin |
 |---|---|
 | 3D models and most textures | Generated from code in Blender by this project's [asset pipeline](asset_pipeline/README.md) |
-| Lightning bolts, Shockwave burst, smoke (`fx_bolts.png`, `asset_pipeline/lib/fx_burst.png`, `p_smoke_cloud.png`) | Generated with ChatGPT, then cut out and resized |
+| Lightning bolts, Shockwave burst, smoke (`assets/scene/models/textures/fx_skills.png`, `p_smoke_cloud.png`) | Generated with ChatGPT, then cut out and resized |
 | Music (`assets/scene/sounds/`) | Generated with Gemini, then cut into loops for the lobby, the intro and the fight |
 
 ## Running it

@@ -17,15 +17,17 @@ static set for now: what stands in the arena all the time.
 - Arena_KeyLit: one floor key a hair larger all round, its top the whole image: src/client/floor/keys.ts lays copies over the keys
   players stand on and gives each its letter and a glowing colour (keys_lit_glow.png, painted for the scene)
 - Arena_Decor: speaker towers and light trusses on clouds (no colliders)
-- Arena_Floaties_0..2: the floating puffy hearts, stars and notes in three groups (each bobs on its own)
+- Arena_Floaties: the floating puffy hearts, stars and notes in three groups bobbing out of step (its clip,
+  shapes.BOB)
 - Arena_DiscoBall: one disco ball of radius 1, placed (and scaled) at every disco spot; each turns
 - Clouds: candy clouds well out all round the floor, from level with it upwards; the lobby's too (scene.py places it
   round each, at its floor, shown with it)
 - Arena_Stage: the key the panda stands on while the keyboard collapses: one wide blank dark keycap, like a space
   bar (src/client/floor/floor.ts raises it under it, turned the way it faces; no collider), its top at its origin
-- Arena_Spiral: the disco spin's spiral of light round the panda (src/client/boss/attackFx.ts shows it and turns it): a
-  ribbon of glitter winding up round it, a warm white line of light down its middle (painted in it), narrowing as it
-  rises, two bands of glitter on the floor round its foot, each its line of light; origin on the floor at its axis
+- Arena_Spiral: the disco spin's spiral of light round the panda (src/client/boss/attackFx.ts shows it, grows it in
+  and out): a ribbon of glitter winding up round it, a warm white line of light down its middle (painted in it),
+  narrowing as it rises, two bands of glitter on the floor round its foot, each its line of light; origin on the floor
+  at its axis; a still root, the spiral turning under it in its clip (SPIRAL_CLIP)
 - Arena_WallDanger, Arena_WallAim: a mark on the floor, a circle in a see-through wall of light standing round it: red,
   the boss's warnings (src/client/boss/attackFx.ts), warm white, the players' aiming circles (src/client/player/skills.ts):
   radius 1 and 1 m tall (the code scales it to the mark), on the origin, the circle just over it (MARKS)
@@ -59,7 +61,7 @@ import paint
 from arena_layout import (DISCO, FLOAT_GROUPS, HX, HZ, PAD_RADIUS, PITCH, STAND_Y, TILE, TOWERS, WORD_LEN,
                           RESPAWN, RESPAWN_DIR, TORNADO_H, TRUSSES, disco_radius, floaty_spots,
                           letter, ring_pt, tornado_profile)
-from shapes import cloud_puff, floaty, puff_star, speaker_box
+from shapes import BOB, bobbing, cloud_puff, floaty, speaker_box, turning
 
 # a key: half its base, how far its sides lean in, its height; the plate under the keys
 KEY_HALF = PITCH / 2 - 0.07
@@ -180,13 +182,18 @@ def tile(m, k):
     return size
 
 
+def tile_collider(size):
+    """The collider under a size x size patch of the floor's keys (a tile's: its keys and plate as one slab)."""
+    return G.box(size, -PLATE[0], size, (0, PLATE[0] / 2, 0))
+
+
 def build_tiles(col):
     out = []
     for k in range(TILES):
         m = G.Model("Arena_Tile_%02d" % k)
         size = tile(m, k)
         obj = m.build(col)
-        G.collider(obj.name, G.box(size, -PLATE[0], size, (0, PLATE[0] / 2, 0)), obj, col)
+        G.collider(obj.name, tile_collider(size), obj, col)
         out.append(obj)
     return out
 
@@ -197,16 +204,11 @@ def place(bm, x, y, z, yaw):
 
 
 def speaker_tower(t, rng):
-    """A speaker tower about the origin, its cones facing -z: three polka cabinets on a cloud, a glowing star on
-    top."""
+    """A speaker tower about the origin, its cones facing -z: three polka cabinets on a cloud."""
     cloud_puff(t, 0, -3.2, 0, 3.4, rng, 4)
     speaker_box(t, 5.0, 5.2, 3.6, 2, -1.5)
     speaker_box(t, 4.2, 3.6, 3.2, 1, 3.7)
     speaker_box(t, 3.2, 2.6, 2.6, 1, 7.3)
-    star = puff_star(1.3)
-    G.move(star, (0, 0, 0), rot=(-90, 0, 0))
-    G.move(star, (0, 11.4, 0))
-    t.add(star, "glow_lemon", 0.08)
 
 
 def light_truss(m, bx, bz, a, k=TRUSS_K, rng=None):
@@ -291,22 +293,26 @@ def build_decor(col):
     return m.build(col)
 
 
+# the floaties' colours by kind (heart, star, note), as the lobby's (models/lobby.py FLOAT_COLOURS; as many entries as
+# before, so each floaty keeps its turn)
+FLOAT_COLOURS = (["bubble", "pink", "bubble", "pink"], ["lemon", "butter", "butter", "lemon"], ["lav", "violet", "lav"])
+
+
 def build_floaties(col):
-    """The floating hearts, stars and notes (arena_layout.floaty_spots, all but the disco balls), in FLOAT_GROUPS
-    models by floaty i % FLOAT_GROUPS, each placed at the arena's centre."""
+    """The floating hearts, stars and notes (arena_layout.floaty_spots, all but the disco balls): one model placed at
+    the arena's centre, its FLOAT_GROUPS groups bobbing (floaty i in group i % FLOAT_GROUPS)."""
     rng = random.Random(33)
     groups = [G.Model("Arena_Floaties_%d" % g) for g in range(FLOAT_GROUPS)]
     for i, (x, y, z, s, a, kind) in enumerate(floaty_spots()):
         if kind == DISCO:
             continue
         bm = floaty(kind, s)
-        mat = rng.choice((["pink", "bubble", "cyan", "lemon"], ["lemon", "mint", "sky", "white"],
-                          ["lav", "cyan", "pink"])[kind])
+        mat = rng.choice(FLOAT_COLOURS[kind])
         G.move(bm, (0, 0, 0), rot=(-90, 0, 0))
         G.move(bm, (0, 0, 0), rot=(rng.uniform(-20, 20), a + rng.uniform(-30, 30), rng.uniform(-25, 25)))
         G.move(bm, (x, y, z))
         groups[i % FLOAT_GROUPS].add(bm, mat, s * 0.04)
-    return [g.build(col) for g in groups]
+    return [bobbing(col, "Arena_Floaties", groups)]
 
 
 def build_disco(col):
@@ -319,12 +325,17 @@ def build_disco(col):
 PAD_RING_IN = 0.35   # the pad's glowing ring: this far in from its edge (to the ring's middle)
 
 
+def pad_collider():
+    """A jump pad's collider: a squat 6-sided cylinder, its top level with the pad's."""
+    return G.cylinder(PAD_RADIUS, -0.1, 0.18, 6)
+
+
 def build_pad(col):
     """A jump pad: a round blank key (its top 0.18 m over the floor keys) with a glowing ring on its top."""
     m = G.Model("Arena_Pad")
     pad(m)
     obj = m.build(col)
-    G.collider("Arena_Pad", G.cylinder(PAD_RADIUS, -0.1, 0.18, 12), obj, col)
+    G.collider("Arena_Pad", pad_collider(), obj, col)
     return obj
 
 
@@ -350,6 +361,10 @@ def key_lit(m, uv_cell=(0.0, 0.0, 1.0)):
 # rollers' walls of light: two layers back to back)
 SEEN_FROM_INSIDE = ("Arena_Spiral", "Arena_WallDanger", "Arena_WallAim", "Arena_Tornado", "Arena_RollerWallsLong",
                     "Arena_RollerWallsShort")
+# the spiral's clip (asset_pipeline/scene.py plays it, looping): one turn clockwise seen from above, `seconds` long
+SPIRAL_CLIP = {"clip": "Spin", "seconds": 3.0, "fps": 32}
+# models of a few parts moving in a clip (keyed on the parts, merged into one clip)
+ANIMATED = {"Arena_Floaties": BOB["clip"], "Arena_Spiral": SPIRAL_CLIP["clip"]}
 
 
 def build_key_lit(col):
@@ -395,11 +410,16 @@ def respawn(m):
     cloud_puff(m, 0, -1.7, 0, 2.6, rng, 3)
 
 
+def respawn_collider():
+    """The respawn cloud's collider: a flat cylinder under its top."""
+    return G.cylinder(RESPAWN["r"], -0.7, 0.0, 16)
+
+
 def build_respawn(col):
     m = G.Model("Arena_Respawn")
     respawn(m)
     obj = m.build(col)
-    G.collider("Arena_Respawn", G.cylinder(RESPAWN["r"], -0.7, 0.0, 16), obj, col)
+    G.collider("Arena_Respawn", respawn_collider(), obj, col)
     return obj
 
 
@@ -470,9 +490,14 @@ def spiral(m):
 
 
 def build_spiral(col):
-    m = G.Model("Arena_Spiral")
+    """The spiral (spiral) under a still root (an empty), turning (SPIRAL_CLIP)."""
+    import bpy
+    root = bpy.data.objects.new("Arena_Spiral", None)
+    col.objects.link(root)
+    m = G.Model("Arena_Spiral_Turning")
     spiral(m)
-    return m.build(col)
+    turning(m.build(col, parent=root), SPIRAL_CLIP["seconds"], SPIRAL_CLIP["fps"], way=-1)
+    return root
 
 
 # the boss's tornadoes (src/shared/tornado.ts TORNADO: keep the sizes in step), shaped as the reference: one smooth
@@ -716,7 +741,7 @@ def disco_ball(m, r=3.0, rng=None, at=(0.0, 0.0, 0.0)):
     disco_tiles(m, ball, rng or random.Random(4))
     shell = G.sphere(r, r, r, 16, 12)
     G.move(shell, at)
-    m.parts.append((G.outline_shell(shell, r * 0.04), "Ink"))
+    m.parts.append(G.ink(G.outline_shell(shell, r * 0.04)))
     shell.free()
 
 

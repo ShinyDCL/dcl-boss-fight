@@ -13,16 +13,21 @@ import { ATLAS, CLEAR, ROUND, SHADE, SLOT_FRAME, skillUvs } from './palette'
 // the middle (src/ui/parts/OutlinedNumber.tsx: readable over the bright icon); its ink frame deep pink while it is aimed
 // (the Shield, last, is never aimed). Clicking a slot does what its key does (`pressed`, which src/client/player/skills.ts
 // takes). They slide up into place as the fight starts (with the boss's panel coming down: src/ui/FightHud.tsx) and
-// back down after. Filled in by src/client/player/skills.ts (the slide: src/ui/drivers/fightHud.ts).
+// back down after, fading in and out as they do, and fade out while the player is knocked out. Filled in by
+// src/client/player/skills.ts (the fade; the slide: src/ui/drivers/fightHud.ts).
 
 /** a slot's size (UI px; src/client/player/skills.ts sizes the cooldown mask by it) */
 export const SLOT = 96
+/** the room either side of a slot (UI px; src/ui/drivers/damageHud.ts puts a phone's hit texts over their slot) */
+export const SLOT_MARGIN = 8
 /** the keycap's size and how far it sticks out over the slot's top left corner */
 const KEY = { size: 36, out: 11 }
 
 export const state = {
   hidden: true,
   bottom: 36,
+  /** how far faded in (knocked out, they fade out: src/client/player/skills.ts) */
+  opacity: 1,
   /** each slot's mask height (UI px), seconds left ('' when ready), frame colour */
   slots: [0, 1, 2, 3].map(() => ({ shade: 0, cooldown: '', frame: CLEAR })),
   /** the slot clicked (0..3), till src/client/player/skills.ts takes it; -1 none */
@@ -32,7 +37,7 @@ export const state = {
 function Slot(props: { k: number; key?: string }) {
   const s = state.slots[props.k]
   return (
-    <UiEntity uiTransform={{ width: SLOT, height: SLOT, margin: { left: 8, right: 8 } }} onMouseDown={() => (state.pressed = props.k)}>
+    <UiEntity uiTransform={{ width: SLOT, height: SLOT, margin: { left: SLOT_MARGIN, right: SLOT_MARGIN } }} onMouseDown={() => (state.pressed = props.k)}>
       <UiEntity
         uiTransform={{ width: SLOT, height: SLOT, borderRadius: ROUND, borderWidth: SLOT_FRAME, borderColor: s.frame, overflow: 'hidden' }}
         uiBackground={{ textureMode: 'stretch', texture: { src: ATLAS }, uvs: skillUvs(props.k) }}
@@ -61,7 +66,7 @@ export function SkillBar() {
   if (state.hidden) return null
   return (
     <UiEntity uiTransform={{ positionType: 'absolute', position: { bottom: state.bottom }, width: '100%', height: 100, justifyContent: 'center' }}>
-      <UiEntity uiTransform={{ width: 448, height: 100, flexDirection: 'row', justifyContent: 'center', alignItems: 'flex-end' }}>
+      <UiEntity uiTransform={{ width: 448, height: 100, flexDirection: 'row', justifyContent: 'center', alignItems: 'flex-end', opacity: state.opacity }}>
         {state.slots.map((_, k) => (
           <Slot key={'slot' + k} k={k} />
         ))}

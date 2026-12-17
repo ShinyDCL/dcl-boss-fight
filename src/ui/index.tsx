@@ -1,6 +1,8 @@
 /** @jsx ReactEcs.createElement */
 import ReactEcs, { UiEntity, ReactEcsRenderer, ScreenInsetArea } from '@dcl/sdk/react-ecs'
 import { Announce } from './Announce'
+import { DamageHud } from './DamageHud'
+import { setupDamageHud } from './drivers/damageHud'
 import { setupFightHud } from './drivers/fightHud'
 import { setupGuideHud } from './drivers/guideHud'
 import { setupHelpHud } from './drivers/helpHud'
@@ -37,6 +39,7 @@ export function setupUi() {
           <Guide />
           <Help />
         </ScreenInsetArea>
+        <DamageHud />
         <Letterbox />
         <Flash />
       </UiEntity>
@@ -45,6 +48,7 @@ export function setupUi() {
   )
   setupPartyHud()
   setupFightHud()
+  setupDamageHud()
   setupHelpHud()
   setupGuideHud()
   setupPartyPanel()

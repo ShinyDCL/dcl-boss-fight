@@ -7,16 +7,15 @@ import { isServer } from '@dcl/sdk/network'
 import { setupAttackFx } from './client/boss/attackFx'
 import { setupBoss } from './client/boss/boss'
 import { setupHeartBars } from './client/boss/heartBars'
-import { setupHeartLines } from './client/boss/heartLines'
 import { setupHorde } from './client/boss/horde'
 import { setupTornado } from './client/boss/tornado'
 import { setupFloor } from './client/floor/floor'
 import { setupKeys } from './client/floor/keys'
 import { setupLaunchRings } from './client/lobby/launchRings'
 import { setupLeaderboards } from './client/lobby/leaderboards'
+import { setupSign } from './client/lobby/sign'
 import { setupPiano } from './client/lobby/piano'
 import { setupDrop } from './client/player/drop'
-import { setupFloatText } from './client/player/floatText'
 import { setupHealth } from './client/player/health'
 import { setupPhoneCamera } from './client/player/phoneCamera'
 import { setupShields } from './client/player/shields'
@@ -62,7 +61,6 @@ export function main() {
   setupMotion()
   setupKeys()
   setupPiano()
-  setupFloatText()
   setupDrop()
   setupBoss()
   setupSkills()
@@ -76,8 +74,8 @@ export function main() {
   setupTornado()
   setupLaunchRings()
   setupLeaderboards()
+  setupSign()
   setupHeartBars()
-  setupHeartLines()
   setupUi()
   setupMusic()
 }

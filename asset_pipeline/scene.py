@@ -33,7 +33,7 @@ PADS_TS = os.path.join(ROOT, "src", "shared", "pads.ts")
 DEFERRED = ("core::GltfContainer",)
 M = "assets/scene/models/"
 
-LOBBY = (96.0, 24.0, 96.0)
+LOBBY = (96.0, 56.0, 96.0)
 # giant records (models/lobby_props.py VINYL_R, VINYLS, VINYL_STANDS)
 VINYL_R = 3.2
 # floating: (x, y, z, tilt degrees, yaw degrees)
@@ -89,6 +89,15 @@ def scenery(name):
     return glb(name, 0, 0)
 
 
+def looping(clip):
+    """A model's clip, playing from the start, over and over."""
+    return {"core::Animator": {"states": [{"clip": clip, "playing": True, "loop": True, "speed": 1, "weight": 1}]}}
+
+
+# the floaties' bob, their models' one clip (models/shapes.py BOB)
+BOB = looping("Bob")
+
+
 def light(color, intensity, rng):
     return {"core::LightSource": {"active": True, "color": {"r": color[0], "g": color[1], "b": color[2]},
                                   "intensity": intensity, "range": rng, "shadow": False,
@@ -100,9 +109,8 @@ hx, hy, hz = LOBBY
 for part in ("Plaza", "Static"):
     ent("lobby:" + part, LOBBY, **glb("Lobby_" + part))
 ent("lobby:Sky", LOBBY, **scenery("Clouds"))          # (the arena's clouds: one model for both)
-# the floaties: three groups, each bobbing on its own (src/client/world/motion.ts; models/lobby.py FLOAT_GROUPS)
-for g in range(3):
-    ent("lobby:Floaties %d" % g, LOBBY, **scenery("Lobby_Floaties_%d" % g))
+# the floaties: one model, its groups bobbing out of step in its clip
+ent("lobby:Floaties", LOBBY, **scenery("Lobby_Floaties"), **BOB)
 # floating records: a tilted pivot, the record spinning on it (src/client/world/motion.ts)
 for i, (x, y, z, tilt, yaw) in enumerate(VINYLS):
     pivot = ent("lobby:Vinyl Float %d" % i, (hx + x, hy + y, hz + z), rot=qmul(qy(yaw), qx(tilt)))
@@ -119,8 +127,8 @@ for kind, x, y, z, _ in LL.piano_keys():
         **scenery("Lobby_Piano" + kind.title()))
 ent("lobby:Light", (hx, hy + 9, hz + 2), **light((1.0, 0.8, 0.95), 26000, 36))
 # the name on the lemon marquee over the launch pad (models/lobby.py: the marquee's front at z LAUNCH_Z + BACK - 1.1,
-# 1.6 m tall from PILLAR_TOP + 0.2, 6.8 m wide, bulbs along its top and bottom edges): plain navy letters (lib/tex.py
-# INK2, the lighter ink), small enough to fit between the bulbs
+# 1.6 m tall from PILLAR_TOP + 0.2, 6.8 m wide, bulbs along its top and bottom edges): navy letters (lib/tex.py
+# INK2, the lighter ink), small enough to fit between the bulbs; bold (src/client/lobby/sign.ts)
 SIGN = {"z": 20.0 + 2.0 - 1.1, "y": 0.75 + 7.4 + 0.2 + 0.8, "size": 10}
 ent("lobby:Sign", (hx, hy + SIGN["y"], hz + SIGN["z"] - 0.03), **{"core::TextShape": {
     "text": "ARENA", "fontSize": SIGN["size"], "textWrapping": False, "textAlign": 4, "textColor": {"r": 0.227, "g": 0.122, "b": 0.478, "a": 1.0}}})
@@ -132,7 +140,7 @@ ent("lobby:Sign", (hx, hy + SIGN["y"], hz + SIGN["z"] - 0.03), **{"core::TextSha
 # are never shown together: the arena's entities start hidden, and src/client/world/places.ts shows the place the player is in
 # (stepping onto the launch pad's top step takes them to the arena; the LEAVE button brings them back). Keep ARENA in
 # step with src/shared/layout.ts.
-ARENA = (96.0, 8.0, 96.0)
+ARENA = (96.0, 40.0, 96.0)
 HIDDEN = {"core::VisibilityComponent": {"visible": False}}
 
 ax, ay, az = ARENA
@@ -146,9 +154,9 @@ for c in range(AL.NX // AL.TILE):
 # the jump pads (src/client/world/arenaLoader.ts throws a player standing on one up)
 for i, (px, pz) in enumerate(AL.PADS):
     ent("arena:Pad %d" % i, (ax + px, ay, az + pz), **glb("Arena_Pad"), **HIDDEN)
-# the floaties (three groups, each bobbing) and the disco balls (one model each, scaled, turning): src/client/world/motion.ts
-for g in range(AL.FLOAT_GROUPS):
-    ent("arena:Floaties %d" % g, ARENA, **scenery("Arena_Floaties_%d" % g), **HIDDEN)
+# the floaties (one model, its groups bobbing out of step in its clip) and the disco balls (one model each, scaled,
+# turning: src/client/world/motion.ts)
+ent("arena:Floaties", ARENA, **scenery("Arena_Floaties"), **HIDDEN, **BOB)
 discos = [sp for sp in AL.floaty_spots() if sp[5] == AL.DISCO]
 for i, (x, y, z, size, _, _) in enumerate(discos):
     r = AL.disco_radius(size)
@@ -156,23 +164,21 @@ for i, (x, y, z, size, _, _) in enumerate(discos):
 # the boss, a tile north of the floor's middle (BOSS_Z: src/shared/fight.ts BOSS.z): a root at the centre of its body (BOSS_Y above the keys at full size;
 # src/client/boss/boss.ts sizes it down by src/shared/fight.ts BOSS.scale, turns it and moves it), the panda on it (one rigged model, models/boss_rig.py: the code plays
 # its clips), the three hearts of its shield on their own, each on its stand (the code puts them; each heart turning:
-# its clip, models/boss.py TOWER_CLIP, looping)
+# its clip, models/boss.py TOWER_CLIP, looping; its collider blocking players only, not the camera, and sized to
+# nothing while put away: a hidden model still collides)
 BOSS_Y = 9.0
 BOSS_Z = 4.8
 boss = ent("arena:Boss", (ax, ay + BOSS_Y, az + BOSS_Z), **HIDDEN)
 ent("arena:Boss Model", (0, 0, 0), parent=boss, **scenery("Boss"), **HIDDEN)
 for i in range(3):
-    ent("arena:Boss Heart %d" % i, (ax, ay - 20, az), **scenery("Boss_HeartTower"), **HIDDEN,
-        **{"core::Animator": {"states": [{"clip": "Spin", "playing": True, "loop": True, "speed": 1, "weight": 1}]}})
-# from each heart a straight line of light to the panda (src/client/boss/heartLines.ts stretches it)
-for h in range(3):
-    ent("arena:Heart Line %d" % h, (ax, ay - 20, az), **scenery("Boss_HeartLine"), **HIDDEN)
+    ent("arena:Boss Heart %d" % i, (ax, ay - 20, az), scale=(0, 0, 0), **glb("Boss_HeartTower", 0, 1), **HIDDEN,
+        **looping("Spin"))
 # its entrance: a glow standing round it on the floor (src/client/player/drop.ts shows it and turns it)
 ent("arena:Boss Aura", (ax, ay + 0.05, az + BOSS_Z), **scenery("Boss_Aura"), **HIDDEN)
-# its stage while the keyboard collapses, its spiral of light while it spins, its glitched copies (the code moves and
-# shows them)
+# its stage while the keyboard collapses, its spiral of light while it spins (turning: its clip, models/arena.py
+# SPIRAL_CLIP), its glitched copies (the code moves and shows them)
 ent("arena:Stage", (ax, ay - 20, az), **scenery("Arena_Stage"), **HIDDEN)
-ent("arena:Spiral", (ax, ay - 20, az), **scenery("Arena_Spiral"), **HIDDEN)
+ent("arena:Spiral", (ax, ay - 20, az), **scenery("Arena_Spiral"), **HIDDEN, **looping("Spin"))
 for i in range(3):
     copy = ent("arena:Copy %d" % i, (ax, ay - 20, az), **HIDDEN)
     ent("arena:Copy Model %d" % i, (0, 0, 0), parent=copy, **scenery("Boss"), **HIDDEN)

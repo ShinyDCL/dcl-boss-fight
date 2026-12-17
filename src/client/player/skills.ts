@@ -2,19 +2,20 @@ import {
   engine, Entity, GltfContainer, InputAction, inputSystem, PointerEventType, PointerLock, PrimaryPointerInfo,
   Transform, VisibilityComponent
 } from '@dcl/sdk/ecs'
-import { Color4, Vector3 } from '@dcl/sdk/math'
+import { Vector3 } from '@dcl/sdk/math'
 
 import { SKILLS } from '../../shared/fight'
 import { ARENA } from '../../shared/layout'
 import { room } from '../../shared/messages'
 import { SLOT, state as bar } from '../../ui/SkillBar'
+import { Shown, alpha } from '../../ui/motion'
 import { SLOT_AIM, SLOT_FRAME, SLOT_IDLE } from '../../ui/palette'
 import { amOut, inFight } from './health'
-import { floatText } from './floatText'
+import { showHitText } from '../../ui/drivers/damageHud'
 import { quickTarget } from './quickTarget'
 import { currentPlace } from '../world/places'
 import { popIn, skillFx } from './skillFx'
-import { bossPose, local } from '../sync'
+import { local } from '../sync'
 import { MODELS } from '../util'
 import { onPhone } from '../device'
 
@@ -31,8 +32,8 @@ import { onPhone } from '../device'
  * what its key does (that click casts nothing).
  * On a phone (no keys, no cursor to aim with) a tap on a slot casts it at once, on what needs hitting now
  * (src/client/player/quickTarget.ts: on the screen and near), with no circle (it would show only a moment before it
- * lands); with nothing to hit it is not cast, and why floats up over the player (TOO FAR, or NOT IN VIEW when what is
- * near is off the screen).
+ * lands); with nothing to hit it is not cast, and why comes up on the HUD over its slot (src/ui/DamageHud.tsx: TOO
+ * FAR, or NOT IN VIEW when what is near is off the screen), where what its hits do comes up too.
  */
 
 const WALL = MODELS + 'Arena_WallAim.glb'
@@ -40,27 +41,11 @@ const WALL = MODELS + 'Arena_WallAim.glb'
 const WALL_H = 0.9
 const FLOOR = ARENA.y + 0.07
 const KEYS = [InputAction.IA_ACTION_3, InputAction.IA_ACTION_4, InputAction.IA_ACTION_5, InputAction.IA_ACTION_6]
-/** what a skill did, floating up: the damage in its skill's colour (by kind: pink, blue, green) and IMMUNE when the
- * boss took none (shielded, or its horde out: bright cyan, apart from the arena's pinks) */
-const DAMAGE_COLORS = [Color4.create(1, 0.22, 0.6, 1), Color4.create(0.15, 0.65, 1, 1), Color4.create(0.2, 1, 0.3, 1)]
-const IMMUNE = Color4.create(0.3, 0.78, 1, 1)
-/** why a tap on a phone cast nothing (white) */
-const WHY = Color4.create(1, 1, 1, 1)
-/** a hit on the panda shows this far out in front of it (m, on the side the player looks from) and this high over the
- * keys: at its chest, in view, not hidden behind it */
-const ON_BOSS = { out: 4, y: 6 }
-
-/** Where a hit on the panda shows for this player: out in front of it, towards their camera. */
-function onBoss() {
-  const b = bossPose()
-  const cam = Transform.getOrNull(engine.CameraEntity)?.position
-  const dx = cam ? cam.x - b.x : 0
-  const dz = cam ? cam.z - b.z : -1
-  const d = Math.hypot(dx, dz)
-  // (no nearer than halfway to the camera)
-  const out = d > 0 ? Math.min(ON_BOSS.out, d / 2) / d : 0
-  return Vector3.create(b.x + dx * out, ARENA.y + ON_BOSS.y, b.z + dz * out)
-}
+/** what a skill did, on the HUD (src/ui/DamageHud.tsx) just over where it landed (DAMAGE_UP m over the floor; on a
+ * phone over the skill's slot): its
+ * damage, the horde's keycaps it knocked out (N DOWN) and IMMUNE when the boss took none (shielded, or its horde out; not when
+ * the hit did something else, hurt a heart or knocked out keycaps: that says enough), one over another, all in the HUD's white */
+const DAMAGE_UP = 1
 
 /** the skill being aimed (SKILLS index), -1 none, and since when (its circle pops up) */
 let aiming = -1
@@ -177,7 +162,7 @@ function quickCast(kind: number) {
   if (!me) return
   const t = quickTarget(SKILLS[kind], me)
   if (typeof t === 'string') {
-    floatText(Vector3.create(me.x, me.y + 1.6, me.z), t === 'unseen' ? 'NOT IN VIEW' : 'TOO FAR', WHY)
+    showHitText(null, t === 'unseen' ? 'NOT IN VIEW' : 'TOO FAR', 0, kind)
     return
   }
   target.x = t.x
@@ -201,20 +186,24 @@ function listen() {
   room.onMessage('skillLand', (d) => {
     // (its look plays on its own: skillFx; this is only what it did - nothing when it missed)
     if (currentPlace() !== 'arena') return
-    // (in front of the panda when it was hit: not hidden behind it)
-    const up = d.hit ? onBoss() : Vector3.create(d.x, ARENA.y + 4, d.z)
-    if (d.kills > 0) floatText(Vector3.create(d.x, ARENA.y + 2.5, d.z), d.kills + ' DOWN', Color4.create(1, 0.88, 0.3, 1))
-    if (d.hit === 2) floatText(up, 'IMMUNE', IMMUNE)
-    // (a heart caught with the shielded panda: its damage where the skill landed, IMMUNE on the panda)
-    const at = d.hit === 1 ? up : Vector3.create(d.x, ARENA.y + 4, d.z)
-    if (d.dmg > 0) floatText(at, String(d.dmg), DAMAGE_COLORS[d.kind] ?? DAMAGE_COLORS[0])
+    const at = Vector3.create(d.x, ARENA.y + DAMAGE_UP, d.z)
+    let row = 0
+    if (d.dmg > 0) showHitText(at, String(d.dmg), row++, d.kind)
+    if (d.kills > 0) showHitText(at, d.kills + ' DOWN', row++, d.kind)
+    if (d.hit === 2 && d.dmg <= 0 && d.kills <= 0) showHitText(at, 'IMMUNE', row++, d.kind)
   })
 }
 
+/** the slots' coming and going (the HUD's one motion: src/ui/motion.ts): fading in with the fight (as they slide up:
+ * src/ui/drivers/fightHud.ts), out while knocked out */
+const barIn = new Shown()
+
 /** The slots: a mask over the icon sliding down while it cools (the seconds left on it), the frame deep pink while
  * aimed (src/ui/palette.ts SLOT_AIM). */
-function drawBar() {
-  bar.hidden = !inFight() || amOut()
+function drawBar(dt: number) {
+  barIn.step(inFight() && !amOut(), dt)
+  bar.hidden = barIn.gone
+  bar.opacity = alpha(barIn.k)
   bar.slots.forEach((s, k) => {
     // (the cooldown mask covers what is inside the slot's frame at most)
     s.shade = Math.round(((SLOT - 2 * SLOT_FRAME) * cooldown[k]) / (SKILLS[k].cooldownMs / 1000))
@@ -228,7 +217,7 @@ export function setupSkills() {
   listen()
   engine.addSystem(function skillsSystem(dt: number) {
     for (let k = 0; k < cooldown.length; k++) cooldown[k] = Math.max(0, cooldown[k] - dt)
-    drawBar()
+    drawBar(dt)
     // the marker of a cast skill goes as it lands
     if (aiming < 0 && markerShown && Date.now() >= castUntil) showMarker(false)
     // (a slot clicked: taken even when it can do nothing now, so it is not done later)

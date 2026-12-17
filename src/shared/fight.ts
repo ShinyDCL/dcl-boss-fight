@@ -97,12 +97,11 @@ export function skillHitsBoss(skill: Skill, x: number, z: number, pose: BossPose
 /** Headphones on: the shield, held up by three hearts. */
 export const SHIELD = {
   /** the hearts (each on its stand: asset_pipeline/models/boss.py Boss_HeartTower): health for one player and per other
-   * player, hit radius, distance out, its heart's middle over the floor (boss.py TOWER_HEART) */
+   * player, hit radius, distance out */
   heartHp: 182,
   heartPerExtra: 117,
   heartRadius: 2.3,
-  heartOut: 16.8,
-  heartUp: 3.9
+  heartOut: 16.8
 }
 
 /** The horde: how many of its evil keycap trios (for one player, and more per other player), how fast they hop after

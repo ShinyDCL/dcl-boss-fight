@@ -8,9 +8,9 @@ import { PAD_SPOTS } from './pads'
  */
 
 /** the lobby's plaza centre (its floor's top) */
-export const LOBBY = Vector3.create(96, 24, 96)
+export const LOBBY = Vector3.create(96, 56, 96)
 /** the arena's floor centre (the keys' tops), 16 m right under the lobby */
-export const ARENA = Vector3.create(96, 8, 96)
+export const ARENA = Vector3.create(96, 40, 96)
 
 /** the floor: NX x NZ keys PITCH apart (in tiles of 3 x 3 keys, each one model: shared/attacks.ts TILE), the rows
  * taking turns at `words`, each spelt over and over, shifted 3 keys along every 3 rows

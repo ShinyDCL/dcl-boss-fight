@@ -1,11 +1,11 @@
 import { Animator, EasingFunction, engine, Entity, MeshRenderer, Transform, Tween, VisibilityComponent } from '@dcl/sdk/ecs'
-import { Color4, Quaternion, Vector2, Vector3 } from '@dcl/sdk/math'
+import { Color3, Color4, Quaternion, Vector2, Vector3 } from '@dcl/sdk/math'
 
-import { BOSS, CHASE, SHIELD, startPose } from '../../shared/fight'
+import { BOSS, CHASE, startPose } from '../../shared/fight'
 import { ARENA } from '../../shared/layout'
 import { Phase, isCombat } from '../../shared/schemas'
 import { arenaLoaded } from '../world/arenaLoader'
-import { DANGER, attackLook } from './attackFx'
+import { attackLook } from './attackFx'
 import { after, glowMaterial, setVisible } from '../util'
 import { confettiBurst, stopVictoryShower, victoryShower } from './confetti'
 import { currentPlace } from '../world/places'
@@ -21,9 +21,8 @@ import { bossHearts, boss, bossPose, party } from '../sync'
  * stage in the collapse, its spin, each slam from its start, standing straight while it glitches, gone and then at
  * once where it is back, never gliding there); beaten it spins its head, flings up its arms, swells and
  * bursts into confetti. Headphones-on puts an energy shield round it (a bubble
- * with a red honeycomb of light) with three big hearts round the floor holding it up, each held in claws on a stand (its heart turning: the
- * model's own clip; src/client/boss/heartBars.ts shows their health, src/client/boss/heartLines.ts the line of
- * light tying each to the panda).
+ * with a white honeycomb of light) with three big hearts round the floor holding it up, each held in claws on a stand (its heart turning: the
+ * model's own clip; src/client/boss/heartBars.ts shows their health).
  *
  * The pieces are the composite's (asset_pipeline/scene.py: arena:Boss, the panda on it, arena:Boss Heart i).
  */
@@ -56,11 +55,13 @@ const drawn = startPose()
 let snap = true
 /** when each heart came up (ms; its pop up: HEART_POP) */
 const heartUpAt = [0, 0, 0]
+/** where each shown heart was put (null: not shown) */
+const heartAt: (Vector3 | null)[] = [null, null, null]
 /** a heart coming up pops up: grows from nothing past its size and settles back, over this long (ms) */
 const HEART_POP = 450
-let heartsShown = [false, false, false]
-/** each shown heart's middle (null: not shown), for src/client/boss/heartLines.ts */
-const heartMids: (Vector3 | null)[] = [null, null, null]
+/** its Defeat clip's timing (asset_pipeline/models/boss_rig.py DEFEAT; ms): it bursts this far in (shrinking away in
+ * the clip), and is all but gone by this far in (hidden) */
+const DEFEAT = { popMs: 2300, goneMs: 2900 }
 
 function find(name: string) {
   return engine.getEntityOrNullByName(name)
@@ -106,14 +107,15 @@ function play(p: Parts, clip: string) {
   }
 }
 
-/** The headphones-on shield: a bubble with a honeycomb of light round the panda, in the danger red of its hearts. */
+/** The headphones-on shield: a bubble with a honeycomb of light round the panda, in warm white (its picture's own
+ * colour, asset_pipeline/lib/paint.py shield: the players' shields are the same). */
 function shieldOf(root: Entity) {
   if (!shield) {
     shield = engine.addEntity()
     Transform.create(shield, { parent: root, scale: Vector3.create(19, 22, 19), position: Vector3.create(0, -0.5, 0) })
     MeshRenderer.setSphere(shield)
     // (the picture 3 times round and once up: cells about 2 m across)
-    glowMaterial(shield, 'fx_shield.png', DANGER, 1.1, 0.5, Vector2.create(3, 1))
+    glowMaterial(shield, 'fx_shield.png', Color3.White(), 1.1, 0.5, Vector2.create(3, 1))
     VisibilityComponent.create(shield, { visible: false })
     Tween.setRotateContinuous(shield, Quaternion.fromEulerDegrees(0, 90, 0), 20)
   }
@@ -124,8 +126,6 @@ function shieldOf(root: Entity) {
 function resetBoss(p: Parts) {
   dying = false
   stopVictoryShower()
-  Tween.deleteFrom(p.model)
-  Transform.getMutable(p.model).scale = Vector3.One()
   for (const e of [p.root, p.model]) setVisible(e, true)
   move = ''
   snap = true
@@ -153,61 +153,56 @@ export function bossShownAt() {
   return drawn
 }
 
-/** Beaten: it spins its head, flings up its arms, swells, and bursts into confetti (a burst, then a shower). */
+/** Beaten: its Defeat clip (it spins its head, flings up its arms, swells, and shrinks away) and, as it shrinks, it
+ * bursts into confetti (a burst, then a shower). */
 function die(p: Parts) {
   if (dying) return
   dying = true
   const c = Vector3.create(drawn.x, BOSS.y, drawn.z)
   play(p, 'Defeat')
-  Tween.createOrReplace(p.model, {
-    mode: Tween.Mode.Scale({ start: Vector3.One(), end: Vector3.create(1.25, 1.25, 1.25) }),
-    duration: 2200,
-    easingFunction: EasingFunction.EF_EASEINQUAD
-  })
-  after(2300, () => {
+  after(DEFEAT.popMs, () => {
     if (!dying) return
     confettiBurst(c, Color4.create(1, 0.45, 0.78, 1), 120, 16)
     victoryShower(c)
-    Tween.createOrReplace(p.model, {
-      mode: Tween.Mode.Scale({ start: Transform.get(p.model).scale, end: Vector3.create(0.01, 0.01, 0.01) }),
-      duration: 500,
-      easingFunction: EasingFunction.EF_EASEINBACK
-    })
   })
-  after(2900, () => {
+  after(DEFEAT.goneMs, () => {
     if (dying) setVisible(p.model, false)
   })
 }
 
-/** How big a heart is `ms` after it came up: out from nothing, past its size, settling back (an ease out back). */
-function popScale(ms: number) {
-  const t = Math.min(1, ms / HEART_POP) - 1
-  return 1 + 2.7 * t * t * t + 1.7 * t * t
-}
-
-/** The shield's hearts' stands: on the floor where the server put them, popping up, popped ones gone. */
+/** The shield's hearts' stands: on the floor where the server put them, popping up (the renderer's tween, done once
+ * where it comes up), popped ones gone: sized to nothing too, as their colliders stay with a hidden model. */
 function drawHearts(p: Parts) {
   const a = bossHearts()
+  const now = Date.now()
   for (let i = 0; i < 3; i++) {
     const e = p.bossHearts[i]
     const on = !!a && a.active && (a.hp[i] ?? 0) > 0
-    if (on && !heartsShown[i]) heartUpAt[i] = Date.now()
-    heartsShown[i] = on
     setVisible(e, on)
-    heartMids[i] = null
-    if (!on || !a) continue
-    const s = popScale(Date.now() - heartUpAt[i])
-    Transform.createOrReplace(e, {
-      position: Vector3.create(a.pts[i * 2], ARENA.y, a.pts[i * 2 + 1]),
-      scale: Vector3.create(s, s, s)
-    })
-    heartMids[i] = Vector3.create(a.pts[i * 2], ARENA.y + SHIELD.heartUp * s, a.pts[i * 2 + 1])
+    if (!on || !a) {
+      heartAt[i] = null
+      if (Tween.has(e)) Tween.deleteFrom(e)
+      const t = Transform.getOrNull(e)
+      if (t && !Vector3.equals(t.scale, Vector3.Zero())) Transform.getMutable(e).scale = Vector3.Zero()
+      continue
+    }
+    const at = Vector3.create(a.pts[i * 2], ARENA.y, a.pts[i * 2 + 1])
+    const was = heartAt[i]
+    if (!was || !Vector3.equals(was, at)) {
+      heartAt[i] = at
+      heartUpAt[i] = now
+      Transform.createOrReplace(e, { position: at, scale: Vector3.Zero() })
+      Tween.createOrReplace(e, {
+        mode: Tween.Mode.Scale({ start: Vector3.Zero(), end: Vector3.One() }),
+        duration: HEART_POP,
+        easingFunction: EasingFunction.EF_EASEOUTBACK
+      })
+    } else if (Tween.has(e) && now - heartUpAt[i] >= HEART_POP) {
+      // popped up: the tween done with (its end written in)
+      Tween.deleteFrom(e)
+      Transform.getMutable(e).scale = Vector3.One()
+    }
   }
-}
-
-/** Each shown heart's middle (null: not shown). */
-export function heartMiddles() {
-  return heartMids
 }
 
 export function setupBoss() {

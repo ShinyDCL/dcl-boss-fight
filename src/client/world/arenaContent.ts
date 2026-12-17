@@ -1415,23 +1415,9 @@ export const ARENA_CONTENT: Record<string, Record<string, Record<string, unknown
       "invisibleMeshesCollisionMask": 3
     }
   },
-  "arena:Floaties 0": {
+  "arena:Floaties": {
     "core::GltfContainer": {
-      "src": "assets/scene/models/Arena_Floaties_0.glb",
-      "visibleMeshesCollisionMask": 0,
-      "invisibleMeshesCollisionMask": 0
-    }
-  },
-  "arena:Floaties 1": {
-    "core::GltfContainer": {
-      "src": "assets/scene/models/Arena_Floaties_1.glb",
-      "visibleMeshesCollisionMask": 0,
-      "invisibleMeshesCollisionMask": 0
-    }
-  },
-  "arena:Floaties 2": {
-    "core::GltfContainer": {
-      "src": "assets/scene/models/Arena_Floaties_2.glb",
+      "src": "assets/scene/models/Arena_Floaties.glb",
       "visibleMeshesCollisionMask": 0,
       "invisibleMeshesCollisionMask": 0
     }
@@ -1503,42 +1489,21 @@ export const ARENA_CONTENT: Record<string, Record<string, Record<string, unknown
     "core::GltfContainer": {
       "src": "assets/scene/models/Boss_HeartTower.glb",
       "visibleMeshesCollisionMask": 0,
-      "invisibleMeshesCollisionMask": 0
+      "invisibleMeshesCollisionMask": 1
     }
   },
   "arena:Boss Heart 1": {
     "core::GltfContainer": {
       "src": "assets/scene/models/Boss_HeartTower.glb",
       "visibleMeshesCollisionMask": 0,
-      "invisibleMeshesCollisionMask": 0
+      "invisibleMeshesCollisionMask": 1
     }
   },
   "arena:Boss Heart 2": {
     "core::GltfContainer": {
       "src": "assets/scene/models/Boss_HeartTower.glb",
       "visibleMeshesCollisionMask": 0,
-      "invisibleMeshesCollisionMask": 0
-    }
-  },
-  "arena:Heart Line 0": {
-    "core::GltfContainer": {
-      "src": "assets/scene/models/Boss_HeartLine.glb",
-      "visibleMeshesCollisionMask": 0,
-      "invisibleMeshesCollisionMask": 0
-    }
-  },
-  "arena:Heart Line 1": {
-    "core::GltfContainer": {
-      "src": "assets/scene/models/Boss_HeartLine.glb",
-      "visibleMeshesCollisionMask": 0,
-      "invisibleMeshesCollisionMask": 0
-    }
-  },
-  "arena:Heart Line 2": {
-    "core::GltfContainer": {
-      "src": "assets/scene/models/Boss_HeartLine.glb",
-      "visibleMeshesCollisionMask": 0,
-      "invisibleMeshesCollisionMask": 0
+      "invisibleMeshesCollisionMask": 1
     }
   },
   "arena:Boss Aura": {

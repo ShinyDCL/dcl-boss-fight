@@ -1,12 +1,12 @@
 import {
   EasingFunction, engine, Entity, MeshRenderer, Transform, Tween, TweenLoop, TweenSequence, VisibilityComponent
 } from '@dcl/sdk/ecs'
-import { Color3, Quaternion, Vector3 } from '@dcl/sdk/math'
+import { Quaternion, Vector3 } from '@dcl/sdk/math'
 
 import { LAUNCH_PAD } from '../../shared/layout'
 import { currentPlace } from '../world/places'
 import { FX, UV } from '../player/skillFx'
-import { glowMaterial } from '../util'
+import { glowMaterial, WARM_WHITE } from '../util'
 
 /**
  * Warm white circles pulsing out over the launch pad's top step, one after the other, so it reads as the spot to
@@ -17,8 +17,6 @@ import { glowMaterial } from '../util'
  * while the player is in the lobby.
  */
 
-/** a soft warm white */
-const WARM = Color3.create(1, 0.9, 0.74)
 /** how many rings, how long each takes to grow out (ms), the radius its ring grows to (m: its outside just inside the
  * step's edge), how bright */
 const RINGS = { n: 2, ms: 2700, r: LAUNCH_PAD.topR - 0.3, glow: 1.3 }
@@ -52,7 +50,7 @@ export function setupLaunchRings() {
       scale: Vector3.Zero()
     })
     MeshRenderer.setPlane(e, UV.shock)
-    glowMaterial(e, FX.file, WARM, RINGS.glow)
+    glowMaterial(e, FX.file, WARM_WHITE, RINGS.glow)
     VisibilityComponent.create(e, { visible: false })
     rings.push(e)
   }

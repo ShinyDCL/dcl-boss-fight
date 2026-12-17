@@ -21,7 +21,6 @@ frame: origin at the centre of its hit sphere, FEET below it on the floor.
   its clip (TOWER_CLIP), the scene plays it
 - Boss_Aura: a glowing wall of light standing round it on the floor (origin at its centre, on the floor), seen
   from inside and out: the scene shows it and turns it on the boss's entrance
-- Boss_HeartLine: the straight red line of light from each heart to the panda (the code stretches it)
 - Boss_Minion: one of the horde the panda calls: three keycaps as big as the floor's huddled together, each with an
   X on its top (origin on the floor at the trio's middle, its front at -z). The keys are the
   floor's (the keys' atlas, its horde X cell: a slate X on a red key)
@@ -38,7 +37,7 @@ import geo as G
 import paint
 from arena import KEY_HALF, KEY_LEVELS, beam_cone, disco_tiles, keycap
 from lobby_props import HR, decal, laid_on_head, rim_band, smile_arc
-from shapes import BLACK, mirror_u, soft_sides, sticker_quad
+from shapes import BLACK, mirror_u, soft_sides, sticker_quad, turning
 
 INK_W = 0.12
 FEET = -9.0
@@ -118,7 +117,7 @@ def belly_band(y0, y1):
 
 def disco_cloth(m, bm, rng):
     """Clothes of disco-ball mirror tiles (about 0.35 m square, like the arena's disco balls'), inked: bm's faces."""
-    m.parts.append((G.outline_shell(bm, 0.06), "Ink"))
+    m.parts.append(G.ink(G.outline_shell(bm, 0.06)))
     disco_tiles(m, bm, rng)
 
 
@@ -477,13 +476,18 @@ TOWER_SEG = 16
 # degrees from straight out): starting level in the dish (its root's middle halfway down the dish's side), out of the
 # dish's side and up round the heart, the tip curling in over it; its segments along and round (6 round: smooth, they
 # read round); their thickness from root to tip; the ball on each tip: its radius, segments and rings
-CLAW_ARC = {"c": (0.6, TOWER_DISH + 2.06), "r": 2.3, "a": (-90, 78), "n": 14, "sides": 6, "thick": (0.18, 0.06)}
+CLAW_ARC = {"c": (0.6, TOWER_DISH + 2.06), "r": 2.3, "a": (-90, 78), "n": 14, "sides": 6, "thick": (0.14, 0.045)}
 CLAW_BALL = (0.2, 8, 4)
 # the red glow along their inner side: how far in it reaches
 CLAW_GLOW = 0.6
 # its heart's clip (TOWER_CLIP): one turn about the upright, steady, so it loops without a jump (60 degrees a second),
 # at the scene's frame rate (the rig's too, boss_rig.FPS: every clip is exported at it)
 TOWER_CLIP = "Spin"
+# its collider (out, up: one lathe, TOWER_CAGE_SEG round): round the whole cage, stand and claws (the claws reach out
+# to about 3 m at the heart's height, their tips in over it at about 6.8 m), so nobody gets in between them; 8 sides,
+# a corner on each claw (the claws at 45 + 90k degrees round, the lathe's corners every 45 from 0)
+TOWER_CAGE = [(0.0, 0.0), (3.05, 0.0), (3.05, 4.4), (2.4, 6.0), (1.3, 6.85), (0.0, 6.85)]
+TOWER_CAGE_SEG = 8
 TOWER_SECONDS = 6
 CLIP_FPS = 32
 
@@ -540,69 +544,24 @@ def claw_glows(m, ink):
             m.add(glow, "WallDanger")
 
 
-def _turn(obj, seconds):
-    """Key obj turning once about the upright (Blender z) over a clip `seconds` long, linearly (a key every 45 degrees:
-    the export turns them into quaternions, which must not jump a half turn between keys; it gives each its own sign,
-    flipping one every half turn, which glTF's blend between keys takes the short way round; short steps keep an even
-    speed however a player blends them)."""
-    obj.rotation_mode = "XYZ"
-    for k in range(9):
-        obj.rotation_euler[2] = math.tau * k / 8
-        obj.keyframe_insert("rotation_euler", index=2, frame=CLIP_FPS * seconds * k / 8)
-    obj.rotation_euler[2] = 0.0
-    act = obj.animation_data.action
-    curves = getattr(act, "fcurves", None) or [c for layer in act.layers for strip in layer.strips
-                                               for bag in strip.channelbags for c in bag.fcurves]
-    for c in curves:
-        for key in c.keyframe_points:
-            key.interpolation = "LINEAR"             # (a steady turn, no easing at each key)
-
-
 def build_heart_tower(col):
     """A heart tower: a small black stand (TOWER_STAND) with a flat dish on top, four slim black claws each a round arc
     (CLAW_ARC) coming out of the dish's side, up round the heart and curling in over it, black balls on their tips, a
     red glow along their inner sides (CLAW_GLOW). One model: the stand and claws its root, the heart its child,
-    turning about the upright (its clip, TOWER_CLIP)."""
-    import bpy
-    bpy.context.scene.render.fps = CLIP_FPS
-    bpy.context.scene.frame_start = 0
+    turning about the upright (its clip, TOWER_CLIP); a collider round the whole cage (TOWER_CAGE)."""
     m = G.Model("Boss_HeartTower")
     m.add(G.lathe(TOWER_STAND, TOWER_SEG, cap_bottom=False), BLACK, 0.06)
     claws(m, 0.07)
     claw_glows(m, 0.07)
     root = m.build(col)
+    G.collider("Boss_HeartTower", G.lathe(TOWER_CAGE, TOWER_CAGE_SEG), root, col)
     t = G.Model("Boss_HeartTower_Heart")
     shield_heart(t)
     obj = t.build(col, parent=root)
     obj.location = (0, 0, TOWER_HEART)              # (Blender axes: z up) its middle over the dish
-    _turn(obj, TOWER_SECONDS)
+    turning(obj, TOWER_SECONDS, CLIP_FPS)
     obj.animation_data.action.name = TOWER_CLIP + "_Heart"
     return root
-
-
-# --- what ties the panda to its shield's hearts: from each a straight red line of light (src/client/boss/heartLines.ts
-# stretches it from the heart to the panda)
-
-# the column of the walls of light's picture the line's cards read all along (its streaks, stretched over a line
-# metres long, would show as broad bands): a bright, steady one
-LINE_U = 52.5 / 128
-
-
-def build_heart_line(col):
-    """A heart's line of light, a metre long along +z from its origin (the code stretches it): two crossed cards of red
-    light (the heart's glow's walls of light, one even column of it: LINE_U), each strongest on its middle line, fading
-    out 0.3 either side: a narrow red glow seen from any side."""
-    m = G.Model("Boss_HeartLine")
-    for side in (1, -1):
-        for across, facing in (((side, 0, 0), (0, 1, 0)), ((0, side, 0), (1, 0, 0))):
-            pairs = [((0, 0, z), (across[0] * 0.3, across[1] * 0.3, z)) for z in (0.0, 1.0)]
-            for glow in G.glow_strip(pairs, lambda f, d=facing: d, closed=False):
-                uv = glow.loops.layers.uv.active
-                for f in glow.faces:
-                    for loop in f.loops:
-                        loop[uv].uv = (LINE_U, loop[uv].uv[1])
-                m.add(glow, "WallDanger")
-    return m.build(col)
 
 
 # open cones, seen from inside as well: the build's hidden-face cleanup (which looks from outside) would strip them
@@ -644,4 +603,4 @@ def build_minion(col):
 def build_all(col):
     import boss_rig
     return [boss_rig.build_megapaw(col), build_aura(col), build_minion(col),
-            build_heart_tower(col), build_heart_line(col)]
+            build_heart_tower(col)]

@@ -38,7 +38,7 @@ PAD_RADIUS = 1.6
 LANDING = (2.4, -16.8)
 BOSS_START = (0.0, 4.8)
 LANE = 8.0
-# the floating things: how many, in how many groups (each group one model, bobbing on its own)
+# the floating things: how many, in how many groups (bobbing out of step: models/shapes.py bobbing)
 FLOATIES = 32
 FLOAT_GROUPS = 3
 DISCO = 3             # every DISCO + 1th floaty is a disco ball (its own entity: it turns)

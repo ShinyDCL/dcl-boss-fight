@@ -8,13 +8,11 @@ import { glowMaterial } from '../util'
 
 /**
  * The players' shields (shared/fight.ts SKILLS: the Shield): while a member's is up (Member.shieldUntil, set by the
- * server), a blue bubble round them that everyone in the arena sees - the boss's own shield's picture (fx_shield.png:
- * a honeycomb of light, in white: tinted blue here, red on the boss), turning slowly, riding on their hips (AvatarAttach),
+ * server), a bubble round them that everyone in the arena sees - the boss's own shield (fx_shield.png: a honeycomb of
+ * light in warm white, its own colour, as the boss's), turning slowly, riding on their hips (AvatarAttach),
  * popping out as it goes up and gone when it ends. What it keeps off: src/client/player/health.ts.
  */
 
-/** a blue, deeper than the scene's cyan */
-const TINT = Color3.create(0.35, 0.65, 1)
 /** the bubble: how wide, how far over the hips its middle is, how long it takes to pop out (ms) */
 const BUBBLE = { size: 2.6, lift: 0.1, popMs: 160 }
 
@@ -31,7 +29,7 @@ function make(address: string): Bubble {
   const ball = engine.addEntity()
   Transform.create(ball, { parent: root, position: Vector3.create(0, BUBBLE.lift, 0), scale: Vector3.Zero() })
   MeshRenderer.setSphere(ball)
-  glowMaterial(ball, 'fx_shield.png', TINT, 0.6, 0.45, Vector2.create(3, 1))
+  glowMaterial(ball, 'fx_shield.png', Color3.White(), 0.6, 0.45, Vector2.create(3, 1))
   Tween.setRotateContinuous(ball, Quaternion.fromEulerDegrees(0, 90, 0), 40)
   return { root, ball, at: Date.now() }
 }

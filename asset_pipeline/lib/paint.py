@@ -3,34 +3,44 @@ import math
 
 import numpy as np
 
-from tex import (BLUSH, BUBBLE, CREAM, CYAN, INK, INK2, LAV, LEMON, LILAC, MINT, PEACH, PINK, SKY,
+from tex import (BLUSH, BUBBLE, CREAM, CYAN, INK, INK2, LAV, LEMON, LILAC, MINT, PINK, SKY,
                  WHITE, blend, canvas, checker, coords, cover, gradient_v, halftone, hexc, polka, sd_box, sd_circle,
                  sd_heart, sd_poly, sd_sparkle, sd_star, stripes, hearts)
 
 PBLACK = hexc("231a36")      # the panda's black: a deep plum, so it reads as black next to the navy ink
 BERRY = hexc("c2187a")
 DANGER = hexc("ff3b6b")      # the boss's danger red, a pinkish red (src/client/boss/attackFx.ts DANGER)
-WARM = hexc("fff0d2")        # warm white (the disco spin's glitter, the players' own aiming circles)
+# the one warm white: the disco spin's glitter (spiral_band), the fall's speed lines (speed_lines), the boss's glints
+# (glint), the players' aiming circles and their walls (target_aim, wall_aim), the shields (shield); the scene's own
+# (the lobby's launch rings: src/client/util.ts WARM_WHITE) the same
+WARM = hexc("fff2e2")
 
 
 # --- flat swatches (one 256 px atlas, 16 px cells) --------------------------------------------------------------------
+# Only the colours the models use, in order by colour: the pinks to red, then the purples down to the inks and the
+# panda's black, the blues, the green, the yellows, and white and grey; each light to dark. A part glows by its
+# material, not its colour: "glow_" and a colour's name is that colour's cell with the Glow material (geo.Model.add).
+# A cell's place is in every model's UVs: putting a new colour in among them moves the ones after it (rebuild every
+# model), and one no model uses any more comes out.
 SWATCHES = {
-    "pink": PINK, "bubble": BUBBLE, "blush": BLUSH, "cyan": CYAN, "sky": SKY, "lav": LAV, "lilac": LILAC,
-    "lemon": LEMON, "mint": MINT, "peach": PEACH, "white": WHITE, "ink": INK, "ink2": INK2, "pblack": PBLACK,
-    # the arena keyboard's case (not glowing)
-    "case": hexc("1e2128"), "case_hi": hexc("363b45"),
-    # glowing (the Glow material)
-    "glow_pink": PINK, "glow_cyan": CYAN, "glow_lemon": LEMON, "glow_white": WHITE,
-    # new colours go at the end: a cell's place is in every model's UVs (inserting one would change them all)
-    "berry": BERRY, "glow_warm": WARM, "glow_red": DANGER,
-    # the speaker cabinets' front panels: the light lilac a quarter of the way to the big cabinets' lavender
-    "panel_lilac": LILAC * 0.75 + LAV * 0.25,
+    "blush": BLUSH, "bubble": BUBBLE, "pink": PINK, "red": DANGER, "berry": BERRY,
+    # the speaker cabinets' front panels (the light lilac a quarter of the way to the big cabinets' lavender), the
+    # floaties' deeper lavender (a fifth of the way to the lighter ink)
+    "lilac": LILAC, "panel_lilac": LILAC * 0.75 + LAV * 0.25, "lav": LAV, "violet": LAV * 0.8 + INK2 * 0.2,
+    "ink2": INK2, "ink": INK, "pblack": PBLACK,
+    "sky": SKY, "cyan": CYAN,
+    "mint": MINT,
+    # the floaties' softer lemon (a quarter of the way to white)
+    "butter": LEMON * 0.75 + WHITE * 0.25, "lemon": LEMON,
+    # white, and the arena keyboard's case
+    "white": WHITE, "case_hi": hexc("363b45"),
 }
 SW_SIZE, SW_CELL = 256, 16
 
 
 def swatch_uv(name):
-    i = list(SWATCHES).index(name)
+    """The middle of a colour's cell (a glowing one's: its colour's)."""
+    i = list(SWATCHES).index(name.removeprefix("glow_"))
     cols = SW_SIZE // SW_CELL
     x, y = (i % cols) * SW_CELL + SW_CELL / 2, (i // cols) * SW_CELL + SW_CELL / 2
     return x / SW_SIZE, 1 - y / SW_SIZE
@@ -489,11 +499,9 @@ def scene_textures():
     """Textures no model uses, that the scene's code puts on models and particles: {file name: painted image}."""
     return {
         "fx_shield.png": shield(),
-        "p_glitter.png": glitter(),
         "fx_speedlines.png": speed_lines(),
         # the HUD's pictures: the skills' icons, the controls card's (ui_atlas)
         "ui_skills.png": ui_atlas(),
-        "fx_glint.png": glint(),
         "ui_vignette.png": vignette(),
         # the boss's confetti as it bursts (src/client/boss/confetti.ts)
         "p_confetti.png": confetti(),
@@ -503,9 +511,9 @@ def scene_textures():
 
 
 def spiral_band(w=512, h=128, seed=11):
-    """The disco spin's spiral of glitter, along its ribbon (u along it, repeating; v across): a solid warm white line
-    down its middle (across a tenth of it: about 0.1 m on the ribbon half way up, and on the bands round its foot; as
-    wide and as warm as the glowing tube it replaced) in a soft glow, glitter twinkles and specks scattered round it,
+    """The disco spin's spiral of glitter, along its ribbon (u along it, repeating; v across): a solid line of WARM
+    white down its middle (across a tenth of it: about 0.1 m on the ribbon half way up, and on the bands round its
+    foot; as wide as the glowing tube it replaced) in a soft glow, glitter twinkles and specks scattered round it,
     thickest near the line, whiter where brightest. Alpha carries it (blended)."""
     rng = np.random.default_rng(seed)
     img = canvas(w, h, WARM, 1.0)
@@ -522,13 +530,13 @@ def spiral_band(w=512, h=128, seed=11):
     a *= np.clip((1 - np.abs(y)) / 0.12, 0, 1)
     k = np.clip(a - 0.6, 0, 0.4)[..., None] / 0.4
     img[..., :3] = img[..., :3] * (1 - k) + WHITE * k
-    # the line over the glitter, warm white
+    # the line over the glitter
     img[..., :3] = img[..., :3] * (1 - line[..., None]) + WARM * line[..., None]
     img[..., 3] = np.clip(np.maximum(a, line), 0, 1)
     return img
 
 
-def tornado_strokes_map(w=1024, h=1024, seed=27):
+def tornado_strokes_map(w=512, h=512, seed=27):
     """The boss's tornadoes' brush strokes, painted on their inner sheet (u once round it, v up it: t, as
     arena_layout.tornado_strokes lays them out): each a soft see-through band of wind winding up it, curling over the
     splash and the crown, a round head swelling quickly and thinning to a sharp point, white down its middle, sky
@@ -718,11 +726,11 @@ def target_ring(color, size=256):
 
 
 def speed_lines(w=128, h=1024, cols=11, seed=7):
-    """The speed lines round the party falling into the arena (src/client/player/drop.ts): white streaks on transparent (the
-    scene tints each panel a candy colour), mostly short, a few long, thin to wide; each fades in at its head and out
-    down its tail. Seamless both ways."""
+    """The speed lines round the party falling into the arena (src/client/player/drop.ts): streaks in their own colour
+    (WARM, shown as it is: the scene glows them by this picture), on transparent, mostly short, a few long, thin to
+    wide; each fades in at its head and out down its tail. Seamless both ways."""
     rng = np.random.default_rng(seed)
-    img = canvas(w, h, WHITE, 0.0)
+    img = canvas(w, h, WARM, 0.0)
     x, y = coords(w, h)
     for c in range(cols):
         for _ in range(2):
@@ -746,7 +754,7 @@ FX_SIZE = 1024
 FX_GUTTER = 16
 FX_CELLS = {
     "flash": (0, 0, 512, 512),            # the way in's flash (src/ui/Flash.tsx)
-    "burst": (512, 0, 512, 512),          # the Shockwave's burst (lib/fx_burst.png: made outside, see README)
+    "glint": (512, 0, 512, 512),          # the boss's glint (glint)
     "target_danger": (0, 512, 256, 256),  # the circle on the floor of the boss's warnings (red)
     "target_aim": (0, 768, 256, 256),     # and of the players' aiming circles (warm white)
     "shock": (256, 512, 256, 256),        # the shockwave ring (also over the launch pad)
@@ -761,21 +769,10 @@ def fx_cell_uv(name):
     return (x / FX_SIZE, 1 - (y + h) / FX_SIZE, (x + w) / FX_SIZE, 1 - y / FX_SIZE)
 
 
-def read_picture(name):
-    """A picture kept in lib/ (RGBA, 0..1, top row first)."""
-    import os
-    import bpy
-    img = bpy.data.images.load(os.path.join(os.path.dirname(os.path.abspath(__file__)), name))
-    w, h = img.size
-    px = np.array(img.pixels[:], np.float32).reshape(h, w, 4)
-    bpy.data.images.remove(img)
-    return np.flipud(px).copy()
-
-
 def fx_atlas():
     """The effects' pictures on one sheet (FX_CELLS), clear between them."""
     img = np.zeros((FX_SIZE, FX_SIZE, 4), np.float32)
-    pics = {"flash": flash_burst(), "burst": read_picture("fx_burst.png"), "target_danger": target_ring(DANGER),
+    pics = {"flash": flash_burst(), "glint": glint(), "target_danger": target_ring(DANGER),
             "target_aim": target_ring(WARM),
             "shock": shock_ring(), "wall_danger": wall_glow(DANGER), "wall_aim": wall_glow(WARM)}
     for name, pic in pics.items():
@@ -827,17 +824,17 @@ SHIELD_CAP = 2.0
 
 
 def shield(w=512, h=1024):
-    """The shields (the headphones-on bubble round the panda, the players' Shield bubbles), in white and greys (the
-    scene tints each: src/client/boss/boss.ts shieldOf, src/client/player/shields.ts): an energy shield, a faint film a
+    """The shields (the headphones-on bubble round the panda, the players' Shield bubbles: src/client/boss/boss.ts
+    shieldOf, src/client/player/shields.ts, shown as it is), in WARM white: an energy shield, a faint film a
     little lighter and darker across, with a honeycomb of bright lines over it (pointy-top hexagons, SHIELD_CELLS
     across and down), each cell glowing a little towards its edges. Repeats across; once down, top to bottom on the
     bubble (twice as tall as wide, so its cells come out as even as they are drawn): towards its top and bottom
     (SHIELD_CAP rows) the lines and the cells' glow fade out, so where they all meet at the bubble's poles they leave
     no pinched star."""
     n, m = SHIELD_CELLS
-    img = canvas(w, h, WHITE, 0.16)
+    img = canvas(w, h, WARM, 0.16)
     x, y = coords(w, h)
-    img[..., :3] = (0.82 + 0.18 * np.cos(2 * np.pi * (x + y)))[..., None]
+    img[..., :3] = (0.82 + 0.18 * np.cos(2 * np.pi * (x + y)))[..., None] * np.asarray(WARM, np.float32)[:3]
     a = math.sqrt(3) / 2                          # a cell's apothem (its radius 1)
     X, Y = x * n * 2 * a, y * m * 1.5
     best = np.full_like(x, 9.0)
@@ -848,14 +845,15 @@ def shield(w=512, h=1024):
             best = np.minimum(best, d)
     cap = np.clip(np.minimum(y, 1 - y) * m / SHIELD_CAP, 0, 1) ** 1.5      # 0 at the poles, 1 away from them
     img[..., 3] = np.maximum(img[..., 3], np.clip((best - 0.55) / 0.45, 0, 1) ** 2 * 0.4 * cap)
-    blend(img, cover(np.abs(best - 1) - 0.03, 0.025) * cap, WHITE, 0.95)
+    blend(img, cover(np.abs(best - 1) - 0.03, 0.025) * cap, WARM, 0.95)
     return img
 
 
 def glint(size=512):
     """The glitter strike's star: a sharp four-point glint (long thin rays across, the level one longest, two faint
-    short ones on the diagonals, a white-hot core) with a thin ring round it, white on clear (the scene tints it)."""
-    img = canvas(size, size, WHITE, 0.0)
+    short ones on the diagonals, a white-hot core) with a thin ring round it, its edges fading off softly as the
+    rays' do, in WARM white on clear (shown as it is: src/client/boss/attackFx.ts)."""
+    img = canvas(size, size, WARM, 0.0)
     x, y = coords(size, size, -1, 1, -1, 1)
     ax, ay = np.abs(x), np.abs(y)
     r = np.hypot(x, y)
@@ -863,44 +861,27 @@ def glint(size=512):
     rays = np.exp(-ax * 3.2 - ay * 36) + np.exp(-ay * 4.5 - ax * 36) * 0.9
     u, v = (x + y) / math.sqrt(2), (x - y) / math.sqrt(2)
     diag = (np.exp(-np.abs(u) * 9 - np.abs(v) * 80) + np.exp(-np.abs(v) * 9 - np.abs(u) * 80)) * 0.45
-    ring = np.exp(-((r - 0.52) / 0.012) ** 2) * 0.7 * np.clip(1 - r, 0, 1) * 2
+    ring = np.exp(-np.abs(r - 0.52) / 0.0144) * 0.7 * np.clip(1 - r, 0, 1) * 2
     a = np.clip(core + rays + diag + ring, 0, 1)
     a *= np.clip((1 - r) / 0.08, 0, 1)                 # nothing reaching the edge
     img[..., 3] = a
     return img
 
 
-def glitter(size=256):
-    """Glitter: a little cluster of four-point twinkles (a bright core, thin rays across) and a few specks, white
-    with no rim, on clear (the particle system tints it)."""
-    img = canvas(size, size, WHITE, 0.0)
-    x, y = coords(size, size, -1, 1, -1, 1)
-    a = np.zeros_like(x)
-    # (centre x, centre y, size): one big twinkle, some smaller round it, specks
-    for cx, cy, r in [(-0.05, 0.05, 0.62), (0.55, -0.5, 0.32), (-0.6, -0.42, 0.26), (0.5, 0.58, 0.24),
-                      (-0.55, 0.62, 0.16), (0.1, -0.72, 0.14), (0.78, 0.05, 0.1), (-0.82, 0.05, 0.08)]:
-        dx, dy = np.abs(x - cx) / r, np.abs(y - cy) / r
-        core = np.exp(-(dx ** 2 + dy ** 2) * 18)
-        rays = np.exp(-dx * 5 - dy * 60) + np.exp(-dy * 5 - dx * 60)
-        a = np.maximum(a, np.clip(core * 1.2 + rays * 1.1, 0, 1))
-    img[..., 3] = a
-    return img
-
-
 
 def flash_burst(size=512, rays=14):
-    """The drop's flash, bursting out from the middle of the screen: a white-hot core through bubblegum to hot pink,
-    with rays, fading to clear at the edge."""
+    """The drop's flash, bursting out from the middle of the screen: a white core through a soft cream (the flash's
+    screen: src/client/player/drop.ts FLASH) to a pale sand, with rays, fading to clear at the edge."""
     img = canvas(size, size, WHITE, 0.0)
     x, y = coords(size, size, -1, 1, -1, 1)
     r = np.hypot(x, y)
     a = np.arctan2(y, x)
     ray = (np.cos(a * rays) * 0.5 + 0.5) ** 3 * 0.35 + (np.cos(a * rays * 2 + 1.3) * 0.5 + 0.5) ** 4 * 0.2
     reach = np.clip(1 - r / (0.55 + ray), 0, 1)        # the rays reach further than the round glow
-    t = np.clip(r / 0.75, 0, 1)
-    col = np.where(t[..., None] < 0.35, WHITE * (1 - t[..., None] / 0.35) + BUBBLE * (t[..., None] / 0.35),
-                   BUBBLE * (1 - (t[..., None] - 0.35) / 0.65) + PINK * ((t[..., None] - 0.35) / 0.65))
-    img[..., :3] = col
+    t = np.clip(r / 0.75, 0, 1)[..., None]
+    cream, sand = hexc("fff5e8"), hexc("ffe9cc")
+    img[..., :3] = np.where(t < 0.35, WHITE * (1 - t / 0.35) + cream * (t / 0.35),
+                            cream * (1 - (t - 0.35) / 0.65) + sand * ((t - 0.35) / 0.65))
     img[..., 3] = np.clip(reach * 1.6, 0, 1) ** 0.8
     return img
 
@@ -930,9 +911,19 @@ def aura(w=256, h=128, seed=3):
     return img
 
 
-def vinyl(size=512):
+VINYL_SIZE = 512
+VINYL_INK = 32        # px: a square of ink in the vinyl picture's top left corner (outside the disc), the colour of the
+                      # records' outlines (mats.INK_PATCH): big enough that its middle stays pure ink down the mipmaps
+
+
+def vinyl_ink_uv():
+    """The middle of the vinyl picture's ink square, as UVs (v up)."""
+    return VINYL_INK / 2 / VINYL_SIZE, 1 - VINYL_INK / 2 / VINYL_SIZE
+
+
+def vinyl(size=VINYL_SIZE):
     """A record seen from above (fitted to its disc): glossy black grooves with two sheen wedges, a pink label with a
-    white ring and a black heart round the spindle hole."""
+    white ring and a black heart round the spindle hole; a square of ink in a corner (VINYL_INK)."""
     x, y = coords(size, size, -1, 1, -1, 1)
     r = np.hypot(x, y)
     a = np.arctan2(y, x)
@@ -947,6 +938,7 @@ def vinyl(size=512):
     blend(img, cover(sd_heart(x, y, 0.0, 0.02, 0.24), 0.004), PBLACK)
     blend(img, cover(r - 0.035, 0.004), WHITE)
     blend(img, cover(np.abs(r - 0.985) - 0.015, 0.004), INK2)
+    img[:VINYL_INK, :VINYL_INK, :3] = INK
     return img
 
 

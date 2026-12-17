@@ -22,7 +22,7 @@ def build_all(col):
     import boss_rig
     sub = bpy.data.collections.new("Boss & Shield")
     col.children.link(sub)
-    objs = [boss_rig.build_megapaw(sub)] + [b(sub) for b in (B.build_heart_tower, B.build_heart_line, B.build_aura,
+    objs = [boss_rig.build_megapaw(sub)] + [b(sub) for b in (B.build_heart_tower, B.build_aura,
                                                               B.build_minion)]
     # (the timeline as long as the heart's clip: press play to see it turn, looping)
     bpy.context.scene.frame_start = 0

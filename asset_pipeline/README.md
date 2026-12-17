@@ -16,7 +16,8 @@ Run from the project root.
 
 1. **Build the models**: writes `assets/scene/models/<Name>.glb`, their textures to `assets/scene/models/textures/`,
    and `asset_pipeline/library.blend`: every distinct piece of the models (a lollipop, a plushie, a sofa, a speaker
-   stack...) once, about its own origin, side by side - to look at in Blender. A few seconds.
+   stack...) once, about its own origin, side by side - to look at in Blender; each with its collider in the game, if it
+   has one (a wireframe). A few seconds.
 
    ```
    blender --background --factory-startup --python asset_pipeline/build.py
@@ -33,11 +34,11 @@ Run from the project root.
    python asset_pipeline/scene.py
    ```
 
-Not made here: the skills' effect pictures `fx_bolts.png` (the blue bolt and the pink one side by side) and
-`p_smoke_cloud.png` in `assets/scene/models/textures/`, and the Shockwave's burst `lib/fx_burst.png`, are AI-generated
-images (ChatGPT), cut out and sized once (the smoke also lightened, its darker parts most; the burst, magenta at first, turned
-towards the scene's pink); they are kept as they are.
-The burst is copied into the effects' atlas `fx_atlas.png` (`paint.fx_atlas`) with the painted effect pictures.
+Not made here: the skills' sheet `fx_skills.png` (1024 x 512: the blue bolt and the pink one, each 256 x 512, then the
+Shockwave's burst, 512 square) and `p_smoke_cloud.png`, both in `assets/scene/models/textures/`, are AI-generated
+images (ChatGPT), cut out and sized once (the smoke also lightened, its darker parts most; the burst, magenta at
+first, turned towards the scene's pink); the build leaves them as they are. The painted effect pictures (the flash,
+the glint, the circles, the rings, the walls of light) share `fx_atlas.png` (`paint.fx_atlas`).
 
 Textures are written squeezed: PNGs at zlib's hardest with the best filter per row (RGB when opaque), and the big
 opaque ones as JPEG (`export.JPEG`). Pictures that share a model's material sit in an atlas (`mats.ATLAS`: the
@@ -49,6 +50,8 @@ boss's eyes and belly heart in `boss_face.jpg`, the walls of light in `fx_atlas.
 |---|---|
 | `build.py` | Builds every model group and exports each top-level object as `<object name>.glb`; saves `library.blend`. |
 | `scene.py` | Writes `main.composite` (the entities, their models and where they stand, and the name on the lobby's marquee) `src/client/world/arenaContent.ts` (the arena's models, loaded on demand) and `src/shared/pads.ts` (where the jump pads stand). |
+| `legends.py` | Renders the arena keys' letters into `lib/legends.png` (run with the system Python, Pillow; again whenever a floor word changes). |
+| `fonts/` | The keys' letters' font, Barlow SemiBold, and its licence (SIL Open Font License, `OFL.txt`). |
 | `lib/geo.py` | Mesh building in Decentraland axes: primitives, outlines (hearts, stars), puffy inflated shapes, UVs, the ink outline, `Model` (parts joined into one object), colliders. |
 | `lib/cleanup.py` | Before export: strip faces nobody can see, check every closed piece's normals. |
 | `lib/tex.py` | The palette and the texture painting toolkit (numpy, signed distance fields). |
@@ -72,7 +75,8 @@ child object named `<model>_collider`, exported inside the same GLB.
 **The look:** flat candy colours lit by the sun and sky (only bulbs, LEDs and eyes glow), thick navy ink outlines
 (an inverted hull: the mesh pushed out along its normals, turned inside out, drawn with backface culling), polka
 dots, checkers, stripes, stickers and inflated puffy shapes. Plain-coloured parts all share one material: their UVs
-are pinned to a cell of the 256 px swatch atlas (`paint.SWATCHES`), so any number of colours costs one draw call.
+are pinned to a cell of the 256 px swatch atlas (`paint.SWATCHES`), so any number of colours costs one draw call;
+the ink outlines too (the ink cell).
 
 ## Decentraland rules the models rely on
 

@@ -1,6 +1,7 @@
 import { engine } from '@dcl/sdk/ecs'
 
 import { state as guide } from '../Guide'
+import { MOTION, Shown, alpha, lerpPx } from '../motion'
 import { PINK, PULSE_BRIGHT, PULSE_DIM, WHITE, type Rgba } from '../palette'
 import { amOut, inFight } from '../../client/player/health'
 import { aimingSkill, castCount } from '../../client/player/skills'
@@ -12,15 +13,13 @@ import { aimingSkill, castCount } from '../../client/player/skills'
  *   or click, so it does not count)
  * - 'aim': the click's hint under the screen's middle, while they aim one of the first three
  * So an aim dropped (its key again, a right-click, knocked out) brings the keys' hint back. A hint fades in sliding the
- * last few px into place (the keys' towards the slots, the click's up), its colour pulsing (light pink to lemon and
- * back), the keys' arrow's too (pink to white) and bobbing towards the slots; swapped for the other, it is gone at once
- * (and the other fades in). Faded out while they sit out or are out of the fight; never again once they have cast.
+ * last few px into place (the HUD's one motion: src/ui/motion.ts; the keys' towards the slots, the click's up), its
+ * colour pulsing (light pink to lemon and back), the keys' arrow's too (pink to white) and bobbing towards the slots;
+ * swapped for the other, it is gone at once (and the other fades in). Faded out while they sit out or are out of the fight; never again once they have cast.
  */
 
-/** a fade's length (ms) and how far it slides (UI px); where the keys' hint's left end rests (UI px right of the
- * screen's middle: the skill slots' half and a little), and the click's hint (UI px under the screen's middle) */
-const FADE_MS = 220
-const SLIDE = 16
+/** where the keys' hint's left end rests (UI px right of the screen's middle: the skill slots' half and a little),
+ * and the click's hint (UI px under the screen's middle) */
 const PAD = 230
 const CLICK_TOP = 50
 /** the pulse's and the bob's periods (ms), how far the arrow bobs (UI px) */
@@ -37,14 +36,14 @@ const mix = (a: Rgba, b: Rgba, k: number): Rgba => ({
 
 /** whether they have cast (the guide over for the visit) */
 let done = false
-/** the hint shown (or fading), and how far faded in (0..1) */
+/** the hint shown (or fading), and its coming and going */
 let shown: 'press' | 'aim' | null = null
-let vis = 0
+const hint = new Shown()
 
 /** Swapped for the other: the hint gone at once. */
 function gone() {
   shown = null
-  vis = 0
+  hint.set(false)
 }
 
 export function setupGuideHud() {
@@ -62,17 +61,16 @@ export function setupGuideHud() {
     const want = on && !done ? (aimed ? 'aim' : 'press') : null
     // swapped for the other: at once; no longer wanted (out of the fight, knocked out): faded out first
     if (shown !== null && want !== null && shown !== want) gone()
-    const fade = (dt * 1000) / FADE_MS
     if (shown !== want) {
-      if (shown !== null && vis > 0) vis = Math.max(0, vis - fade)
+      if (shown !== null && !hint.gone) hint.step(false, dt)
       else shown = want
-    } else if (shown !== null) vis = Math.min(1, vis + fade)
-    guide.keyHidden = shown !== 'press' || vis === 0
-    guide.clickHidden = shown !== 'aim' || vis === 0
-    if (vis === 0) return
-    guide.opacity = Math.round(vis * 100) / 100
-    guide.pad = Math.round(PAD + (1 - vis) * SLIDE)
-    guide.clickTop = Math.round(CLICK_TOP + (1 - vis) * SLIDE)
+    } else if (shown !== null) hint.step(true, dt)
+    guide.keyHidden = shown !== 'press' || hint.gone
+    guide.clickHidden = shown !== 'aim' || hint.gone
+    if (hint.gone) return
+    guide.opacity = alpha(hint.k)
+    guide.pad = lerpPx(PAD + MOTION.drift, PAD, hint.k)
+    guide.clickTop = lerpPx(CLICK_TOP + MOTION.drift, CLICK_TOP, hint.k)
     const k = (1 - Math.cos((now / PULSE_MS) * Math.PI * 2)) / 2
     guide.bg = mix(PULSE_DIM, PULSE_BRIGHT, k)
     guide.arrowColor = mix(PINK, WHITE, k)

@@ -8,6 +8,7 @@ import { room } from '../../shared/messages'
 import { Horde, isCombat } from '../../shared/schemas'
 import { state as hud } from '../../ui/Health'
 import { state as screen } from '../../ui/Screen'
+import { MOTION, Shown, alpha, lerpPx } from '../../ui/motion'
 import { fillOf } from '../../ui/palette'
 import { attackNow, pushFx } from '../boss/attackFx'
 import { bossShownAt } from '../boss/boss'
@@ -55,6 +56,8 @@ let shownHp = -1
 let lostAt = 0
 /** when this client last told the server of a fall */
 let fellAt = 0
+/** KNOCKED OUT's coming and going (the HUD's one motion: src/ui/motion.ts) */
+const outIn = new Shown()
 
 /** Whether the local player is sitting out (knocked out, or just fallen through the floor). */
 export function amOut() {
@@ -149,7 +152,10 @@ export function setupHealth() {
     washes(dt, out)
     freeze(out)
     hud.hidden = !fight || !m
-    hud.outHidden = !out
+    outIn.step(out, dt)
+    hud.outHidden = outIn.gone
+    hud.outOpacity = alpha(outIn.k)
+    hud.outShift = lerpPx(MOTION.drift, 0, outIn.k)
     if (!m) {
       wasOut = false
       return

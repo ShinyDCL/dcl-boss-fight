@@ -14,6 +14,15 @@ import { party, serverNow } from '../sync'
  * it is over; straight away for anyone in the arena without a way in), on through the victory till the lobby's takes
  * over. All cut on the beat at 125 bpm: the build-up ends where the fight's loop starts, and each loop's end runs into
  * its start.
+ *
+ * All three are straight cuts (no fades, no change of level) from the original track, midnight_perimeter.mp3 (44.1 kHz
+ * stereo), at these samples of it as ffmpeg decodes it (seconds rounded):
+ * - lobby_loop.ogg: from sample 679401 (15.406 s), 1354752 samples long (30.72 s, 16 bars)
+ * - arena_intro.ogg: from sample 2118825 (48.046 s), 592768 samples long (13.44 s, 7 bars)
+ * - arena_loop.ogg: from sample 2711529 (61.486 s), 677376 samples long (15.36 s, 8 bars)
+ * Encoded as Ogg Vorbis at quality 4 (about 128 kbps), e.g.:
+ *   ffmpeg -i midnight_perimeter.mp3 -af "atrim=start_sample=679401:end_sample=2034153,asetpts=PTS-STARTPTS"
+ *     -c:a libvorbis -q:a 4 lobby_loop.ogg
  */
 
 const SOUNDS = 'assets/scene/sounds/'

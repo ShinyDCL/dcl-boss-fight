@@ -2,11 +2,11 @@
 import ReactEcs, { UiEntity } from '@dcl/sdk/react-ecs'
 
 // The flash when the party leaves the lobby: a starburst growing out of the middle of the screen, over a full-screen
-// colour (white-hot, then pink, fading out through lilac). src/client/player/drop.ts drives it: the burst's size and tint,
+// colour (a white just warm, then warm white, fading out). src/client/player/drop.ts drives it: the burst's size and tint,
 // the colour (each change a new colour object: the UI redraws only on a new one). It takes no clicks (no listeners).
 
 export const state = {
-  color: { r: 1, g: 0.56, b: 0.82, a: 0 },
+  color: { r: 0.985, g: 0.975, b: 0.96, a: 0 },
   burstColor: { r: 1, g: 1, b: 1, a: 0 },
   burstSize: 0
 }

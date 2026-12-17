@@ -150,8 +150,12 @@ def main():
             if obj.name in animated:
                 # parts moving in a clip: each part checked (and cleaned) on its own, exported with the clip
                 for part in [obj] + list(obj.children_recursive):
+                    if part.type != "MESH":                 # (a still root: an empty)
+                        continue
                     checked, wrong, opened = C.check_normals(part)
-                    before, after = C.strip_hidden(part)
+                    # (one seen from inside keeps every face: the cleanup looks from outside)
+                    before, after = (C.strip_hidden(part) if obj.name not in inside
+                                     else (triangles(part), triangles(part)))
                     print("CLEAN %-22s %7d -> %7d tris (hidden faces gone); normals: %d closed pieces, %d wrong, %d open"
                           % (part.name, before, after, checked, len(wrong), opened))
                     for mat, faces in wrong:

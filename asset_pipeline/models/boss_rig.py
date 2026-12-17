@@ -23,7 +23,8 @@ beat 15 frames, 128 BPM):
   third), each 2.2 m: the hips rocking over the planted foot and dipping as it lands, the swinging leg lifted high at
   the knee, the sneakers kept flat, the arms swinging against the legs, the head bobbing and kept level, the tail
   wiggling; looping (the scene plays it while the server walks it at shared/fight.ts CHASE.speed)
-- Defeat: the head spinning round, the arms flung up (the scene then pops it)
+- Defeat: the head spinning round, the arms flung up, swelling, then shrinking away to nothing as it bursts (the scene
+  bursts it into confetti then, and hides it at the end: DEFEAT)
 - Shuffle: a dance in the keyboard's collapse (or the Robot), 4 beats, looping: a hopping running-man shuffle, up off the floor between
   beats with a knee up while the other foot slides back, landing on each beat, the arms pumping
 - Spin: a chunky ballerina on its left leg, the right one tucked up at the knee (a passe), the arms up and rounded in
@@ -260,9 +261,28 @@ def walk(f):
     return p
 
 
-def defeat(f, last):
-    e = smooth(f / last)
+# the Defeat clip (src/client/boss/boss.ts DEFEAT): swelling to `big` over its first `swell` seconds (easing in), then
+# from `pop` (the scene's confetti bursting) shrinking to `tiny` over `shrink` seconds (an ease in back: a little bigger
+# first), held there to its `end` (the scene hides it before)
+DEFEAT = {"swell": 2.2, "big": 1.25, "pop": 2.3, "shrink": 0.5, "tiny": 0.01, "end": 3.0}
+
+
+def defeat_size(t):
+    """How big the panda is t seconds into its Defeat (1: its own size)."""
+    D = DEFEAT
+    if t < D["pop"]:
+        return 1 + (D["big"] - 1) * min(1.0, t / D["swell"]) ** 2
+    k = min(1.0, (t - D["pop"]) / D["shrink"])
+    return D["big"] + (D["tiny"] - D["big"]) * (2.70158 * k ** 3 - 1.70158 * k ** 2)
+
+
+def defeat(f):
+    e = smooth(f / (DEFEAT["pop"] * FPS))
     p = rest_pose()
+    # the whole of it sized about the model's origin (the hips, its root, sized and moved to match)
+    s = defeat_size(f / FPS)
+    hips = to_b(bones()["Hips"][0])
+    p["Hips"] = {"loc": tuple((s - 1) * c for c in hips), "scale": (s, s, s)}
     p["Tail"] = {"rot": [(Z, math.sin(f / 3) * 30)]}
     p["Head"] = {"rot": [(Z, 360 * f / FPS)]}
     for side, _ in SIDES:
@@ -499,11 +519,10 @@ def clips(rig):
     scene = bpy.context.scene
     scene.render.fps = FPS
     rig.animation_data_create()
-    last = round(2.3 * FPS)
     slam_last = round(SLAM_MS[-1] * FPS / 1000)
     for name, frames, fn in (("Jump", music_frames(8), jump),
                              ("Walk", range(0, 4 * BEAT + 1), walk),
-                             ("Defeat", range(0, last + 1), lambda f: defeat(f, last)),
+                             ("Defeat", range(0, round(DEFEAT["end"] * FPS) + 1), defeat),
                              ("Shuffle", music_frames(4), shuffle),
                              ("Spin", range(0, FPS + 1), spin),
                              ("Slam", range(0, slam_last + 1), lambda f: slam(f, "front")),

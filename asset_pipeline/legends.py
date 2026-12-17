@@ -1,6 +1,6 @@
 """Render the keycap legends (letters and digits) into a mask atlas, asset_pipeline/lib/legends.png,
-that the Blender build paints the arena's keys from (paint.keycaps). Run with the system Python (it needs Pillow and a
-Windows font; Blender's Python has neither):
+that the Blender build paints the arena's keys from (paint.keycaps), in Barlow SemiBold (asset_pipeline/fonts: SIL Open
+Font License, OFL.txt there). Run with the system Python (it needs Pillow; Blender's Python has none):
 
     python asset_pipeline/legends.py
 
@@ -18,20 +18,12 @@ from arena_layout import KEY_LEGENDS, LEGEND_GRID  # noqa: E402
 
 SIZE = 1024
 CELL = SIZE / LEGEND_GRID
-FONTS = [r"C:\Windows\Fonts\bahnschrift.ttf", r"C:\Windows\Fonts\arialbd.ttf"]
+FONT = os.path.join(ROOT, "fonts", "Barlow-SemiBold.ttf")
 OUT = os.path.join(ROOT, "lib", "legends.png")
 
 
 def font(size):
-    for path in FONTS:
-        if os.path.exists(path):
-            f = ImageFont.truetype(path, size)
-            try:
-                f.set_variation_by_name("SemiBold")
-            except Exception:
-                pass
-            return f
-    return ImageFont.load_default()
+    return ImageFont.truetype(FONT, size)
 
 
 def box(i):

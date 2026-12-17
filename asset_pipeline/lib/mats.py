@@ -1,5 +1,7 @@
 """The materials. Surfaces are lit by the sun and the sky only (no emission), so they keep their full candy colour and
-shading; only the things that really shine glow: the glow_* bulbs and LEDs, and the plushies' eyes. Ink is flat navy.
+shading; only the things that really shine glow: the glow_* bulbs and LEDs, and the plushies' eyes. The ink outlines
+are drawn in Flat (the swatch's navy ink cell) or in their part's own material when its picture has a patch of ink
+(INK_PATCH; geo.ink), so a model draws its outlines with its body.
 
 A material name used in a model is either one of DEFS, or a swatch colour (paint.SWATCHES): those parts get their UVs
 pinned to the colour's cell and use the shared Flat (or, for glow_*, Glow) material.
@@ -15,7 +17,7 @@ METALLIC = {"Mirror": 1.0}   # material name -> metallic (0 for the rest)
 DEFS = {
     # name: (texture, emission strength, roughness, alpha mode). Emission strength: how brightly a material
     # glows by itself, its texture colour times this (glTF emissiveStrength); at most 0.6 (the in-world bloom)
-    "Flat": ("swatch", 0.0, 0.55, None),
+    "Flat": ("swatch", 0.0, 0.7, None),
     "Glow": ("swatch", 0.6, 0.4, None),
     "PolkaPink": ("polka_pink", 0.0, 0.5, None),
     "CandyCyan": ("stripes_cyan", 0.0, 0.35, None),
@@ -35,17 +37,19 @@ DEFS = {
     "HeartsBW": ("hearts_bw", 0.0, 0.45, None),
     "PolkaBW": ("polka_bw", 0.0, 0.5, None),
     "PolkaBlack": ("polka_black", 0.0, 0.5, None),
-    "Vinyl": ("vinyl", 0.0, 0.18, None),
-    "Aura": ("aura", 0.35, 0.5, "BLEND"),            # every glow of light: round the boss on its entrance, the
-                                                    # launch pad's ring, the arena spotlights' beams
+    "Vinyl": ("vinyl", 0.0, 0.5, None),
+    "Aura": ("aura", 0.35, 0.5, "BLEND"),            # the arena's glows of light: round the boss on its entrance,
+                                                    # the spotlights' beams
+    "AuraLobby": ("aura", 0.5, 0.5, "BLEND"),       # the same glow in the lobby (the launch pad's ring, round the
+                                                    # trophies' cups), stronger: less see-through against the sky
     "Keycaps": ("keycaps", 0.1, 0.62, None),
     "Spiral": ("spiral", 0.6, 0.5, "BLEND"),       # the disco spin's spiral of glitter
     "FxAtlas": ("fx_atlas", 0.6, 0.5, "BLEND"),   # glows painted in the fx atlas (ATLAS): round the shield's hearts,
-                                                  # the rays round the lobby's cup
+                                                  # along the heart towers' claws
     "FxMark": ("fx_atlas", 0.45, 0.5, "BLEND"),   # the warnings, a little dimmer (ATLAS): the marks on the floor,
                                                   # circle and wall (the boss's, the players' aiming circles), and
                                                   # the red walls along the boss's rollers
-    "Mirror": ("swatch", 0.0, 0.08, None),        # the disco balls' mirror tiles: metallic (METALLIC), reflecting the sky      # the light legends glow faintly; the dark bodies next to nothing
+    "Mirror": ("swatch", 0.0, 0.08, None),        # the disco balls' mirror tiles: metallic (METALLIC), reflecting the sky
     "Tornado": ("tornado", 0.6, 0.5, "BLEND"),         # the boss's tornadoes' brush strokes and glitter
     "TornadoCore": ("tornado_core", 0.45, 0.5, "BLEND"),  # their see-through sheets of wind
     "Spike": ("spike", 0.6, 0.4, None),           # the players' Spikes skill's crystal spikes, glowing electric green
@@ -53,6 +57,9 @@ DEFS = {
     "BossHeartRed": ("swatch", 0.15, 0.85, None),       # the shield's hearts: the danger red, matte and faintly glowing (more
                                                   # glow and shine washed it out to a pale pink)
 }
+
+# Materials whose picture has a patch of ink for their parts' outlines (geo.ink): material name -> its middle (u, v)
+INK_PATCH = {"Vinyl": paint.vinyl_ink_uv()}
 
 # Parts painted for a picture that sits in an atlas: material name -> (the atlas's material, its cell as UVs u0, v0,
 # u1, v1): the part's UVs (0..1) are squeezed into the cell (geo.Model.add).
@@ -66,14 +73,6 @@ ATLAS = {
     "MarkWallDanger": ("FxMark", paint.fx_cell_uv("wall_danger")),
     "MarkWallAim": ("FxMark", paint.fx_cell_uv("wall_aim")),
 }
-
-INK_RGB = tuple(paint.INK)
-
-
-def srgb_to_lin(c):
-    c = np.asarray(c, np.float64)
-    return np.where(c <= 0.04045, c / 12.92, ((c + 0.055) / 1.055) ** 2.4)
-
 
 _images = {}
 _tex = None
@@ -101,7 +100,8 @@ def image(key):
 
 
 def is_swatch(name):
-    return name in paint.SWATCHES
+    """A swatch colour, or one glowing ("glow_" and its name)."""
+    return name.removeprefix("glow_") in paint.SWATCHES
 
 
 def get(name):
@@ -113,14 +113,6 @@ def get(name):
     nt = mat.node_tree
     bsdf = nt.nodes.get("Principled BSDF")
     bsdf.inputs["Specular IOR Level"].default_value = 0.25
-    if name == "Ink":
-        lin = tuple(srgb_to_lin(INK_RGB)) + (1.0,)
-        bsdf.inputs["Base Color"].default_value = lin
-        bsdf.inputs["Emission Color"].default_value = lin
-        bsdf.inputs["Emission Strength"].default_value = 0.3
-        bsdf.inputs["Roughness"].default_value = 1.0
-        mat.use_backface_culling = True
-        return mat
     key, emit, rough, alpha = DEFS[name]
     tex = nt.nodes.new("ShaderNodeTexImage")
     tex.image = image(key)
