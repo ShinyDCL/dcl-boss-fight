@@ -457,7 +457,9 @@ function tick(t: number, dt: number) {
         setPhase(Phase.VICTORY)
         announce(TEXT.victory[0], TEXT.victory[1], 3)
         raidLog('VICTORY in', t - party.fightStartedAt, 'ms with', n, 'players')
-        recordWin(crew().map(([address, m]) => ({ address, name: m.name })), t - party.fightStartedAt)
+        // (the party's most damage first; on equal damage, who joined first)
+        const ranked = crew().map(([address, m]) => ({ address, name: m.name, damage: Member.get(m.entity).damage }))
+        recordWin(ranked.sort((a, b) => b.damage - a.damage), t - party.fightStartedAt)
       } else if (ph === Phase.P1 && bossShare() <= 2 / 3) {
         setPhase(Phase.P2)
         announce(TEXT.p2[0], TEXT.p2[1], 1)

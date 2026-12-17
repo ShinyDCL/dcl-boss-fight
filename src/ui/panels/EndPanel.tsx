@@ -19,7 +19,8 @@ import { ACCENT, DIM, EDGE, FONT, LINE, OUTLINE, PANEL as BG, PINK, ROUND, TEXT,
  * (LEAVE_EARLY_MS), so nobody sees the arena put back together.
  *
  * Its rows are the players, as many as there are (as src/ui/panels/PartyPanel.tsx): mounted on its own
- * (ReactEcsRenderer.addUiRenderer), drawing straight from the synced state.
+ * (ReactEcsRenderer.addUiRenderer), drawing from the synced state, each player kept from the round's end on (one who
+ * leaves meanwhile still listed).
  */
 
 /** the panel: how wide, how far down the screen (UI px), how long after the victory it shows (ms, once the panda has
@@ -31,6 +32,10 @@ const LEAVE_EARLY_MS = 1500
 /** the round (Party.runId) whose panel was closed, and the one whose player has been taken back */
 let closedRun = -1
 let leftRun = -1
+/** the round (Party.runId) whose players are kept, and each one's name and damage (by address), as they were last seen
+ * since it ended */
+let keptRun = -1
+const kept = new Map<string, { name: string; damage: number }>()
 /** the panel's and the pill's coming and going */
 const panelIn = new Shown()
 const pillIn = new Shown()
@@ -102,8 +107,8 @@ function Panel(props: { won: boolean; back: string }) {
   const { won, back } = props
   const k = panelIn.k
   const rows = won
-    ? partyMembers()
-      .map((m) => ({ name: m.name, me: m.address === local.address, damage: m.damage }))
+    ? [...kept]
+      .map(([address, m]) => ({ name: m.name, me: address === local.address, damage: m.damage }))
       .sort((a, b) => b.damage - a.damage)
       .slice(0, PANEL.rows)
     : []
@@ -175,6 +180,15 @@ function Panel(props: { won: boolean; back: string }) {
 export function setupEndPanel() {
   ReactEcsRenderer.addUiRenderer(engine.addEntity(), () => <EndPanel />)
   engine.addSystem(function endPanelFadeSystem(dt: number) {
+    // (the round's players kept from its end on: one leaving is taken out of the synced state)
+    const p = party()
+    if (p && isEnd(p.phase)) {
+      if (keptRun !== p.runId) {
+        keptRun = p.runId
+        kept.clear()
+      }
+      for (const m of partyMembers()) kept.set(m.address, { name: m.name, damage: m.damage })
+    }
     const want = wanted()
     panelIn.step(want === 'panel', dt)
     pillIn.step(want === 'pill', dt)

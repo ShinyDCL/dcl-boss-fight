@@ -9,8 +9,8 @@ import { PLACEHOLDER } from './names'
 /**
  * The lobby's leaderboards, kept in Storage: the fastest kills (each winner's best time: everyone in a winning party
  * gets the party's time, each on a row of their own) and the most knockouts (each player's count over every fight,
- * solo or in a party). One row per player on each, the top BOARD_ROWS kept; players on equal values may come in
- * either order.
+ * solo or in a party). One row per player on each, the top BOARD_ROWS kept; players on equal values in the order they
+ * got there (a winning party's in the order recordWin is given them).
  * The boards are one scene key, read once and then written from memory after each change (the SDK sends writes to a key
  * in order). A player's knockout count is a player key, added to when they leave a party (only those knocked out
  * at least once). Storage work runs one job at a time, so a player in two parties in a row is never read and
@@ -74,7 +74,7 @@ function place(rows: Row[], row: Row, better: (x: number, y: number) => boolean)
   if (rows.length > BOARD_ROWS) rows.length = BOARD_ROWS
 }
 
-/** A party beat the boss in `ms`: everyone in it onto the fastest kills. */
+/** A party beat the boss in `ms`: everyone in it onto the fastest kills, on equal times in the order given. */
 export function recordWin(players: { address: string; name: string }[], ms: number) {
   job('win', async () => {
     const b = await load()
