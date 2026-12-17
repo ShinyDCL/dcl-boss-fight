@@ -664,7 +664,7 @@ def build_mark_walls(col):
 # them either side, as tall as where they hurt (`h`). Keep in step with src/shared/attacks.ts ATK.bars (h; thick: the
 # walls' distance apart, 2 (r + gap)). Arena_Roller*Long sweeps north or south (across the floor's width), *Short east
 # or west; the walls' panels about `panel` m wide (as wide as a warning's wall is round: the picture once a panel)
-ROLLER = {"r": 0.5, "gap": 0.01, "h": 1.4, "over": 0.5, "rim": 0.12, "panel": 6.5}
+ROLLER = {"r": 0.39, "gap": 0.01, "h": 1.4, "over": 0.5, "rim": 0.12, "panel": 6.5}
 ROLLERS = {"Long": 2 * (HX + ROLLER["over"]), "Short": 2 * (HZ + ROLLER["over"])}
 
 

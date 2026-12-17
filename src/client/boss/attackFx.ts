@@ -125,7 +125,7 @@ const rollerWallsLong: Models = { name: 'long rollers\' walls', list: [], used: 
 const rollerWallsShort: Models = { name: 'short rollers\' walls', list: [], used: 0 }
 const rollerParts = [rollersLong, rollersShort, rollerWallsLong, rollerWallsShort]
 /** the rollers' radius (asset_pipeline/models/arena.py ROLLER: keep in step) */
-const ROLLER_R = 0.5
+const ROLLER_R = 0.39
 const copies: { root: Entity; model: Entity }[] = []
 /** the bombs' clouds of smoke, each its own emitter, gone once it has faded (an emitter used again with the same
  * settings did not fire again: some bombs blew with no smoke), and the bombs that have blown (attack id and ball) */
@@ -245,8 +245,8 @@ function marksAtOnce() {
 }
 
 /** As many rollers of a kind as can be on their way at once (all of the attack's that kind, one every ATK.bars.gap):
- * each from `edge` + `past` off the floor's middle to as far the other side (its last moment included), the long
- * ones across the floor's depth (FLOOR.hz), the short ones across its width (FLOOR.hx). */
+ * each from `edge` + `past` off the floor's middle to as far the other side (its last moment included), the long ones
+ * across the floor's depth (FLOOR.hz), the short ones across its width (FLOOR.hx). */
 function rollersAtOnce(edge: number) {
   const B = ATK.bars
   return Math.min(Math.max(...B.count), Math.floor((2 * (edge + B.past) * 1000) / B.speed / B.gap) + 1)

@@ -113,11 +113,12 @@ export const ATK = {
     ] as { name: Pattern; sweep: number }[],
     lead: 500, warn: 900, fall: 750, stay: 1000, rise: 600, tail: 400
   },
-  /** rollers `gap` apart, each sweeping at `speed` from `past` beyond the floor's edge where it comes in (just clear
-   * of it) to as far beyond the other, `h` tall and `thick` deep: between its red walls of light (as drawn:
-   * src/client/boss/attackFx.ts, asset_pipeline/models/arena.py ROLLER: keep in step; a player touching a wall is hit:
-   * `body`, an avatar's half width, past its faces) */
-  bars: { gap: 1100, speed: 7.2, past: 1, thick: 1.02, h: 1.4, body: 0.3, count: [6, 7, 9] },
+  /** `count` rollers (by phase: the later, the more; the first to the last 6.8, 8.5 and 10.2 s), `gap` apart in every
+   * phase, each sweeping at `speed` from `past` beyond the floor's edge where it comes in (just clear of it) to as far
+   * beyond the other, `h` tall and `thick` deep: between its red walls of light (as drawn: src/client/boss/attackFx.ts,
+   * asset_pipeline/models/arena.py ROLLER: keep in step; a player touching a wall is hit: `body`, an avatar's half
+   * width, past its faces) */
+  bars: { gap: 1700, speed: 7.2, past: 1, thick: 0.8, h: 1.4, body: 0.3, count: [5, 6, 7] },
   /** waves `wave` apart: the paws rise `rise`, slam down in `down`, hit for `hit`, stay, and come back up
    * (asset_pipeline/models/boss_rig.py SLAM_MS); the server sends each wave's paws `lead` before it starts (so their
    * circles show from its start everywhere) */
