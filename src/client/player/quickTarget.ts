@@ -1,7 +1,7 @@
 import { engine, Transform, UiCanvasInformation } from '@dcl/sdk/ecs'
 import { Quaternion, Vector3 } from '@dcl/sdk/math'
 
-import { HORDE, Skill } from '../../shared/fight'
+import { HORDE, SHIELD, Skill, skillHitsBoss } from '../../shared/fight'
 import { ARENA } from '../../shared/layout'
 import { Horde } from '../../shared/schemas'
 import { boss, bossHearts, bossPose, ofShownRaid } from '../sync'
@@ -73,6 +73,25 @@ export function quickTarget(skill: Skill, me: { x: number; z: number }): { x: nu
     return hittable(pose.x, pose.z) ?? why()
   }
   return why()
+}
+
+/** Whether skill `skill` landing at (x, z) now would hurt anything, as the server judges (src/server/boss.ts
+ * tickSkills): a heart still up, any of the horde, or the boss unless it is shielded or immune. */
+export function hurtsSomething(skill: Skill, x: number, z: number) {
+  const a = bossHearts()
+  if (a && a.active) {
+    for (let i = 0; i < a.hp.length; i++) {
+      if (a.hp[i] > 0 && Math.hypot(a.pts[i * 2] - x, a.pts[i * 2 + 1] - z) <= skill.radius + SHIELD.heartRadius) return true
+    }
+  }
+  const h = ofShownRaid(engine.getEntitiesWith(Horde))
+  if (h && h.active) {
+    for (let i = 0; i < h.xs.length; i++) {
+      if (h.alive[i] && Math.hypot(h.xs[i] - x, h.zs[i] - z) <= skill.radius + HORDE.skillReach) return true
+    }
+  }
+  const b = boss()
+  return !!b && !b.shielded && !b.immune && skillHitsBoss(skill, x, z, bossPose())
 }
 
 /** Whether a spot on the floor is on the screen now (well inside its edges), as the camera sees it; everything counts as

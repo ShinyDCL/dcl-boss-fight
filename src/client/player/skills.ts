@@ -12,7 +12,7 @@ import { Shown, alpha } from '../../ui/motion'
 import { SLOT_AIM, SLOT_FRAME, SLOT_IDLE } from '../../ui/palette'
 import { amOut, inFight } from './health'
 import { showHitText } from '../../ui/drivers/damageHud'
-import { quickTarget } from './quickTarget'
+import { hurtsSomething, quickTarget } from './quickTarget'
 import { currentPlace } from '../world/places'
 import { popIn, skillFx } from './skillFx'
 import { local } from '../sync'
@@ -22,7 +22,8 @@ import { onPhone } from '../device'
 /**
  * The players' skills (shared/fight.ts SKILLS), each on its number key: press it and a warm white circle lies on
  * the floor where you look (up to its range from you), in a see-through warm white wall of light (both one
- * model: Arena_WallAim);
+ * model: Arena_WallAim), the wall growing taller while the skill would hurt something there (the boss, a heart, any
+ * of the horde);
  * click to cast it there (the circle and its wall stay there till it lands). Its key again or a right-click put it
  * away (scenes get no right-click: it frees a locked cursor, as Esc does, and that is what puts it away; with the
  * cursor already free a right-click does nothing, the aim following the cursor); another skill's key aims that one
@@ -37,8 +38,15 @@ import { onPhone } from '../device'
  */
 
 const WALL = MODELS + 'Arena_WallAim.glb'
-/** the wall of light's height round the aiming circle */
+/** the wall of light's height round the aiming circle, and while the skill would hurt something there; how long it
+ * takes to grow or shrink back (ms) */
 const WALL_H = 0.9
+const WALL_H_HIT = 4
+const WALL_GROW_MS = 150
+/** the model's foot over the floor, and how high its circle lies over the foot at WALL_H (the circle goes up with
+ * the wall's height: asset_pipeline/models/arena.py MARKS) */
+const MARK_Y = 0.02
+const CIRCLE_UP = 0.05
 const FLOOR = ARENA.y + 0.07
 const KEYS = [InputAction.IA_ACTION_3, InputAction.IA_ACTION_4, InputAction.IA_ACTION_5, InputAction.IA_ACTION_6]
 /** what a skill did, on the HUD (src/ui/DamageHud.tsx) just over where it landed (DAMAGE_UP m over the floor; on a
@@ -71,7 +79,7 @@ const target = Vector3.create(ARENA.x, FLOOR, ARENA.z)
  * stayed gone). */
 function makeMark() {
   const e = engine.addEntity()
-  Transform.create(e, { position: Vector3.create(ARENA.x, ARENA.y + 0.02, ARENA.z) })
+  Transform.create(e, { position: Vector3.create(ARENA.x, ARENA.y + MARK_Y, ARENA.z) })
   GltfContainer.create(e, { src: WALL, visibleMeshesCollisionMask: 0, invisibleMeshesCollisionMask: 0 })
   VisibilityComponent.create(e, { visible: false })
   return e
@@ -83,13 +91,24 @@ function showMarker(on: boolean) {
   VisibilityComponent.createOrReplace(aimMark, { visible: on })
 }
 
+/** how far the wall has grown towards WALL_H_HIT (0 to 1), and when that was last worked out */
+let grown = 0
+let grownAt = 0
+
 /** The marker for skill `kind` at (x, z), popping up from `from` (ms; 0: at its full size). */
 function showCircle(kind: number, x: number, z: number, from = aimedAt) {
   if (!aimMark) return
-  const r = SKILLS[kind].radius * popIn(Date.now() - from)
+  const now = Date.now()
+  const r = SKILLS[kind].radius * popIn(now - from)
+  const step = Math.min(1, (now - grownAt) / WALL_GROW_MS)
+  grownAt = now
+  const want = hurtsSomething(SKILLS[kind], x, z) ? 1 : 0
+  grown += Math.max(-step, Math.min(step, want - grown))
+  const h = WALL_H + (WALL_H_HIT - WALL_H) * grown * grown * (3 - 2 * grown)
   const w = Transform.getMutable(aimMark)
-  w.position = Vector3.create(x, ARENA.y + 0.02, z)
-  w.scale = Vector3.create(r, WALL_H, r)
+  // (lowered as much as the taller wall lifts its circle: the circle stays where it was)
+  w.position = Vector3.create(x, ARENA.y + MARK_Y - CIRCLE_UP * (h / WALL_H - 1), z)
+  w.scale = Vector3.create(r, h, r)
   showMarker(true)
 }
 
