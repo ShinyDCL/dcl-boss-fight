@@ -68,6 +68,26 @@ npm run start
 
 The scene uses Decentraland's **Multiplayer Server** (`@dcl/sdk@auth-server`); the preview starts a local one.
 
+## Simulations
+
+`simulations/` runs the scene's real code headless on a fake clock, with the SDK's runtime and the rest of the client
+stood in for, and checks it. They are not part of the deployed scene.
+
+```
+npm run sims                # all of them
+npm run sims -- server ui   # some of them (-v: everything they print)
+```
+
+| Simulation | Checks |
+|---|---|
+| `rules` | The shared rules over many random seeds: the collapse, every attack's hits and length, the tornadoes, the hearts |
+| `server` | Whole fights with fake players: parties, phases, attacks, skills, knockouts, leaving, every raid busy, the leaderboards after |
+| `boards` | The leaderboards' storage: ties, more players than rows, failed reads and writes |
+| `guard` | The server refusing what clients write to its synced state |
+| `skills` | Aiming, casting and cooldowns on the desktop; the phone's quick casts |
+| `ui` | The HUD through a round, and every screen's layout on the desktop and the phone |
+| `attackfx` | The attacks' looks: what is made up front never runs out, and is put away after |
+
 ## Project layout
 
 | Path | What |
@@ -77,6 +97,7 @@ The scene uses Decentraland's **Multiplayer Server** (`@dcl/sdk@auth-server`); t
 | `src/shared/` | Rules and tuning both sides use (`fight.ts`, `attacks.ts`) |
 | `src/ui/` | Screen UI: its parts, `parts/` the pieces they share, `drivers/` what fills them in, `panels/` the ones with a row per player, `palette.ts` the look |
 | `asset_pipeline/` | Generates the 3D models and textures |
+| `simulations/` | Headless checks of the scene's code (see [Simulations](#simulations)) |
 | `assets/scene/` | The built models, textures, sounds and scene composite |
 
 ## License

@@ -23,5 +23,6 @@ src
 agent
 skills-lock.json
 asset_pipeline
+simulations
 *.py
 LICENSE

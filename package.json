@@ -7,7 +7,8 @@
     "deploy": "sdk-commands deploy",
     "build": "sdk-commands build",
     "upgrade-sdk": "npm install --save-dev --save-exact @dcl/sdk@auth-server @dcl/js-runtime@auth-server",
-    "server-logs": "sdk-commands scene-insights tail"
+    "server-logs": "sdk-commands scene-insights tail",
+    "sims": "node simulations/run.mjs"
   },
   "devDependencies": {
     "@dcl/js-runtime": "7.35.3-48341367691.commit-e30c709",
