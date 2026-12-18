@@ -8,6 +8,7 @@ import { SKILLS } from '../../shared/fight'
 import { ARENA } from '../../shared/layout'
 import { smoothstep } from '../../shared/util'
 import { AWAY, MODELS, TEXTURES, after, glowMaterial } from '../util'
+import { skillLanded } from '../boss/boss'
 
 /**
  * How the players' attacks look, played by every client from the moment they start (its own player's at once, the
@@ -123,6 +124,8 @@ export function skillFx(kind: number, x: number, z: number) {
   if (kind === 0) shockwave(x, z, r, land)
   else if (kind === 1) lightning(x, z, r, land)
   else spikes(x, z, r, land)
+  // (the panda and the hearts it catches shaking as it strikes)
+  later(land, () => skillLanded(kind, x, z))
 }
 
 function shockwave(x: number, z: number, r: number, land: number) {

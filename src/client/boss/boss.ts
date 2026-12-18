@@ -1,7 +1,7 @@
 import { Animator, EasingFunction, engine, Entity, MeshRenderer, Transform, Tween, VisibilityComponent } from '@dcl/sdk/ecs'
 import { Color3, Color4, Quaternion, Vector2, Vector3 } from '@dcl/sdk/math'
 
-import { BOSS, CHASE, startPose } from '../../shared/fight'
+import { BOSS, CHASE, SHIELD, SKILLS, skillHitsBoss, startPose } from '../../shared/fight'
 import { ARENA } from '../../shared/layout'
 import { Phase, isCombat } from '../../shared/schemas'
 import { arenaLoaded } from '../world/arenaLoader'
@@ -62,6 +62,45 @@ const HEART_POP = 450
 /** its Defeat clip's timing (asset_pipeline/models/boss_rig.py DEFEAT; ms): it bursts this far in (shrinking away in
  * the clip), and is all but gone by this far in (hidden) */
 const DEFEAT = { popMs: 2300, goneMs: 2900 }
+
+/**
+ * Being hit: the panda and each heart shake the moment a skill's look strikes them (skillLanded; the panda's walk and
+ * dances bob it up and down already, a bounce is lost in them): side to side and rocking (the panda about its middle,
+ * a heart about its foot), quickly, dying out over SHAKE.ms (`side`: how far at most, m; `roll`: how far they rock,
+ * degrees); a hit while one shakes doesn't start it again. Done on the transform, under the clips: the panda's dance
+ * or walk and a heart's turning play on through it.
+ */
+const SHAKE = { ms: 200, hz: 13, fade: 0.06 }
+const PANDA_SHAKE = { side: 1.15, roll: 9 }
+/** (a heart's stand is about 6 m tall) */
+const HEART_SHAKE = { side: 0.4, roll: 7 }
+/** when each was hit (ms; 0: settled), the panda's and each heart's */
+let pandaHitAt = 0
+const heartHitAt = [0, 0, 0]
+
+/** How far into a shake (-1..1), `ms` since it started; null once over. */
+function shake(ms: number): number | null {
+  if (ms >= SHAKE.ms) return null
+  const t = ms / 1000
+  return Math.sin(t * SHAKE.hz * 2 * Math.PI) * Math.exp(-t / SHAKE.fade)
+}
+
+/** A skill's look striking at (x, z) (src/client/player/skillFx.ts, for anyone's skill): whatever it catches shakes,
+ * as the server judges it: a heart still standing within its circle (and a heart's reach); the panda if not shielded
+ * or immune, the circle reaching it. */
+export function skillLanded(kind: number, x: number, z: number) {
+  const skill = SKILLS[kind]
+  if (!skill?.damage || !isCombat(party()?.phase ?? Phase.IDLE)) return
+  const now = Date.now()
+  const a = bossHearts()
+  for (let i = 0; a && a.active && i < 3; i++) {
+    const near = Math.hypot(a.pts[i * 2] - x, a.pts[i * 2 + 1] - z) <= skill.radius + SHIELD.heartRadius
+    if ((a.hp[i] ?? 0) > 0 && near && now - heartHitAt[i] >= SHAKE.ms) heartHitAt[i] = now
+  }
+  const b = boss()
+  if (!b || b.shielded || b.immune) return
+  if (now - pandaHitAt >= SHAKE.ms && skillHitsBoss(skill, x, z, bossPose())) pandaHitAt = now
+}
 
 function find(name: string) {
   return engine.getEntityOrNullByName(name)
@@ -148,6 +187,17 @@ function placeBoss(p: Parts, dt: number, spin: number, at: { x: number; z: numbe
   t.rotation = Quaternion.fromEulerDegrees(0, drawn.face + 180 + spin, 0)
 }
 
+/** The panda's shake, on its model (under the root, which places and faces it: side to side is along its x). */
+function shakePanda(p: Parts, now: number) {
+  if (!pandaHitAt) return
+  const w = shake(now - pandaHitAt)
+  if (w === null) pandaHitAt = 0
+  const k = w ?? 0
+  const t = Transform.getMutable(p.model)
+  t.position = Vector3.create((PANDA_SHAKE.side * k) / BOSS.scale, 0, 0)
+  t.rotation = Quaternion.fromEulerDegrees(0, 0, PANDA_SHAKE.roll * k)
+}
+
 /** Where the boss is shown standing (gliding after the synced pose). */
 export function bossShownAt() {
   return drawn
@@ -181,6 +231,7 @@ function drawHearts(p: Parts) {
     setVisible(e, on)
     if (!on || !a) {
       heartAt[i] = null
+      heartHitAt[i] = 0
       if (Tween.has(e)) Tween.deleteFrom(e)
       const t = Transform.getOrNull(e)
       if (t && !Vector3.equals(t.scale, Vector3.Zero())) Transform.getMutable(e).scale = Vector3.Zero()
@@ -201,6 +252,14 @@ function drawHearts(p: Parts) {
       // popped up: the tween done with (its end written in)
       Tween.deleteFrom(e)
       Transform.getMutable(e).scale = Vector3.One()
+    } else if (heartHitAt[i] && !Tween.has(e)) {
+      // hit: its shake (rocking about its foot, where it stands)
+      const w = shake(now - heartHitAt[i])
+      if (w === null) heartHitAt[i] = 0
+      const k = w ?? 0
+      const t = Transform.getMutable(e)
+      t.position = Vector3.create(at.x + HEART_SHAKE.side * k, at.y, at.z)
+      t.rotation = Quaternion.fromEulerDegrees(0, 0, HEART_SHAKE.roll * k)
     }
   }
 }
@@ -224,6 +283,7 @@ export function setupBoss() {
       lastPhase = ph
     }
     drawHearts(p)
+    shakePanda(p, Date.now())
     const sh = shieldOf(p.root)
     const look = attackLook()
     // (the bubble goes with the panda: not left standing where it glitched away)
