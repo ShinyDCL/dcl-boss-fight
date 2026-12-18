@@ -5,7 +5,7 @@ import { FLOOR, HP, damageOf } from '../shared/attacks'
 import { FIGHT_TIMING, SKILLS, TEXT } from '../shared/fight'
 import { ARENA, LAUNCH_PAD } from '../shared/layout'
 import { REPORTS, room } from '../shared/messages'
-import { Heartbeat, Member, Party, Phase, RAIDS, SYNC, TIMING, canJoin, isCombat, raidSync } from '../shared/schemas'
+import { Heartbeat, Member, Party, Phase, RAIDS, SKY, SYNC, TIMING, canJoin, isCombat, raidSync } from '../shared/schemas'
 import {
   Target, attackFor, endAllTornadoes, initAttacks, resetAttacks, stopAttack, tickAttacks, useAttacks, walksNow
 } from './attacks'
@@ -120,10 +120,21 @@ function phase() {
   return Party.get(raid.partyEnt).phase
 }
 
+/** A fight's sky colours (Party.skies): one for each phase, at random from those not yet picked. */
+function pickSkies() {
+  const left = Array.from({ length: SKY.hues }, (_, i) => i)
+  const out: number[] = []
+  for (let i = 0; i < SKY.phases; i++) out.push(left.splice(Math.floor(Math.random() * left.length), 1)[0])
+  return out
+}
+
 function setPhase(p: Phase) {
   const party = Party.getMutable(raid.partyEnt)
   raidLog('phase', Phase[party.phase], '->', Phase[p], 'members', crew().length)
-  if (p === Phase.COUNTDOWN) party.runId = ++runs
+  if (p === Phase.COUNTDOWN) {
+    party.runId = ++runs
+    party.skies = pickSkies()
+  }
   party.phase = p
   party.phaseStartedAt = Date.now()
 }
@@ -515,7 +526,8 @@ export function startServer() {
   for (let r = 0; r < RAIDS; r++) {
     const partyEnt = engine.addEntity()
     Party.create(partyEnt, {
-      raid: r, phase: Phase.IDLE, phaseStartedAt: Date.now(), runId: 0, fightStartedAt: 0, goAt: 0, endsAt: 0
+      raid: r, phase: Phase.IDLE, phaseStartedAt: Date.now(), runId: 0, fightStartedAt: 0, goAt: 0, endsAt: 0,
+      skies: []
     })
     syncEntity(partyEnt, [Party.componentId], raidSync(SYNC.party, r))
     raids.push({ r, partyEnt, emptySince: 0, nextHordeAt: 0, hordeWasOut: false, ready: new Set() })

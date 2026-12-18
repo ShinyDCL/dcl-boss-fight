@@ -51,6 +51,10 @@ export const TIMING = {
   goneMs: 6000
 }
 
+/** how many sky colours a fight's phases are picked from (src/client/world/sky.ts HUES), and how many it picks (one a
+ * phase) */
+export const SKY = { hues: 5, phases: 3 }
+
 /** A raid's party (sync id raidSync(SYNC.party, raid)). */
 export const Party = engine.defineComponent('boss::Party', {
   raid: Schemas.Int,
@@ -64,7 +68,10 @@ export const Party = engine.defineComponent('boss::Party', {
   /** when the fight starts (server time), set once every player's way in has reached its end (0 until then) */
   goAt: Schemas.Int64,
   /** when its countdown runs out (server time; set as it starts) */
-  endsAt: Schemas.Int64
+  endsAt: Schemas.Int64,
+  /** each phase's sky colour (indexes into src/client/world/sky.ts HUES): picked at random as its countdown starts,
+   * none twice, so everyone in the party sees the same skies */
+  skies: Schemas.Array(Schemas.Int)
 })
 
 /** A raid's boss (sync id raidSync(SYNC.boss, raid)): its health, its shield, immune (while its horde is out), its

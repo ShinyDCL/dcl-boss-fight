@@ -59,7 +59,7 @@ function send(msg: Uint8Array) {
 
 async function main() {
   const party = synced((e) => Party.create(e, {
-    raid: 0, phase: Phase.IDLE, phaseStartedAt: 1, runId: 0, fightStartedAt: 0, goAt: 0, endsAt: 0
+    raid: 0, phase: Phase.IDLE, phaseStartedAt: 1, runId: 0, fightStartedAt: 0, goAt: 0, endsAt: 0, skies: []
   } as any), Party.componentId)
   await engine.update(1)
   const forged = { ...Party.get(party), phase: Phase.P3, runId: 99 }

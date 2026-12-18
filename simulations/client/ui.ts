@@ -174,7 +174,7 @@ async function main() {
 
   console.log('1. the lobby countdown')
   const t0 = Date.now()
-  game.party = { raid: 0, phase: Phase.COUNTDOWN, phaseStartedAt: t0, runId: 1, fightStartedAt: 0, goAt: 0, endsAt: t0 + 20000 }
+  game.party = { raid: 0, phase: Phase.COUNTDOWN, phaseStartedAt: t0, runId: 1, fightStartedAt: 0, goAt: 0, endsAt: t0 + 20000, skies: [3, 0, 4] }
   game.members = members(1)
   await frame()
   ok(!partyHud.hidden, 'countdown shown to someone in the lobby')
@@ -230,7 +230,7 @@ async function main() {
   game.shownRaid = 0
 
   console.log('2. joined, then the drop')
-  game.party = { raid: 0, phase: Phase.COUNTDOWN, phaseStartedAt: Date.now(), runId: 2, fightStartedAt: 0, goAt: 0, endsAt: Date.now() + 9000 }
+  game.party = { raid: 0, phase: Phase.COUNTDOWN, phaseStartedAt: Date.now(), runId: 2, fightStartedAt: 0, goAt: 0, endsAt: Date.now() + 9000, skies: [4, 2, 1] }
   game.inParty = true
   game.members = members(4)
   standAt(ON_PAD)

@@ -15,7 +15,8 @@ import {
 import { CHASE, FIGHT_TIMING, HORDE, SKILLS } from '@src/shared/fight'
 import { ARENA, LAUNCH_PAD } from '@src/shared/layout'
 import {
-  BOARD_ROWS, Boss, BossAttack, BossHearts, BossPose, Horde, Leaderboards, Member, Party, Phase, RAIDS, TIMING, Tornadoes, isCombat
+  BOARD_ROWS, Boss, BossAttack, BossHearts, BossPose, Horde, Leaderboards, Member, Party, Phase, RAIDS, SKY, TIMING, Tornadoes,
+  isCombat
 } from '@src/shared/schemas'
 import { TORNADO } from '@src/shared/tornado'
 import { startServer } from '@src/server/server'
@@ -79,6 +80,8 @@ for (let r = 0; r < RAIDS; r++) {
 const wins: { ms: number; who: string[]; dmg: Map<string, number> }[] = []
 /** every countdown's length (ms) as it started */
 const countdowns: number[] = []
+/** each countdown's sky colours (Party.skies) */
+const skies: string[] = []
 const NEXT: Record<number, Phase[]> = {
   [Phase.IDLE]: [Phase.COUNTDOWN], [Phase.COUNTDOWN]: [Phase.IDLE, Phase.INTRO], [Phase.INTRO]: [Phase.P1, Phase.IDLE],
   [Phase.P1]: [Phase.P2, Phase.VICTORY, Phase.TIMEUP, Phase.IDLE], [Phase.P2]: [Phase.P3, Phase.VICTORY, Phase.TIMEUP, Phase.IDLE],
@@ -96,6 +99,10 @@ function check() {
       ok(NEXT[last].includes(ph), 'raid', r, 'phase', Phase[last], '->', Phase[ph])
       s.phases.push(ph)
       if (ph === Phase.COUNTDOWN) {
+        const sk = [...party.skies]
+        skies.push(sk.join('/'))
+        ok(sk.length === SKY.phases && new Set(sk).size === sk.length && sk.every((h) => Number.isInteger(h) && h >= 0 && h < SKY.hues),
+          'raid', r, 'sky colours', sk)
         const inRaid = new Set<string>()
         for (const [, m] of engine.getEntitiesWith(Member)) inRaid.add(m.address.toLowerCase())
         let lobby = 0
@@ -522,6 +529,9 @@ async function main() {
   ok(big < 13000, 'a message over 13 KB')
   console.log(`  messages sent ${sent.length}, largest ${big} bytes`)
   console.log(`  countdowns (s): ${countdowns.map((m) => m / 1000).join(", ")}`)
+  // (at random: with this many countdowns, all alike would be a fixed order, not a pick)
+  ok(skies.length < 3 || new Set(skies).size > 1, 'every fight the same sky colours', skies)
+  console.log(`  sky colours by countdown: ${skies.join(', ')}`)
   console.log(fails ? `\n${fails} FAILED` : '\nall server checks passed')
   process.exitCode = fails ? 1 : 0
 }

@@ -1,9 +1,8 @@
 import { ColorGradient, engine, EnvironmentFog, Skybox, SkyboxTime, Sun, TransitionMode } from '@dcl/sdk/ecs'
 import { Color3, Color4, Vector3 } from '@dcl/sdk/math'
 
-import { rng } from '../../shared/attacks'
 import { FIGHT_TIMING } from '../../shared/fight'
-import { Phase } from '../../shared/schemas'
+import { Phase, SKY } from '../../shared/schemas'
 import { dropping } from '../player/drop'
 import { currentPlace } from './places'
 import { inParty, party, partyPhase, serverNow } from '../sync'
@@ -12,12 +11,12 @@ import { inParty, party, partyPhase, serverNow } from '../sync'
  * The sky: Decentraland's own sky (its clouds and sun) at a fixed afternoon, recoloured hyperpop: a cobalt-violet zenith
  * over a candy-pink horizon. The sky colours are also the ambient light, so they set the mood of every surface. The
  * fight's three phases each have a sky of their own, each darker than the one before: bright candy in phase 1,
- * deeper in phase 2, dark in phase 3 (the sun weaker, a little more haze). Each party draws its three hues (pink,
- * purple, red, green, sky blue, teal, indigo) from its run number, so everyone in it sees the same skies, and no hue
- * comes twice in one fight. Victory is a golden candy sky; back to the afternoon in the lobby. Changes blend over a
- * few seconds. In the calm opening phases 2 and 3 (shared/fight.ts FIGHT_TIMING.switchMs) the sky turns: its clock
- * runs once round the day (the sun sets, night, it rises again) while the clouds whirl. Desktop only (mobile keeps
- * the default sky).
+ * deeper in phase 2, dark in phase 3 (the sun weaker, a little more haze). The server picks each party's three hues
+ * (pink, purple, sky blue, teal, indigo) at random as its countdown starts (shared/schemas.ts Party.skies),
+ * so everyone in it sees the same skies, and no hue comes twice in one fight. Victory is a golden candy sky; back to
+ * the afternoon in the lobby. Changes blend over a few seconds. In the calm opening phases 2 and 3 (shared/fight.ts
+ * FIGHT_TIMING.switchMs) the sky turns: its clock runs once round the day (the sun sets, night, it rises again) while
+ * the clouds whirl. Desktop only (mobile keeps the default sky).
  */
 
 type Palette = {
@@ -111,12 +110,11 @@ const TIMEUP_SKY: Palette = {
   clouds: c(0.3, 0.26, 0.42), fog: c(0.18, 0.1, 0.26), fogDensity: 0.0018, sun: c(0.7, 0.55, 0.85), sunIntensity: 0.45
 }
 
-/** the hues a fight's phases draw from (no orange or yellow: darkened for the later phases they turn brown / olive) */
+/** the hues a fight's phases draw from (no orange or yellow: darkened for the later phases they turn brown / olive;
+ * as many as shared/schemas.ts SKY.hues) */
 const HUES: Color4[] = [
-  c(1.0, 0.32, 0.68), // pink
+  c(1.0, 0.4, 0.82), // pink
   c(0.62, 0.28, 1.0), // purple
-  c(1.0, 0.16, 0.14), // red
-  c(0.28, 0.92, 0.42), // green
   c(0.3, 0.64, 1.0), // sky blue
   c(0.06, 0.88, 0.8), // teal
   c(0.26, 0.24, 1.0) // indigo
@@ -156,25 +154,21 @@ function stagePal(hue: Color4, stage: number): Palette {
   }
 }
 
-/** A fight's three phase hues (indexes into HUES): a shuffle of them seeded by its run number. */
-function fightHues(seed: number): number[] {
-  const rand = rng((seed * 2654435761) >>> 0)
-  const order = HUES.map((_, i) => i)
-  for (let i = order.length - 1; i > 0; i--) {
-    const j = Math.floor(rand() * (i + 1))
-    ;[order[i], order[j]] = [order[j], order[i]]
-  }
-  return order.slice(0, STAGES.length)
+/** This fight's phase hues (indexes into HUES), as the server picked them (shared/schemas.ts Party.skies; the first
+ * ones until it has). */
+function fightHues(): readonly number[] {
+  const s = party()?.skies ?? []
+  return s.length >= SKY.phases ? s : [0, 1, 2]
 }
 
 /** Phase `stage`'s hue (0..2) in this fight, the one its sky is toned from: the keyboard's light show uses it
  * (src/client/floor/floor.ts). */
 export function stageHue(stage: number): Color3 {
-  const h = HUES[fightHues(party()?.runId ?? 0)[stage] ?? 0]
+  const h = HUES[fightHues()[stage]] ?? HUES[0]
   return Color3.create(h.r, h.g, h.b)
 }
 
-let palSeed = -1
+let palKey = ''
 let stagePals: Palette[] = []
 
 /** The sky for a phase of the fight (the lobby's outside it). */
@@ -182,10 +176,11 @@ function phaseSky(ph: Phase): Palette {
   if (ph === Phase.VICTORY) return VICTORY_SKY
   if (ph === Phase.TIMEUP) return TIMEUP_SKY
   if (ph < Phase.P1 || ph > Phase.P3) return LOBBY_SKY
-  const seed = party()?.runId ?? 0
-  if (seed !== palSeed) {
-    palSeed = seed
-    stagePals = fightHues(seed).map((h, i) => stagePal(HUES[h], i))
+  const hues = fightHues()
+  const key = hues.join()
+  if (key !== palKey) {
+    palKey = key
+    stagePals = hues.slice(0, STAGES.length).map((h, i) => stagePal(HUES[h] ?? HUES[0], i))
   }
   return stagePals[ph - Phase.P1]
 }

@@ -127,6 +127,15 @@ const rollerParts = [rollersLong, rollersShort, rollerWallsLong, rollerWallsShor
 /** the rollers' radius (asset_pipeline/models/arena.py ROLLER: keep in step) */
 const ROLLER_R = 0.39
 const copies: { root: Entity; model: Entity }[] = []
+/** the glitch whose copies were last told to stand (Attack.id) */
+let stoodFor = -1
+
+/** A copy standing still: its Stand clip playing (with none, a model can play a clip of its own: the dance). Replaced
+ * whole as each glitch starts, so it is always sent: the copies reloaded with the arena come from the renderer's cache
+ * and can miss the states sent before. */
+function stand(model: Entity) {
+  Animator.createOrReplace(model, { states: [{ clip: 'Stand', playing: true, loop: true, speed: 1, weight: 1 }] })
+}
 /** the bombs' clouds of smoke, each its own emitter, gone once it has faded (an emitter used again with the same
  * settings did not fire again: some bombs blew with no smoke), and the bombs that have blown (attack id and ball) */
 const smokes: { e: Entity; until: number }[] = []
@@ -291,12 +300,12 @@ function setupArenaParts() {
   }
   spiral = engine.getEntityOrNullByName('arena:Spiral')
   copies.length = 0
+  stoodFor = -1
   for (let i = 0; i < 3; i++) {
     const root = engine.getEntityOrNullByName('arena:Copy ' + i)
     const model = engine.getEntityOrNullByName('arena:Copy Model ' + i)
     if (!root || !model) continue
-    // standing still: no clip playing
-    Animator.createOrReplace(model, { states: [{ clip: 'Stand', playing: false, loop: true, speed: 1, weight: 1 }] })
+    stand(model)
     copies.push({ root, model })
   }
 }
@@ -570,6 +579,10 @@ function bombs(a: Attack, t: number) {
 
 function glitch(a: Attack, t: number) {
   const G = ATK.glitch
+  if (a.id !== stoodFor) {
+    stoodFor = a.id
+    for (const cp of copies) stand(cp.model)
+  }
   const r = glitchRound(a, t)
   const g = glitchCopies(a, r.k)
   for (let i = 0; i < copies.length; i++) {
