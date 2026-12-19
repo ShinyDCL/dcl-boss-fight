@@ -1,5 +1,5 @@
 import { Animator, EasingFunction, engine, Entity, MeshRenderer, Transform, Tween, VisibilityComponent } from '@dcl/sdk/ecs'
-import { Color3, Color4, Quaternion, Vector2, Vector3 } from '@dcl/sdk/math'
+import { Color3, Quaternion, Vector2, Vector3 } from '@dcl/sdk/math'
 
 import { BOSS, CHASE, SHIELD, SKILLS, skillHitsBoss, startPose } from '../../shared/fight'
 import { ARENA } from '../../shared/layout'
@@ -7,7 +7,7 @@ import { Phase, isCombat } from '../../shared/schemas'
 import { arenaLoaded } from '../world/arenaLoader'
 import { attackLook } from './attackFx'
 import { after, glowMaterial, setVisible } from '../util'
-import { confettiBurst, stopVictoryShower, victoryShower } from './confetti'
+import { confettiPour, stopVictoryShower, victoryShower } from './confetti'
 import { currentPlace } from '../world/places'
 import { bossHearts, boss, bossPose, party } from '../sync'
 
@@ -19,8 +19,8 @@ import { bossHearts, boss, bossPose, party } from '../sync'
  * WALKS);
  * standing, it dances (its Jump); some attacks have their own move (src/client/boss/attackFx.ts attackLook: a dance on its
  * stage in the collapse, its spin, each slam from its start, standing straight while it glitches, gone and then at
- * once where it is back, never gliding there); beaten it spins its head, flings up its arms, swells and
- * bursts into confetti. Headphones-on puts an energy shield round it (a bubble
+ * once where it is back, never gliding there); beaten it is knocked out (dizzy, falling flat on its back) and
+ * shrinks away in confetti. Headphones-on puts an energy shield round it (a bubble
  * with a white honeycomb of light) with three big hearts round the floor holding it up, each held in claws on a stand (its heart turning: the
  * model's own clip; src/client/boss/heartBars.ts shows their health).
  *
@@ -59,9 +59,12 @@ const heartUpAt = [0, 0, 0]
 const heartAt: (Vector3 | null)[] = [null, null, null]
 /** a heart coming up pops up: grows from nothing past its size and settles back, over this long (ms) */
 const HEART_POP = 450
-/** its Defeat clip's timing (asset_pipeline/models/boss_rig.py DEFEAT; ms): it bursts this far in (shrinking away in
- * the clip), and is all but gone by this far in (hidden) */
-const DEFEAT = { popMs: 2300, goneMs: 2900 }
+/** its Defeat clip's timing (asset_pipeline/models/boss_rig.py DEFEAT; ms): it lands on its back this far in, pops
+ * (shrinking away in the clip) this far in, and is all but gone by this far in (hidden); where it lies then (its
+ * model's own m, boss_rig.py DEFEAT_LIES: behind it, low), and the confetti pouring out over this far round it (m) */
+const DEFEAT = { landMs: 4250, popMs: 5600, goneMs: 6200, lies: Vector3.create(0, -4.7, 10.5), radius: 3.5 }
+/** stops the confetti pouring out of it (null: none) */
+let stopPour: (() => void) | null = null
 
 /**
  * Being hit: the panda and each heart shake the moment a skill's look strikes them (skillLanded; the panda's walk and
@@ -164,6 +167,8 @@ function shieldOf(root: Entity) {
 /** Whole and at rest, waiting for the next party. */
 function resetBoss(p: Parts) {
   dying = false
+  stopPour?.()
+  stopPour = null
   stopVictoryShower()
   for (const e of [p.root, p.model]) setVisible(e, true)
   move = ''
@@ -203,20 +208,25 @@ export function bossShownAt() {
   return drawn
 }
 
-/** Beaten: its Defeat clip (it spins its head, flings up its arms, swells, and shrinks away) and, as it shrinks, it
- * bursts into confetti (a burst, then a shower). */
+/** Beaten: its Defeat clip (the knockout: dizzy, its head spinning, it falls flat on its back, bounces, and shrinks
+ * away), confetti pouring out of it from when it lands till it is gone, and the victory shower from when it pops. */
 function die(p: Parts) {
   if (dying) return
   dying = true
-  const c = Vector3.create(drawn.x, BOSS.y, drawn.z)
+  const t = Transform.get(p.root)
+  const c = Vector3.add(t.position, Vector3.rotate(Vector3.scale(DEFEAT.lies, BOSS.scale), t.rotation))
   play(p, 'Defeat')
+  after(DEFEAT.landMs, () => {
+    if (dying) stopPour = confettiPour(c, DEFEAT.radius)
+  })
   after(DEFEAT.popMs, () => {
-    if (!dying) return
-    confettiBurst(c, Color4.create(1, 0.45, 0.78, 1), 120, 16)
-    victoryShower(c)
+    if (dying) victoryShower(c)
   })
   after(DEFEAT.goneMs, () => {
-    if (dying) setVisible(p.model, false)
+    if (!dying) return
+    setVisible(p.model, false)
+    stopPour?.()
+    stopPour = null
   })
 }
 

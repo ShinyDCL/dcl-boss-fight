@@ -23,8 +23,9 @@ beat 15 frames, 128 BPM):
   third), each 2.2 m: the hips rocking over the planted foot and dipping as it lands, the swinging leg lifted high at
   the knee, the sneakers kept flat, the arms swinging against the legs, the head bobbing and kept level, the tail
   wiggling; looping (the scene plays it while the server walks it at shared/fight.ts CHASE.speed)
-- Defeat: the head spinning round, the arms flung up, swelling, then shrinking away to nothing as it bursts (the scene
-  bursts it into confetti then, and hides it at the end: DEFEAT)
+- Defeat: knocked out: rocked by a hit, dizzy (wobbling round, the head spinning), toppling over backwards stiff,
+  the arms flung up and out, bouncing on its back, lying there, then shrinking away to nothing (the scene pours
+  confetti out of it from when it lands, and hides it at the end: DEFEAT)
 - Shuffle: a dance in the keyboard's collapse (or the Robot), 4 beats, looping: a hopping running-man shuffle, up off the floor between
   beats with a knee up while the other foot slides back, landing on each beat, the arms pumping
 - Spin: a chunky ballerina on its left leg, the right one tucked up at the knee (a passe), the arms up and rounded in
@@ -261,35 +262,100 @@ def walk(f):
     return p
 
 
-# the Defeat clip (src/client/boss/boss.ts DEFEAT): swelling to `big` over its first `swell` seconds (easing in), then
-# from `pop` (the scene's confetti bursting) shrinking to `tiny` over `shrink` seconds (an ease in back: a little bigger
-# first), held there to its `end` (the scene hides it before)
-DEFEAT = {"swell": 2.2, "big": 1.25, "pop": 2.3, "shrink": 0.5, "tiny": 0.01, "end": 3.0}
+# the Defeat clip (src/client/boss/boss.ts DEFEAT; the scene times its confetti and hiding by it): a knockout. Rocked by
+# a hit (snapped back, the arms flung forwards), dizzy (wobbling round in circles on buckling knees, turning this way
+# and that, the head rolling and spinning round twice, the arms hanging), a moment stiff, then toppling over backwards
+# stiff as a board (about a point on the floor behind its heels), the arms flung up and out wide, landing flat on its
+# back and bouncing high twice (rocking back up off the floor), its legs kicking up, lying there twitching, and
+# shrinking away to `tiny` where it lies from `pop` over `shrink` seconds (an ease in back: a little bigger first),
+# held there to its `end` (the scene hides it before). Times in seconds (each phase's end); `lie`: how far over it goes
+# (degrees); `lift`: its bounce; `rest`: how far up it is held lying there, so its back and head lie on the floor, not
+# in it.
+FLOOR = -9.0          # the floor under it (its soles), model y
+DEFEAT = {"reel": 0.35, "dizzy": 3.3, "stiff": 3.55, "fall": 0.7, "bounce": 0.9, "pop": 5.6, "shrink": 0.5,
+          "tiny": 0.01, "end": 6.3, "pivot": (0, FLOOR, 2.4), "lie": 92, "lift": 5.0, "rest": 2.35}
+# where it lies (the middle of it; where it shrinks away to, and the scene's confetti pours out), model axes
+DEFEAT_LIES = (0, -4.7, 10.5)
 
 
-def defeat_size(t):
-    """How big the panda is t seconds into its Defeat (1: its own size)."""
+def whole(rots=(), pivot=(0, 0, 0), size=1.0, shift=(0, 0, 0)):
+    """The Hips (its root) for the whole of it turned by `rots` (Blender axes, as a pose's) and sized by `size`, both
+    about `pivot` (model axes), then moved by `shift` (Blender axes): the hips' own turn and size are about their joint,
+    so their shift makes up the difference."""
+    q = Quaternion()
+    for axis, deg in rots:
+        q = Quaternion(Vector(axis), math.radians(deg)) @ q
+    h = to_b(bones()["Hips"][0])
+    pv = to_b(pivot)
+    loc = pv + Vector(shift) - h + size * (q @ (h - pv))
+    return {"loc": tuple(loc), "rot": list(rots), "scale": (size, size, size)}
+
+
+def pop_size(t):
+    """1 until the Defeat's `pop`, then shrinking away (an ease in back), relative to its size then."""
     D = DEFEAT
     if t < D["pop"]:
-        return 1 + (D["big"] - 1) * min(1.0, t / D["swell"]) ** 2
+        return 1.0
     k = min(1.0, (t - D["pop"]) / D["shrink"])
-    return D["big"] + (D["tiny"] - D["big"]) * (2.70158 * k ** 3 - 1.70158 * k ** 2)
+    return 1 + (D["tiny"] - 1) * (2.70158 * k ** 3 - 1.70158 * k ** 2)
 
 
 def defeat(f):
-    e = smooth(f / (DEFEAT["pop"] * FPS))
+    t = f / FPS
+    K = DEFEAT
     p = rest_pose()
-    # the whole of it sized about the model's origin (the hips, its root, sized and moved to match)
-    s = defeat_size(f / FPS)
-    hips = to_b(bones()["Hips"][0])
-    p["Hips"] = {"loc": tuple((s - 1) * c for c in hips), "scale": (s, s, s)}
-    p["Tail"] = {"rot": [(Z, math.sin(f / 3) * 30)]}
-    p["Head"] = {"rot": [(Z, 360 * f / FPS)]}
+    hit = smooth(t / 0.12) * (1 - smooth((t - K["reel"]) / 0.5))          # the hit's snap back, easing off
+    dizzy = smooth((t - K["reel"] + 0.15) / 0.5) * (1 - smooth((t - K["dizzy"]) / 0.2))
+    stiff = smooth((t - K["dizzy"]) / 0.15)
+    ft = t - K["stiff"]
+    k = min(1.0, max(0.0, ft / K["fall"]))
+    b = ft - K["fall"]
+    lying = b >= 0
+    bounce = abs(math.sin(math.pi * b / (K["bounce"] / 2))) * math.exp(-b * 3) if 0 < b < K["bounce"] else 0.0
+    loose = 1 - stiff                                # moving freely (stiff from the pause on)
+    w = math.tau * 1.1 * t                           # the dizzy wobble's turn
+
+    # the dizzy knees: one buckling, then the other; the hips down as far as the straighter leg lets them
+    bend = {"Left": 30 * dizzy * (0.5 + 0.5 * math.sin(w * 0.5)), "Right": 30 * dizzy * (0.5 - 0.5 * math.sin(w * 0.5))}
+    drop = 1.95 * (1 - math.cos(math.radians(min(bend.values()))))
+
+    tilt = K["lie"] * k * k - 22 * bounce
+    turn = 25 * math.sin(w * 0.45) * dizzy
+    lift = K["lift"] * bounce + K["rest"] * k * k - drop
+    body = whole([(Z, turn), (X, tilt)], K["pivot"], 1.0, (0, 0, lift))
+    s = pop_size(t)
+    if s < 1:                                        # shrinking away about its middle as it lies
+        h = to_b(bones()["Hips"][0])
+        c = to_b(DEFEAT_LIES)
+        at = h + Vector(body["loc"])
+        body["loc"] = tuple(c + s * (at - c) - h)
+        body["scale"] = (s, s, s)
+    p["Hips"] = body
+    # the hit snapping it back; wobbling round in circles when dizzy
+    p["Spine"] = {"rot": [(X, 16 * hit * loose + 12 * math.cos(w) * dizzy), (Y, 12 * math.sin(w) * dizzy)]}
+    p["Spine1"] = {"rot": [(X, 8 * hit + 8 * math.cos(w - 0.6) * dizzy), (Y, 8 * math.sin(w - 0.6) * dizzy)]}
+    p["Neck"] = {"rot": [(X, 6 * hit)]}
+    # (spinning round twice over the dizzy spell, round to where it started)
+    spin = 720 * smooth((t - K["reel"]) / (K["dizzy"] - K["reel"] - 0.1))
+    p["Head"] = {"rot": [(X, 12 * hit + 25 * math.sin(w * 1.3) * dizzy + 20 * k),
+                         (Y, 25 * math.cos(w * 1.3) * dizzy), (Z, spin)]}
+    p["Tail"] = {"rot": [(X, 30 * hit - 25 * dizzy + 40 * bounce), (Z, 30 * math.sin(t * 7))]}
+    twitch = 18 * max(0.0, math.sin(t * 8)) ** 8 if lying else 0.0
     for side, _ in SIDES:
         o = out_sign(side)
-        p[side + "Arm"] = {"rot": [(Y, o * 110 * e)]}
-        p[side + "ForeArm"] = {"rot": [(Y, o * 20 * e)]}
-        p[side + "Hand"] = {"rot": [(Y, o * math.sin(f / 2) * 20 * e)]}
+        kick = 85 * bounce * (1.0 if side == "Left" else 0.75)
+        bd = bend[side]
+        p[side + "UpLeg"] = {"rot": [(X, bd * loose + kick), (Y, o * 12 * k)]}
+        p[side + "Leg"] = {"rot": [(X, -2 * bd * loose - 0.6 * kick)]}
+        p[side + "Foot"] = {"rot": [(X, bd * loose + (twitch if side == "Right" else 0))]}
+        # flung forwards by the hit, then hanging, snapped to its sides stiff, flung up and out wide to the sides as it
+        # goes over (raised out sideways: a wide V), flopping as it bounces
+        up = smooth(k * 1.3)
+        arm_x = 70 * hit * loose + 20 * up
+        arm_y = o * ((35 * hit + 12) * loose + 120 * up - 30 * bounce)
+        p[side + "Arm"] = {"rot": [(X, arm_x), (Y, arm_y)]}
+        p[side + "ForeArm"] = {"rot": [(X, (30 * hit + 10) * loose + 25 * bounce)]}
+        p[side + "Hand"] = {"rot": [(Y, o * twitch)]}
     return p
 
 
